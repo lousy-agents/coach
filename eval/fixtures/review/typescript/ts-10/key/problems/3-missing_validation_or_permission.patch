@@ -1,5 +1,5 @@
 diff --git a/src/model/levels.ts b/src/model/levels.ts
-index c8fba87..ed7ac40 100644
+index d46e4ac..2083a5d 100644
 --- a/src/model/levels.ts
 +++ b/src/model/levels.ts
 @@ -1,3 +1,3 @@
@@ -7,9 +7,9 @@ index c8fba87..ed7ac40 100644
 +import type { Alert, Level } from "./alert.ts";
  
  export type Levels = ReadonlyMap<string, Level | "off">;
-@@ -12,5 +12,4 @@ export function parseLevels(text: string): Levels {
+@@ -17,5 +17,4 @@ export function parseLevels(text: string): Levels {
    const chosen = new Map<string, Level | "off">();
-   for (const [rule, level] of Object.entries(levels ?? {})) {
+   for (const [rule, level] of Object.entries(levels)) {
 -    if (!Object.hasOwn(RULES, rule)) throw new LevelsError(`foghorn.json sets a level for "${rule}", which is not a rule`);
      if (!isLevel(level)) throw new LevelsError(`the level of ${rule} in foghorn.json is not alarm, notice or off`);
      chosen.set(rule, level);

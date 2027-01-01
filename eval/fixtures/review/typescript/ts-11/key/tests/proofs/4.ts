@@ -3,13 +3,13 @@ import { report } from "../proof.ts";
 const TIME = 54_321;
 
 await report(async () => {
-  const running = new Set<unknown>();
+  const running = new Set<NodeJS.Timeout>();
   const start = globalThis.setTimeout;
   const stop = globalThis.clearTimeout;
   Object.assign(globalThis, {
     setTimeout: (call: () => void, time: number) => {
       const timer = start(call, time);
-      if (time === TIME) running.add(timer.unref());
+      if (time === TIME) running.add(timer);
       return timer;
     },
     clearTimeout: (timer: NodeJS.Timeout) => {
@@ -21,5 +21,5 @@ await report(async () => {
   const { askIndex } = await import("../../src/stores/bookIndex.ts");
   const refused = await askIndex(["Tides"], TIME).then(() => false, () => true);
   if (!refused) throw new Error("something answered");
-  return running.size === 0;
+  return [...running].every((timer) => !timer.hasRef());
 });

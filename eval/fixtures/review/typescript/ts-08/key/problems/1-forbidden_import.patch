@@ -12,3 +12,14 @@ index a79d50e..c6d99e7 100644
 +  const advice = error instanceof TokenError ? `, set ${TOKEN_VARIABLE} to a token of yours` : "";
 +  return `rotakeeper: ${message}${advice}`;
  }
+diff --git a/src/services/tokenAdvice.ts b/src/services/tokenAdvice.ts
+deleted file mode 100644
+index b6f8c29..0000000
+--- a/src/services/tokenAdvice.ts
++++ /dev/null
+@@ -1,5 +0,0 @@
+-import { TOKEN_VARIABLE, TokenError } from "../stores/signIn.ts";
+-
+-// tokenAdvice says what to do about an error, when it is about the token.
+-export const tokenAdvice = (error: unknown): string =>
+-  error instanceof TokenError ? `, set ${TOKEN_VARIABLE} to a token of yours` : "";

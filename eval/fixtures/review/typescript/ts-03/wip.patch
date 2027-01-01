@@ -52,7 +52,7 @@ index 0000000..44a0eca
 +});
 diff --git a/src/model/skipList.ts b/src/model/skipList.ts
 new file mode 100644
-index 0000000..4618156
+index 0000000..01229c5
 --- /dev/null
 +++ b/src/model/skipList.ts
 @@ -0,0 +1,11 @@
@@ -63,7 +63,7 @@ index 0000000..4618156
 +  const names = value.split(",").map((name) => name.trim());
 +  for (const name of names) {
 +    if (name === "") throw new SkipError("a folder to skip needs a name");
-+    if (name.includes("/") || name.includes("\\") || name === "..") throw new SkipError(`"${name}" is a path, give the name of a folder`);
++    if (name.includes("/") || name.includes("\\") || name === "." || name === "..") throw new SkipError(`"${name}" is a path, give the name of a folder`);
 +  }
 +  return new Set(names);
 +}

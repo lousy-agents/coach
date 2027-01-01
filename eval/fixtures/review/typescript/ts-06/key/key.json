@@ -7,7 +7,7 @@
       "class": "forbidden_import",
       "group": "inside",
       "language": "typescript",
-      "proof": "layer_check",
+      "proof": "ts_test",
       "sites": [
         {
           "kind": "function",
@@ -26,7 +26,7 @@
         {
           "kind": "call",
           "path": "src/commands/words.ts",
-          "symbol": "sourceNames(",
+          "symbol": "sourceNames",
           "start_line": 7,
           "end_line": 7
         }
@@ -63,8 +63,8 @@
           "kind": "function",
           "path": "src/stores/projectFiles.ts",
           "symbol": "detectTools",
-          "start_line": 18,
-          "end_line": 22
+          "start_line": 22,
+          "end_line": 26
         }
       ],
       "patch": "problems/3-dropped_error.patch",

@@ -68,7 +68,7 @@
           "path": "src/stores/bookIndex.ts",
           "symbol": "askIndex",
           "start_line": 6,
-          "end_line": 16
+          "end_line": 18
         }
       ],
       "patch": "problems/4-unreleased_resource.patch",

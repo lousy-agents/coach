@@ -7,3 +7,10 @@ index 7588aa7..d6879da 100644
 +import { whyUnreadable } from "../stores/records.ts";
  
  // stopped says why a check ended before it was done.
+diff --git a/src/services/reasons.ts b/src/services/reasons.ts
+deleted file mode 100644
+index 36550f1..0000000
+--- a/src/services/reasons.ts
++++ /dev/null
+@@ -1 +0,0 @@
+-export { whyUnreadable } from "../stores/records.ts";

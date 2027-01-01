@@ -32,7 +32,7 @@
           "path": "src/stores/inbox.ts",
           "symbol": "setAside",
           "start_line": 30,
-          "end_line": 35
+          "end_line": 37
         }
       ],
       "patch": "problems/2-check_then_act.patch",

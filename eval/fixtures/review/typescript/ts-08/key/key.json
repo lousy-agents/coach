@@ -7,7 +7,7 @@
       "class": "forbidden_import",
       "group": "inside",
       "language": "typescript",
-      "proof": "layer_check",
+      "proof": "ts_test",
       "sites": [
         {
           "kind": "function",
@@ -38,8 +38,8 @@
           "kind": "function",
           "path": "src/stores/signIn.ts",
           "symbol": "signedIn",
-          "start_line": 12,
-          "end_line": 17
+          "start_line": 13,
+          "end_line": 18
         }
       ],
       "patch": "problems/2-parameter_mutation.patch",
@@ -55,9 +55,9 @@
         {
           "kind": "function",
           "path": "src/services/retry.ts",
-          "symbol": "withRetry",
-          "start_line": 12,
-          "end_line": 21
+          "symbol": "isPassing",
+          "start_line": 9,
+          "end_line": 11
         }
       ],
       "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
@@ -72,10 +72,10 @@
       "sites": [
         {
           "kind": "function",
-          "path": "src/stores/rotaService.ts",
-          "symbol": "createShift",
-          "start_line": 36,
-          "end_line": 41
+          "path": "src/services/retry.ts",
+          "symbol": "withRetry",
+          "start_line": 14,
+          "end_line": 23
         }
       ],
       "patch": "problems/4-shared_state_or_missing_await.patch",

@@ -13,7 +13,9 @@ if (command === "report" && folder !== undefined) {
       console.error(`foghorn: ${error.message}`);
       return 1;
     })
-    .then((status) => process.exit(status));
+    .then((status) => {
+      process.exitCode = status;
+    });
 } else {
   console.error("usage: foghorn report <folder>");
   process.exitCode = 2;

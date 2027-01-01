@@ -1,3 +1,22 @@
+diff --git a/README.md b/README.md
+index 83b98e6..12fadfa 100644
+--- a/README.md
++++ b/README.md
+@@ -13,5 +13,13 @@ A glossary is a text file with one entry per line, `term: definition`. Blank lin
+ ## Use
+ 
+-`node src/commands/main.ts check <glossary>...` prints the findings, one per line.
++`node src/commands/main.ts check <glossary>...` prints the findings, one per line, by file, line and rule.
++
++| Option | Meaning |
++| --- | --- |
++| `--format text\|json\|lines` | Text, one JSON list, or one JSON object per line |
++| `--out <file>` | Write the report to a file that does not exist yet |
++| `--force` | Let `--out` replace a file |
++
++Rules that `.spellbinder-mute` in the current directory names are left out, one name per line.
+ 
+ Exit status: 0 when nothing worse than a warning was found, 1 when an error was found or a file could not be read, 2 when the command was called wrongly.
 diff --git a/src/commands/main.ts b/src/commands/main.ts
 index 27269b6..6ee0964 100644
 --- a/src/commands/main.ts

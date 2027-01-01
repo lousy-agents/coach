@@ -8,6 +8,8 @@ Prints notices about closed harbours for a harbour office.
 [{ "harbour": "NLRTM", "from": "2026-11-02T06:00:00Z", "reason": "storm" }]
 ```
 
+`from` has a date, a time and an offset, or `Z` for UTC.
+
 ## Settings
 
 `tidewater.json` in the current directory is optional. An unknown setting, or one with a value that is not valid, is an error.

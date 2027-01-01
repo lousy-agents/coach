@@ -77,11 +77,11 @@ index 0000000..ec59a9d
 +});
 diff --git a/src/stores/answers.ts b/src/stores/answers.ts
 new file mode 100644
-index 0000000..94acef5
+index 0000000..226461e
 --- /dev/null
 +++ b/src/stores/answers.ts
-@@ -0,0 +1,33 @@
-+import { readFile, writeFile } from "node:fs/promises";
+@@ -0,0 +1,35 @@
++import { readFile, rename, writeFile } from "node:fs/promises";
 +
 +export type Editions = Readonly<Record<string, string[]>>;
 +
@@ -112,7 +112,9 @@ index 0000000..94acef5
 +
 +export async function saveAnswer(path: string, editions: Editions, now = Date.now()): Promise<void> {
 +  const saved: Saved = { at: now, editions };
-+  await writeFile(path, JSON.stringify(saved));
++  // A run that is cut off must not leave half an answer, because the next one would fail on it.
++  await writeFile(`${path}.new`, JSON.stringify(saved));
++  await rename(`${path}.new`, path);
 +}
 diff --git a/src/stores/bookIndex.test.ts b/src/stores/bookIndex.test.ts
 new file mode 100644
@@ -142,17 +144,19 @@ index 0000000..366e81c
 +});
 diff --git a/src/stores/bookIndex.ts b/src/stores/bookIndex.ts
 new file mode 100644
-index 0000000..8ca1c33
+index 0000000..ac95c7f
 --- /dev/null
 +++ b/src/stores/bookIndex.ts
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,20 @@
 +import type { Editions } from "./answers.ts";
 +
 +export const MOST_TITLES = 20;
 +
 +// askIndex gives the editions of up to 20 titles. It gives up after the time, in milliseconds.
 +export async function askIndex(titles: readonly string[], time = 10_000): Promise<Editions> {
-+  const address = new URL("/editions", process.env.BOOK_INDEX);
++  const index = process.env.BOOK_INDEX?.replace(/\/+$/, "") ?? "";
++  if (!URL.canParse(index)) throw new Error("set BOOK_INDEX to the address of the book index");
++  const address = new URL(`${index}/editions`);
 +  for (const title of titles) address.searchParams.append("title", title);
 +  const controller = new AbortController();
 +  const timer = setTimeout(() => controller.abort(new Error(`the book index did not answer in ${time} ms`)), time);

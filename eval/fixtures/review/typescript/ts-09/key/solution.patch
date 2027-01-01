@@ -1,3 +1,13 @@
+diff --git a/README.md b/README.md
+index 06fff14..e53c00b 100644
+--- a/README.md
++++ b/README.md
+@@ -15,3 +15,5 @@ Works with the cargo lists that ships send to a port. A list is a JSON file:
+ ```
+ 
++`node src/commands/main.ts merge <folder>` adds up the lists in a folder, prints a line for each kind of goods with the ships that carry it, and moves the lists to `merged/`.
++
+ Exit status: 0 when it worked, 1 when it did not, 2 when the command was called wrongly.
 diff --git a/src/commands/main.ts b/src/commands/main.ts
 index 3360bed..d7068fd 100644
 --- a/src/commands/main.ts
@@ -15,7 +25,7 @@ index 3360bed..d7068fd 100644
  async function main(name = "", path = "", ...extra: string[]): Promise<number> {
 diff --git a/src/services/merge.ts b/src/services/merge.ts
 new file mode 100644
-index 0000000..6b09604
+index 0000000..d65f12f
 --- /dev/null
 +++ b/src/services/merge.ts
 @@ -0,0 +1,13 @@
@@ -29,6 +39,6 @@ index 0000000..6b09604
 +  const lines = totals(found.map(({ list }) => list)).map(
 +    ({ ships, ...item }) => `${itemLine({ ...item, tonnes: toKilogram(item.tonnes) })} (${ships.join(", ")})`,
 +  );
-+  for (const { path } of found) await setAside(path);
++  await setAside(found.map(({ path }) => path));
 +  return lines;
 +}

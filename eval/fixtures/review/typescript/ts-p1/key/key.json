@@ -7,7 +7,7 @@
       "class": "forbidden_import",
       "group": "inside",
       "language": "typescript",
-      "proof": "layer_check",
+      "proof": "ts_test",
       "sites": [
         {
           "kind": "function",
@@ -26,7 +26,7 @@
         {
           "kind": "call",
           "path": "src/commands/planTitle.ts",
-          "symbol": "readPlan(",
+          "symbol": "readPlan",
           "start_line": 5,
           "end_line": 5
         }

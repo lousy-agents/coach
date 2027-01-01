@@ -7,7 +7,7 @@
       "class": "forbidden_import",
       "group": "inside",
       "language": "typescript",
-      "proof": "layer_check",
+      "proof": "ts_test",
       "sites": [
         {
           "kind": "function",
@@ -26,7 +26,7 @@
         {
           "kind": "call",
           "path": "src/commands/stepLine.ts",
-          "symbol": "sheetService(",
+          "symbol": "sheetService",
           "start_line": 8,
           "end_line": 8
         }
@@ -79,10 +79,10 @@
       "sites": [
         {
           "kind": "function",
-          "path": "src/services/runSteps.ts",
-          "symbol": "runSteps",
-          "start_line": 6,
-          "end_line": 14
+          "path": "src/stores/eventFolder.ts",
+          "symbol": "writeInFolder",
+          "start_line": 24,
+          "end_line": 28
         }
       ],
       "patch": "problems/4-shared_state_or_missing_await.patch",

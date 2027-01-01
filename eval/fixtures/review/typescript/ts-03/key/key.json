@@ -7,7 +7,7 @@
       "class": "forbidden_import",
       "group": "inside",
       "language": "typescript",
-      "proof": "layer_check",
+      "proof": "ts_test",
       "sites": [
         {
           "kind": "function",

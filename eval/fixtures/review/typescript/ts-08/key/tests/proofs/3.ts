@@ -5,7 +5,7 @@ await report(async () => {
   let calls = 0;
   await withRetry(async () => {
     calls += 1;
-    throw Object.assign(new Error("busy"), { status: 503 });
+    if (calls === 1) throw Object.assign(new Error("broken"), { status: 500 });
   }, 1).catch(() => {});
-  return calls === 4;
+  return calls === 2;
 });

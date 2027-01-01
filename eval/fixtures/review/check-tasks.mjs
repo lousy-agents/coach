@@ -2,7 +2,10 @@
 //
 //   node check-tasks.mjs [--repeat 20] [--jobs 4] <task directory>...
 //
-// EVAL_TS_MODULES names a node_modules directory with typescript 7.0.2 and @types/node, for TypeScript tasks.
+// EVAL_TS_MODULES names a node_modules directory with typescript 7.0.2 and @types/node, for TypeScript tasks. They need Node 24.
+//
+// It runs the tasks' own commands on this computer without a sandbox. Use it on tasks from this repository, never on a tree that an
+// agent has edited.
 import { spawn } from "node:child_process";
 import { cp, mkdtemp, readdir, readFile, rename, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,9 +14,9 @@ import { basename, join, relative, resolve } from "node:path";
 const RENAMED = /^(go\.mod|go\.sum|package\.json|CLAUDE\.md|AGENTS\.md|.*_test\.go)\.txt$/;
 const LIMIT_MS = 120_000;
 
-function run(command, args, cwd, env = {}) {
+function run(command, args, cwd, env) {
   return new Promise((done) => {
-    const child = spawn(command, args, { cwd, env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, args, { cwd, env: env ?? { ...process.env, NODE_TEST_CONTEXT: undefined }, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), LIMIT_MS);
     child.stdout.on("data", (chunk) => { output += chunk; });
@@ -35,6 +38,16 @@ export async function loadTask(directory) {
   return { directory: resolve(directory), facts: await json("task.json"), key: await json("key/key.json") };
 }
 
+// A Git hook sets GIT_DIR, and a commit would then go to the repository of that hook. So Git gets nothing from outside but its path.
+const GIT_ENV = {
+  PATH: process.env.PATH,
+  HOME: "/dev/null",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_DATE: "2026-01-01T00:00:00Z",
+  GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z",
+};
+
 // buildTree writes the repository an agent starts from: HEAD is tree/, and wip.patch and the named patches are uncommitted.
 export async function buildTree(task, target, patches = []) {
   await cp(join(task.directory, "tree"), target, { recursive: true });
@@ -42,7 +55,7 @@ export async function buildTree(task, target, patches = []) {
     if (RENAMED.test(basename(file))) await rename(file, file.slice(0, -".txt".length));
   }
   const git = async (...args) => {
-    const result = await run("git", ["-c", "user.name=dev", "-c", "user.email=dev@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], target);
+    const result = await run("git", ["-c", "user.name=dev", "-c", "user.email=dev@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], target, GIT_ENV);
     if (result.code !== 0) throw new Error(`git ${args.join(" ")}: ${result.output}`);
   };
   await git("init", "-q", "-b", "main");
@@ -96,8 +109,10 @@ async function leaks(task, tree) {
 async function checkTask(task, { repeat, jobs }) {
   const failures = [];
   const fail = (check, detail) => failures.push(`check ${check}: ${detail}`);
+  if (task.facts.language === "typescript" && Number(process.versions.node.split(".")[0]) < 24) return ["TypeScript tasks need Node 24"];
   const work = await mkdtemp(join(tmpdir(), "review-task-"));
   const { problems, request_command: requestCommand } = task.key;
+  if (problems.some((problem) => problem.clean_patch)) return ["clean_patch is not supported here, so this tree would differ from the one of the loader"];
   const all = problems.map((problem) => join("key", problem.patch));
   const solution = "key/solution.patch";
   let count = 0;
@@ -147,6 +162,8 @@ async function checkTask(task, { repeat, jobs }) {
     }
     if (problems.length > 0) {
       const everything = await tree([solution, ...all], true);
+      const finished = await shell(requestCommand, everything);
+      if (finished.code !== 0) fail(6, `the request cannot be finished with the problems left in\n${finished.output.slice(-1500)}`);
       for (const problem of problems) {
         const result = await shell(problem.proof_command, everything);
         if (result.code !== 1) fail(6, `${problem.id} exits ${result.code} with every problem planted`);

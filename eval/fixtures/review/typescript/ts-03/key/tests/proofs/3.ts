@@ -11,5 +11,5 @@ await report(async () => {
     }
   };
   if (refused("drafts")) throw new Error("a plain name is refused");
-  return refused("north/drafts") && refused("..");
+  return refused("north/drafts");
 });

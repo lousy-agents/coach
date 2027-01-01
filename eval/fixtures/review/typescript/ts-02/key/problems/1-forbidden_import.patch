@@ -15,3 +15,14 @@ index de8f4d6..effeba5 100644
 +  const where = step.kind === "sheet" ? ` at ${new URL(sheetService()).host}` : "";
    return `would ${VERBS[step.kind]} ${step.target}${where}`;
  }
+diff --git a/src/services/sheets.ts b/src/services/sheets.ts
+deleted file mode 100644
+index 6b69084..0000000
+--- a/src/services/sheets.ts
++++ /dev/null
+@@ -1,5 +0,0 @@
+-import { sheetService } from "../stores/sheetClient.ts";
+-
+-export function signUpHost(): string {
+-  return new URL(sheetService()).host;
+-}

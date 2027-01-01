@@ -1,8 +1,8 @@
 diff --git a/src/stores/bookIndex.ts b/src/stores/bookIndex.ts
-index 8ca1c33..fb4baba 100644
+index ac95c7f..61bdf0b 100644
 --- a/src/stores/bookIndex.ts
 +++ b/src/stores/bookIndex.ts
-@@ -9,10 +9,8 @@ export async function askIndex(titles: readonly string[], time = 10_000): Promis
+@@ -11,10 +11,8 @@ export async function askIndex(titles: readonly string[], time = 10_000): Promis
    const controller = new AbortController();
    const timer = setTimeout(() => controller.abort(new Error(`the book index did not answer in ${time} ms`)), time);
 -  try {

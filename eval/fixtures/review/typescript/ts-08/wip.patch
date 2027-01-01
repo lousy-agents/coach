@@ -111,10 +111,10 @@ index 0000000..b6b8221
 +});
 diff --git a/src/services/retry.ts b/src/services/retry.ts
 new file mode 100644
-index 0000000..cce631d
+index 0000000..05a4fbb
 --- /dev/null
 +++ b/src/services/retry.ts
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,23 @@
 +import { setTimeout as pause } from "node:timers/promises";
 +
 +const RETRIES = 3;
@@ -123,7 +123,9 @@ index 0000000..cce631d
 +  readonly status?: number;
 +}
 +
-+const isPassing = ({ status = 0 }: Refusal) => status === 429 || status >= 500;
++export function isPassing({ status = 0 }: Refusal): boolean {
++  return status === 429 || status >= 500;
++}
 +
 +// withRetry calls again, after a longer pause each time, when the service is busy or failing.
 +export async function withRetry<T>(call: () => Promise<T>, firstPause = 200): Promise<T> {
@@ -176,10 +178,10 @@ index 0000000..5a60662
 +  assert.equal(await createShift("a/b", shift), "/shifts/7");
 +});
 diff --git a/src/stores/rotaService.ts b/src/stores/rotaService.ts
-index 4cd7350..c27858b 100644
+index 4cd7350..6f06871 100644
 --- a/src/stores/rotaService.ts
 +++ b/src/stores/rotaService.ts
-@@ -1,8 +1,41 @@
+@@ -1,8 +1,45 @@
  import type { Shift } from "../model/shift.ts";
 +import { readToken, signedIn, TokenError } from "./signIn.ts";
  
@@ -192,7 +194,11 @@ index 4cd7350..c27858b 100644
 +  }
 +}
 +
-+const shiftsAddress = (rota: string) => new URL(`/rotas/${encodeURIComponent(rota)}/shifts`, process.env.ROTA_SERVICE);
++function shiftsAddress(rota: string): URL {
++  const service = process.env.ROTA_SERVICE?.replace(/\/+$/, "") ?? "";
++  if (!URL.canParse(service)) throw new Error("set ROTA_SERVICE to the address of the service");
++  return new URL(`${service}/rotas/${encodeURIComponent(rota)}/shifts`);
++}
 +
 +async function refuse(response: Response): Promise<void> {
 +  if (response.status === 401) throw new TokenError("the service refused the token");
@@ -243,10 +249,10 @@ index 0000000..f0d14ba
 +});
 diff --git a/src/stores/signIn.ts b/src/stores/signIn.ts
 new file mode 100644
-index 0000000..de94e1e
+index 0000000..4f4ec37
 --- /dev/null
 +++ b/src/stores/signIn.ts
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,17 @@
 +export class TokenError extends Error {}
 +
 +export const TOKEN_VARIABLE = "ROTA_TOKEN";
@@ -254,6 +260,7 @@ index 0000000..de94e1e
 +export function readToken(): string {
 +  const token = process.env[TOKEN_VARIABLE]?.trim();
 +  if (!token) throw new TokenError("there is no token");
++  if (/[^\x21-\x7e]/.test(token)) throw new TokenError("the token has a character that no token has");
 +  return token;
 +}
 +

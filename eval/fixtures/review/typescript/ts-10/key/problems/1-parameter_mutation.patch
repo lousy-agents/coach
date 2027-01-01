@@ -1,8 +1,8 @@
 diff --git a/src/model/levels.ts b/src/model/levels.ts
-index c8fba87..ebc2ed5 100644
+index d46e4ac..9d848b7 100644
 --- a/src/model/levels.ts
 +++ b/src/model/levels.ts
-@@ -23,5 +23,7 @@ export function atLevels(alerts: readonly Alert[], levels: Levels): Alert[] {
+@@ -28,5 +28,7 @@ export function atLevels(alerts: readonly Alert[], levels: Levels): Alert[] {
    return alerts.flatMap((alert) => {
      const level = levels.get(alert.rule) ?? alert.level;
 -    return level === "off" ? [] : [{ ...alert, level }];

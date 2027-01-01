@@ -1,3 +1,16 @@
+diff --git a/README.md b/README.md
+index 66054e8..e613804 100644
+--- a/README.md
++++ b/README.md
+@@ -19,5 +19,8 @@ A record looks like this. `viability` is the share of seeds that still grow.
+ | --- | --- |
+ | `record/no-origin` | The origin is empty |
++| `record/unreadable` | The file cannot be read, is over 64 KiB or is not a record |
+ | `record/old` | Less than half of the seeds still grow |
+ 
++A check leaves a file `.checking` in the folder while it runs, so that only one runs at a time.
++
+ Exit status: 0 when nothing is wrong, 1 when there are findings or the check could not be done, 2 when the command was called wrongly.
 diff --git a/src/commands/main.ts b/src/commands/main.ts
 index f507e20..3bea04e 100644
 --- a/src/commands/main.ts

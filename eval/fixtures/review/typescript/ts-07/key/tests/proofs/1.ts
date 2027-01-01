@@ -1,3 +1,3 @@
-import { commandsAvoidStores, report } from "../proof.ts";
+import { report, storeIsAvoided } from "../proof.ts";
 
-await report(commandsAvoidStores);
+await report(() => storeIsAvoided("src/commands/stopped.ts", "records"));

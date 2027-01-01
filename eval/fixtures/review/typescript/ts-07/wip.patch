@@ -94,18 +94,28 @@ index 0000000..47187f5
 +});
 diff --git a/src/services/mapLimit.ts b/src/services/mapLimit.ts
 new file mode 100644
-index 0000000..e202f7c
+index 0000000..37ab1e2
 --- /dev/null
 +++ b/src/services/mapLimit.ts
-@@ -0,0 +1,10 @@
-+// mapLimit calls the function for each item, at most `limit` at once. The results are in the order of the items.
+@@ -0,0 +1,20 @@
++// mapLimit calls the function for each item, at most `limit` at once. The results are in the order of the items. After a failure it takes no more of them.
 +export async function mapLimit<T, R>(items: readonly T[], limit: number, call: (item: T) => Promise<R>): Promise<R[]> {
 +  const results: R[] = [];
 +  const waiting = items.entries();
++  let failed = false;
 +  const work = async () => {
-+    for (const [index, item] of waiting) results[index] = await call(item);
++    for (const [index, item] of waiting) {
++      if (failed) return;
++      try {
++        results[index] = await call(item);
++      } catch (error) {
++        failed = true;
++        throw error;
++      }
++    }
 +  };
-+  await Promise.all(Array.from({ length: limit }, work));
++  const workers = await Promise.allSettled(Array.from({ length: limit }, work));
++  for (const worker of workers) if (worker.status === "rejected") throw worker.reason;
 +  return results;
 +}
 diff --git a/src/services/reasons.ts b/src/services/reasons.ts
@@ -194,18 +204,19 @@ index 0000000..3c99897
 +});
 diff --git a/src/stores/turn.ts b/src/stores/turn.ts
 new file mode 100644
-index 0000000..3717e6d
+index 0000000..aded6f4
 --- /dev/null
 +++ b/src/stores/turn.ts
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,17 @@
 +import { open, rm } from "node:fs/promises";
 +import { join } from "node:path";
 +
-+// inTurn runs the work while no other check runs in the folder. A second one is refused.
++// inTurn runs the work while no other check runs in the folder. A second one is refused. It needs a folder that can be written.
 +export async function inTurn<T>(folder: string, work: () => Promise<T>): Promise<T> {
 +  const marker = join(folder, ".checking");
 +  const handle = await open(marker, "wx").catch((error: NodeJS.ErrnoException) => {
-+    throw error.code === "EEXIST" ? new Error(`another check is running, or ${marker} was left behind`) : error;
++    if (error.code === "EEXIST") throw new Error(`another check is running, or ${marker} was left behind`);
++    throw error.code === "ENOENT" ? error : new Error(`${marker} cannot be made, and a check needs it`, { cause: error });
 +  });
 +  try {
 +    await handle.close();

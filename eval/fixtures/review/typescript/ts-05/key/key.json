@@ -69,6 +69,13 @@
           "symbol": "checkedName",
           "start_line": 39,
           "end_line": 42
+        },
+        {
+          "kind": "function",
+          "path": "src/model/fill.ts",
+          "symbol": "fillNode",
+          "start_line": 45,
+          "end_line": 58
         }
       ],
       "patch": "problems/4-missing_validation_or_permission.patch",

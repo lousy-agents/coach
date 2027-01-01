@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -23,7 +23,21 @@ test("the overview has a line for each kind of goods, and the lists move", () =>
   assert.deepEqual(stdout.trimEnd().split("\n"), ["0805.10 oranges 3.000 t (Aurora)", "0901.21 coffee 14.500 t (Aurora, Borealis)"]);
   assert.deepEqual(readdirSync(folder), ["merged"]);
   assert.deepEqual(readdirSync(join(folder, "merged")).sort(), ["1.json", "2.json"]);
-  assert.deepEqual([merge(folder).status, merge(folder).stdout.trim()], [0, ""]);
+
+  const again = merge(folder);
+  assert.equal(again.status, 0);
+  assert.doesNotMatch(again.stdout, / t \(/);
+});
+
+test("a list whose name is taken stops the merge", () => {
+  const folder = port({ "1.json": aurora, "2.json": borealis });
+  mkdirSync(join(folder, "merged"));
+  writeFileSync(join(folder, "merged/2.json"), "");
+
+  const { status, stdout } = merge(folder);
+
+  assert.deepEqual([status, stdout], [1, ""]);
+  assert.deepEqual(readdirSync(folder).sort(), ["1.json", "2.json", "merged"]);
 });
 
 test("a folder that is not there is an error", () => {

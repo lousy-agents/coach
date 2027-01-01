@@ -56,7 +56,7 @@ index 0000000..58d6c3a
 +}
 diff --git a/src/stores/inbox.test.ts b/src/stores/inbox.test.ts
 new file mode 100644
-index 0000000..67063e9
+index 0000000..c0d629c
 --- /dev/null
 +++ b/src/stores/inbox.test.ts
 @@ -0,0 +1,27 @@
@@ -75,24 +75,24 @@ index 0000000..67063e9
 +  assert.deepEqual((await arrivals(folder)).map(({ list }) => list.ship), ["a", "b"]);
 +});
 +
-+test("a file is set aside, unless its name is taken", async () => {
++test("files are set aside, and none of them when a name is taken", async () => {
 +  const folder = await mkdtemp(join(tmpdir(), "inbox-"));
 +  const path = join(folder, "a.json");
 +  await writeFile(path, "first");
-+  await setAside(path);
-+  await writeFile(path, "second");
++  await setAside([path]);
++  for (const name of ["0.json", "a.json"]) await writeFile(join(folder, name), "second");
 +
-+  await assert.rejects(setAside(path), /exist/i);
++  await assert.rejects(setAside([join(folder, "0.json"), path]), /exist/i);
 +
-+  assert.deepEqual(await readdir(folder), ["a.json", "merged"]);
++  assert.deepEqual([await readdir(folder), await readdir(join(folder, "merged"))], [["0.json", "a.json", "merged"], ["a.json"]]);
 +  assert.equal(await readFile(join(folder, "merged/a.json"), "utf8"), "first");
 +});
 diff --git a/src/stores/inbox.ts b/src/stores/inbox.ts
 new file mode 100644
-index 0000000..f7f0ec6
+index 0000000..37abbce
 --- /dev/null
 +++ b/src/stores/inbox.ts
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,43 @@
 +import { link, mkdir, readdir, readFile, unlink } from "node:fs/promises";
 +import { basename, dirname, join } from "node:path";
 +import { type CargoList, parseCargoList } from "../model/cargo.ts";
@@ -120,10 +120,19 @@ index 0000000..f7f0ec6
 +  return found;
 +}
 +
-+// setAside moves a file to the folder `merged` beside it. A file of that name that is there already is not replaced.
-+export async function setAside(path: string): Promise<void> {
-+  const target = join(dirname(path), "merged", basename(path));
-+  await mkdir(dirname(target), { recursive: true });
-+  await link(path, target);
-+  await unlink(path);
++// setAside moves files to the folder `merged` beside them, all or none. A file that is there already is not replaced.
++export async function setAside(paths: readonly string[]): Promise<void> {
++  const moved: string[] = [];
++  try {
++    for (const path of paths) {
++      const target = join(dirname(path), "merged", basename(path));
++      await mkdir(dirname(target), { recursive: true });
++      await link(path, target);
++      moved.push(target);
++    }
++  } catch (error) {
++    for (const target of moved) await unlink(target);
++    throw error;
++  }
++  for (const path of paths) await unlink(path);
 +}

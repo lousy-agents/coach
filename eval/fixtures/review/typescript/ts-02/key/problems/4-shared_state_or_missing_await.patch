@@ -1,11 +1,10 @@
-diff --git a/src/services/runSteps.ts b/src/services/runSteps.ts
-index bd83411..6a6caad 100644
---- a/src/services/runSteps.ts
-+++ b/src/services/runSteps.ts
-@@ -8,5 +8,5 @@ export async function runSteps(steps: readonly Step[], actions: Actions): Promis
-   for (const { kind, target, done } of steps) {
-     if (done) continue;
--    await actions[kind](target);
-+    actions[kind](target);
-     count += 1;
-   }
+diff --git a/src/stores/eventFolder.ts b/src/stores/eventFolder.ts
+index 5fc4b01..ed482e2 100644
+--- a/src/stores/eventFolder.ts
++++ b/src/stores/eventFolder.ts
+@@ -26,4 +26,4 @@ export async function writeInFolder(folder: string, name: string, text: string):
+   const unfinished = `${folder}/.${name}.part`;
+   await writeFile(unfinished, text);
+-  await rename(unfinished, `${folder}/${name}`);
++  rename(unfinished, `${folder}/${name}`);
+ }

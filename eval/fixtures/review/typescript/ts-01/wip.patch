@@ -96,15 +96,18 @@ index 0000000..4a172d1
 +  await assert.rejects(readGlossary(join(directory, "wide.txt")), /wide\.txt is UTF-16/);
 +});
 diff --git a/src/stores/glossaryFile.ts b/src/stores/glossaryFile.ts
-index b39b9b7..1674811 100644
+index b39b9b7..184175f 100644
 --- a/src/stores/glossaryFile.ts
 +++ b/src/stores/glossaryFile.ts
-@@ -1,5 +1,28 @@
+@@ -1,5 +1,26 @@
 -import { readFile } from "node:fs/promises";
-+import { open, readFile } from "node:fs/promises";
-+
++import { open } from "node:fs/promises";
+ 
+-export async function readGlossary(path: string): Promise<string> {
+-  return readFile(path, "utf8");
 +export interface ReadableHandle {
 +  read(buffer: Uint8Array, offset: number, length: number, position: number): Promise<{ bytesRead: number }>;
++  readFile(encoding: "utf8"): Promise<string>;
 +  close(): Promise<void>;
 +}
 +
@@ -112,22 +115,19 @@ index b39b9b7..1674811 100644
 +
 +const openFile: OpenForReading = (path) => open(path, "r");
 +
-+// isUtf16 looks at the first two bytes only, because glossaries can be large.
-+export async function isUtf16(path: string, openForReading: OpenForReading = openFile): Promise<boolean> {
++const isUtf16 = ([first, second]: Uint8Array) => (first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff);
++
++// readGlossary looks at the first two bytes before it reads the rest, because glossaries can be large.
++export async function readGlossary(path: string, openForReading: OpenForReading = openFile): Promise<string> {
 +  const file = await openForReading(path);
 +  try {
 +    const mark = new Uint8Array(2);
-+    const { bytesRead } = await file.read(mark, 0, 2, 0);
-+    if (bytesRead < 2) return false;
-+    return (mark[0] === 0xff && mark[1] === 0xfe) || (mark[0] === 0xfe && mark[1] === 0xff);
++    await file.read(mark, 0, 2, 0);
++    if (isUtf16(mark)) throw new Error(`${path} is UTF-16, save it as UTF-8`);
++    return await file.readFile("utf8");
 +  } finally {
 +    await file.close();
 +  }
-+}
- 
- export async function readGlossary(path: string): Promise<string> {
-+  if (await isUtf16(path)) throw new Error(`${path} is UTF-16, save it as UTF-8`);
-   return readFile(path, "utf8");
  }
 diff --git a/src/stores/mutedRules.test.ts b/src/stores/mutedRules.test.ts
 new file mode 100644

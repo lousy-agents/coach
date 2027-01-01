@@ -1,3 +1,13 @@
+diff --git a/README.md b/README.md
+index de805bb..5cc06ef 100644
+--- a/README.md
++++ b/README.md
+@@ -14,4 +14,5 @@ A plan is a JSON file:
+ 
+ - `node src/commands/main.ts rooms <plan.json>` prints the rooms in the plan, one per line.
++- `node src/commands/main.ts summary <plan.json> [--history <file>]` prints the title, the boxes for each action and the rooms, and adds a line to the history file.
+ 
+ Exit status: 0 when the command did its work, 1 when it could not, 2 when it was called wrongly.
 diff --git a/src/commands/run.ts b/src/commands/run.ts
 index 94cc4b6..7f09592 100644
 --- a/src/commands/run.ts

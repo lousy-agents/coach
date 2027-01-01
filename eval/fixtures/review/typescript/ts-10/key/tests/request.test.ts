@@ -23,7 +23,8 @@ test("without settings the levels are those of the rules, and alarms are kept", 
 
   assert.deepEqual([status, lines], [1, ["alarm fog/dense marina: 50 m", "notice tide/low marina: 1 m", "alarm wind/gale lock: 30 m/s"]]);
   const kept = readFileSync(join(folder, "alarms.log"), "utf8");
-  assert.match(kept, /marina[\s\S]*lock/);
+  assert.match(kept, /fog\/dense.*marina/);
+  assert.match(kept, /wind\/gale.*lock/);
   assert.equal(kept.trimEnd().split("\n").length, 2);
 });
 

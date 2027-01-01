@@ -66,9 +66,9 @@
         {
           "kind": "function",
           "path": "src/stores/glossaryFile.ts",
-          "symbol": "isUtf16",
-          "start_line": 13,
-          "end_line": 20
+          "symbol": "readGlossary",
+          "start_line": 16,
+          "end_line": 24
         }
       ],
       "patch": "problems/4-unreleased_resource.patch",

@@ -21,10 +21,10 @@ index 0000000..0664182
 +});
 diff --git a/src/model/levels.ts b/src/model/levels.ts
 new file mode 100644
-index 0000000..c8fba87
+index 0000000..d46e4ac
 --- /dev/null
 +++ b/src/model/levels.ts
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,32 @@
 +import { type Alert, type Level, RULES } from "./alert.ts";
 +
 +export type Levels = ReadonlyMap<string, Level | "off">;
@@ -33,11 +33,16 @@ index 0000000..c8fba87
 +
 +const isLevel = (value: unknown): value is Level | "off" => value === "alarm" || value === "notice" || value === "off";
 +
++const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
++
 +// parseLevels reads the levels from the text of foghorn.json.
 +export function parseLevels(text: string): Levels {
-+  const { levels } = JSON.parse(text) as { levels?: Record<string, unknown> };
++  const settings: unknown = JSON.parse(text);
++  if (!isObject(settings)) throw new LevelsError("foghorn.json is not an object");
++  const { levels = {}, ...others } = settings;
++  if (!isObject(levels) || Object.keys(others).length > 0) throw new LevelsError('foghorn.json holds an object "levels" and nothing else');
 +  const chosen = new Map<string, Level | "off">();
-+  for (const [rule, level] of Object.entries(levels ?? {})) {
++  for (const [rule, level] of Object.entries(levels)) {
 +    if (!Object.hasOwn(RULES, rule)) throw new LevelsError(`foghorn.json sets a level for "${rule}", which is not a rule`);
 +    if (!isLevel(level)) throw new LevelsError(`the level of ${rule} in foghorn.json is not alarm, notice or off`);
 +    chosen.set(rule, level);
@@ -79,7 +84,7 @@ index 0000000..4f6b90f
 +  assert.equal(await readSettings(folder), undefined);
 +});
 diff --git a/src/stores/harbour.ts b/src/stores/harbour.ts
-index 7851746..4896cb0 100644
+index 5d43e11..d5d9466 100644
 --- a/src/stores/harbour.ts
 +++ b/src/stores/harbour.ts
 @@ -1,7 +1,14 @@
@@ -98,17 +103,19 @@ index 7851746..4896cb0 100644
 +
  export async function isQuiet(folder: string): Promise<boolean> {
    try {
-@@ -12,2 +19,17 @@ export async function isQuiet(folder: string): Promise<boolean> {
+@@ -13,2 +20,19 @@ export async function isQuiet(folder: string): Promise<boolean> {
    }
  }
 +
-+// endQuiet lets a folder report again. It tells whether the folder was quiet.
++// endQuiet lets a folder report again. It tells whether the folder was quiet, and fails when there is no such folder.
 +export async function endQuiet(folder: string): Promise<boolean> {
 +  try {
 +    await unlink(join(folder, ".quiet"));
 +    return true;
 +  } catch (error) {
-+    return absent(error as NodeJS.ErrnoException) ?? false;
++    absent(error as NodeJS.ErrnoException);
++    await access(folder);
++    return false;
 +  }
 +}
 +

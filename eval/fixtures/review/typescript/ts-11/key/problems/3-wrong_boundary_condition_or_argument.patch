@@ -1,5 +1,5 @@
 diff --git a/src/stores/answers.ts b/src/stores/answers.ts
-index 94acef5..7160788 100644
+index 226461e..2cf0fa3 100644
 --- a/src/stores/answers.ts
 +++ b/src/stores/answers.ts
 @@ -12,5 +12,5 @@ const HOURS = 24;

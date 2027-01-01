@@ -1,14 +1,13 @@
 diff --git a/src/commands/main.ts b/src/commands/main.ts
-index 5939c0d..2eb8ee7 100644
+index 5939c0d..67a3b08 100644
 --- a/src/commands/main.ts
 +++ b/src/commands/main.ts
-@@ -1,23 +1,45 @@
+@@ -1,23 +1,44 @@
 -import { findNotes } from "../services/findNotes.ts";
 +import { parseArgs } from "node:util";
 +import { parseSkipList, SkipError } from "../model/skipList.ts";
 +import { joinWalks, type Walk } from "../model/walk.ts";
-+import { walkNotes } from "../services/findNotes.ts";
-+import { defaultLimit } from "../services/limits.ts";
++import { LARGEST_LIMIT, walkNotes } from "../services/findNotes.ts";
 +import { notices } from "./notices.ts";
  
 -const USAGE = "usage: trailhead find <folder>...";
@@ -18,9 +17,9 @@ index 5939c0d..2eb8ee7 100644
 +class UsageError extends Error {}
 +
 +function parseLimit(value: string | undefined): number {
-+  if (value === undefined) return defaultLimit;
++  if (value === undefined) return LARGEST_LIMIT;
 +  const limit = /^\d+$/.test(value) ? Number(value) : 0;
-+  if (limit < 1 || limit > defaultLimit) throw new UsageError(`--max-entries is a number from 1 to ${defaultLimit}`);
++  if (limit < 1 || limit > LARGEST_LIMIT) throw new UsageError(`--max-entries is a number from 1 to ${LARGEST_LIMIT}`);
 +  return limit;
 +}
 +
@@ -65,14 +64,16 @@ index 5939c0d..2eb8ee7 100644
 +  process.exitCode = error instanceof UsageError || error instanceof SkipError || error instanceof TypeError ? 2 : 1;
  }
 diff --git a/src/services/findNotes.ts b/src/services/findNotes.ts
-index 7cd2325..0128b9b 100644
+index 7cd2325..6dd8abf 100644
 --- a/src/services/findNotes.ts
 +++ b/src/services/findNotes.ts
-@@ -1,14 +1,33 @@
+@@ -1,14 +1,35 @@
  import { join } from "node:path";
 -import { listFolder } from "../stores/folderList.ts";
 +import type { Walk } from "../model/walk.ts";
-+import { firstEntries } from "../stores/folderList.ts";
++import { firstEntries, MOST_ENTRIES } from "../stores/folderList.ts";
++
++export const LARGEST_LIMIT = MOST_ENTRIES;
  
  export const NOTE_SUFFIX = ".trail.md";
  

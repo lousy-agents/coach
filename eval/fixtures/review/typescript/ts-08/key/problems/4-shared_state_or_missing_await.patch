@@ -1,11 +1,11 @@
-diff --git a/src/stores/rotaService.ts b/src/stores/rotaService.ts
-index c27858b..e0444bb 100644
---- a/src/stores/rotaService.ts
-+++ b/src/stores/rotaService.ts
-@@ -37,5 +37,5 @@ export async function createShift(rota: string, shift: Shift): Promise<string> {
-   const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(shift) };
-   const response = await fetch(shiftsAddress(rota), signedIn(request, readToken()));
--  await refuse(response);
-+  refuse(response);
-   return response.headers.get("location") ?? "";
- }
+diff --git a/src/services/retry.ts b/src/services/retry.ts
+index 05a4fbb..81bf6b1 100644
+--- a/src/services/retry.ts
++++ b/src/services/retry.ts
+@@ -18,5 +18,5 @@ export async function withRetry<T>(call: () => Promise<T>, firstPause = 200): Pr
+     } catch (error) {
+       if (retries >= RETRIES || !isPassing(error as Refusal)) throw error;
+-      await pause(firstPause * 2 ** retries);
++      pause(firstPause * 2 ** retries);
+     }
+   }

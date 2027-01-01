@@ -1,17 +1,19 @@
 diff --git a/src/stores/harbour.ts b/src/stores/harbour.ts
-index 4896cb0..b6bd5c2 100644
+index d5d9466..92da368 100644
 --- a/src/stores/harbour.ts
 +++ b/src/stores/harbour.ts
-@@ -22,10 +22,7 @@ export async function isQuiet(folder: string): Promise<boolean> {
- // endQuiet lets a folder report again. It tells whether the folder was quiet.
+@@ -23,12 +23,10 @@ export async function isQuiet(folder: string): Promise<boolean> {
+ // endQuiet lets a folder report again. It tells whether the folder was quiet, and fails when there is no such folder.
  export async function endQuiet(folder: string): Promise<boolean> {
 -  try {
 -    await unlink(join(folder, ".quiet"));
 -    return true;
 -  } catch (error) {
--    return absent(error as NodeJS.ErrnoException) ?? false;
--  }
-+  if (!(await isQuiet(folder))) return false;
+-    absent(error as NodeJS.ErrnoException);
++  if (!(await isQuiet(folder))) {
+     await access(folder);
+     return false;
+   }
 +  await unlink(join(folder, ".quiet"));
 +  return true;
  }

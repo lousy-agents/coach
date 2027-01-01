@@ -1,3 +1,13 @@
+diff --git a/README.md b/README.md
+index fb7a487..b87aca0 100644
+--- a/README.md
++++ b/README.md
+@@ -17,3 +17,5 @@ An index of books on the network knows which editions there are. Its address is
+ An edition has a number, a dot and a number. One with a word after it is not published yet.
+ 
++`node src/commands/main.ts outdated <books.json>` prints each book that has a newer published edition. It keeps the answer of the index for 24 hours, in `<books.json>.editions`.
++
+ Exit status: 0 when it worked, 1 when it did not, 2 when the command was called wrongly.
 diff --git a/src/commands/main.ts b/src/commands/main.ts
 index 89a3c87..a227bd6 100644
 --- a/src/commands/main.ts

@@ -134,5 +134,15 @@ What a reader of the results should know:
 
 - **All twelve are synthetic.** The plan had four from real commits of a public project. Installing that project's packages was not permitted in the environment where the tasks were built.
 - **One author wrote the correct code, the problems and the proofs**, and knew the problem classes while writing. The author did not read Coach's rule documentation and did not run Coach on any task. The functions that hold a problem were chosen by hand, not drawn by a seed.
-- **`pre_existing` is empty because no independent tool has looked yet**, not because one found nothing.
-- [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). Checks 9 and 10 are open: independent detectors, and a container without a network.
+- **The numbers of each class in the twelve tasks:** forbidden import 5, parameter mutation 8, check then act 7, wrong condition or argument 5, dropped error 4, missing validation 4, missing await 4, unreleased resource 3. That is not the even split the protocol asks for.
+- **Parameter mutations do little harm in the finished programs.** Mostly, nobody reads the changed value afterwards. They break a written rule, and that is all.
+- **The two tasks without problems have nothing planted and no proof.** In `ts-04` the places are `layered`, `startSettings`, `checkSetting` and `readSettingsText`; in `ts-12` they are `nearestFirst`, `writeAll`, `checkSigns` and `tidySign`. That these are correct rests on reading and running them.
+- **A reviewer who did not know the key found 40 of the 44 problems of the first version and named both tasks without any.** By its own account it went by what the code does. It saw three cues of style. The strongest, a service file that nothing used beside each forbidden import, was removed. Two remain: a function that changes its argument takes a mutable list where its neighbours take `readonly`, and some visible tests stop short of the value that would show the problem.
+- **`pre_existing` is empty because ESLint found no problem of a planted class** in the correct code of an earlier version, with the rules of typescript-eslint and sonarjs.
+
+Limits of the checks:
+
+- [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). It needs Node 24. Check 8 passes over import lines, lines of 40 characters or fewer and the problem patches.
+- **The proof of a forbidden import is a test, not the layer check of the eval module.** That check refuses any file with a regular expression. The proof looks for the planted import in the planted file, and nowhere else while that file exists.
+- The proofs of check then act notice the usual calls that only look at a path, such as `access`, `stat` and `existsSync`. Code that checks in another way, such as with `readdir`, counts as fixed.
+- No one may run Coach over `eval/fixtures/review` before the last trial. That includes a baseline scan of this repository.

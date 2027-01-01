@@ -1,5 +1,16 @@
+diff --git a/README.md b/README.md
+index 1c068c9..3b5d911 100644
+--- a/README.md
++++ b/README.md
+@@ -7,5 +7,5 @@ Sets up a shared dinner from one file.
+ ```
+ 
+-`node src/commands/main.ts setup <event.json>` does three steps, in this order, in the current directory:
++`node src/commands/main.ts setup <event.json>` does three steps, in this order, in the current directory. With `--dry-run` it only prints them:
+ 
+ 1. **folder**: makes a folder named after the event, such as `harvest-supper`.
 diff --git a/src/commands/main.ts b/src/commands/main.ts
-index 6a7dc77..ced2e7e 100644
+index 6a7dc77..6f75f20 100644
 --- a/src/commands/main.ts
 +++ b/src/commands/main.ts
 @@ -1,9 +1,10 @@
@@ -21,7 +32,7 @@ index 6a7dc77..ced2e7e 100644
    }
 -  await setup(path);
 +  const plan = await planSetup(path);
-+  if (values["dry-run"]) for (const step of plan.steps) console.log(stepLine(step));
++  if (values["dry-run"]) console.log(plan.steps.map(stepLine).join("\n"));
 +  else await setup(plan);
    return 0;
  }
