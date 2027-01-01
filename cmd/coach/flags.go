@@ -30,6 +30,7 @@ type codesignalFlags struct {
 	noInteractive            bool
 	failOnIncompleteCoverage bool
 	worktree                 bool
+	init                     bool
 
 	args []string
 }
