@@ -60,7 +60,7 @@ var _ = Describe("a hostile repository", func() {
 			got := report(scanned(requestFor(root)).Report)
 
 			Expect(got.Facts.Files).To(ContainElement(".claude/rules/" + hostile))
-			Expect(got.Findings).To(ContainElement(HaveField("Location.Path", ".claude/rules/"+hostile)))
+			Expect(got.Findings).To(ContainElement(HaveField("Path", ".claude/rules/"+hostile)))
 		})
 	})
 })
