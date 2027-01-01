@@ -292,6 +292,37 @@ var _ = Describe("which blocks count", func() {
 		Expect(study.Left).To(ConsistOf(recordedblocks.LeftOut{Block: "go-001", Attempt: 1, Step: "blind", Reason: "usage_limit"}))
 	})
 
+	// triedBefore saves the tries of go-001 that a fault broke and those that the runner stopped, and then a whole one.
+	triedBefore := func(broken, stopped int) {
+		for number := 1; number <= broken+stopped; number++ {
+			author := blockOf("go-001")["author"]
+			author.record.Attempt = number
+			if number <= broken {
+				author.record.Exit.Reason = "harness_error"
+			}
+			save(dir, map[string]graded{"author": author})
+		}
+		whole := blockOf("go-001")
+		for step, each := range whole {
+			each.record.Attempt = broken + stopped + 1
+			whole[step] = each
+		}
+		save(dir, whole)
+	}
+
+	It("(R31) takes the sixth try, and does not count those that the runner stopped itself", func() {
+		triedBefore(5, 2)
+		study := load(dir, plan())
+		Expect(study.Blocks).To(HaveLen(1))
+		Expect(study.Left).To(HaveLen(7))
+	})
+
+	It("(R31) refuses a block that started again more often than the protocol allows", func() {
+		triedBefore(6, 0)
+		_, err := recordedblocks.Load(dir, posting(dir, plan()))
+		Expect(err).To(MatchError(ContainSubstring("more than five times")))
+	})
+
 	DescribeTable("(R31) lists a block that cannot be compared, with its reason", func(change func(map[string]graded), step, reason string) {
 		block := blockOf("go-001")
 		change(block)
@@ -506,12 +537,6 @@ var _ = Describe("what the analysis refuses", func() {
 				block[step] = each
 			}
 		}, "finished twice"),
-		Entry("a fourth attempt", func(block map[string]graded) {
-			for step, each := range block {
-				each.record.Attempt = 4
-				block[step] = each
-			}
-		}, "more than twice"),
 		Entry("a second block of the same task", func(block map[string]graded) {
 			for step, each := range block {
 				each.record.BlockID = "go-001-again"
