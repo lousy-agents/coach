@@ -134,7 +134,7 @@ func (p protocol) pins() (recordedblocks.Pins, error) {
 	}
 	values := []string{
 		pins.Coach.Version, pins.Coach.Commit, pins.Coach.BinarySHA256["amd64"], pins.Coach.BinarySHA256["arm64"], pins.HookScriptSHA256, pins.TypeScript,
-		pins.CLIVersion, pins.Model, pins.Effort, pins.GeneratorVersion, pins.RealRepositories,
+		pins.CLIVersion, pins.Model, pins.Effort, pins.GeneratorVersion,
 	}
 	for _, language := range p.languages() {
 		values = append(values, pins.Images[language])

@@ -41,7 +41,7 @@ const (
     "coach": {"version": "v0.18.0", "commit": "9999999999999999999999999999999999999999", "binary_sha256": {"amd64": "` + hashA + `", "arm64": "` + hashA + `"}},
     "hook_script_sha256": "` + hashA + `", "typescript": "7.0.2", "cli_version": "1", "model": "m", "effort": "high", "generator_version": "1",
     "images": {"go": "` + hashA + `", "typescript": "` + hashA + `"}, "prompts_sha256": {"act": "` + hashA + `"},
-    "detectors": {"linter": "1"}, "real_repositories_sha256": "` + hashA + `"
+    "detectors": {"linter": "1"}
   }
 }`
 )
@@ -179,7 +179,6 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Entry("a matcher error without one of its two numbers", matcherErrors(`{"labelled":50,"disagreed":4,"arms":{"blind":{"wrong_match":0}}}`), "missed_match"),
 		Entry("matcher errors that do not say how many findings were labelled", matcherErrors(`{"arms":{}}`), "labelled"),
 		Entry("no pinned detectors", replaced(`"detectors": {"linter": "1"}`, `"detectors": {}`), "pins"),
-		Entry("no pinned project for the real commits", replaced(`"real_repositories_sha256": "`+hashA+`"`, `"real_repositories_sha256": null`), "pins"),
 		Entry("no pinned binary for one processor", replaced(`"binary_sha256": {"amd64": "`+hashA+`", `, `"binary_sha256": {`), "pins"),
 		Entry("no order of the tasks", replaced(`"order": 7`, `"order": null`), "order"),
 		Entry("a language without tasks", replaced(`"go-01": "`+hashA+`", "go-02": "`+hashA+`", "go-03": "`+hashA+`", "go-04": "`+hashA+`"`, ``), "go"),

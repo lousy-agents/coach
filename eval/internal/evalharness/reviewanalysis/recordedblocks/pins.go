@@ -20,7 +20,6 @@ type Pins struct {
 	Images           map[string]string `json:"images"`
 	Prompts          map[string]string `json:"prompts_sha256"`
 	Detectors        map[string]string `json:"detectors"`
-	RealRepositories string            `json:"real_repositories_sha256"`
 }
 
 // CoachPin is one build of coach. BinarySHA256 is by processor, because the host's is not known before the freeze.
