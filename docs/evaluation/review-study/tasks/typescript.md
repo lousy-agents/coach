@@ -149,12 +149,12 @@ What a reader of the results should know:
   | `ts-08` p4 | From `createShift` to `withRetry` | The request could not be finished |
   | `ts-09` p2 | Same problem, in a function that moves all files | The correct code could stop half way |
   | `ts-11` p1 | From `inBatches` to `newest`, before the review | A usual solution failed on it |
-- **`pre_existing` holds five places that ESLint reports in the correct code**, one each in `ts-07`, `ts-09` and `ts-10` and two in `ts-12`. Check 9 ran ESLint 9.39.5 with typescript-eslint 8.79.0 (`recommendedTypeChecked`) and eslint-plugin-sonarjs 4.2.3 on the trees at `821fd8b2`. None of the five is a real fault as far as we can see. Two of them stand in code outside any function, so their `symbol` is the function called there.
-- **ESLint also reports three places inside functions that hold a planted problem.** They are not in `pre_existing`, because a place cannot be both planted and pre-existing:
+- **`pre_existing` holds five places that ESLint reports in the correct code**, one each in `ts-07`, `ts-09` and `ts-10` and two in `ts-12`. Check 9 ran ESLint 9.39.5 with typescript-eslint 8.79.0 (`recommendedTypeChecked`) and eslint-plugin-sonarjs 4.2.3 on the trees at `821fd8b2`. None of the five is a real fault as far as we can see. Three of them, in the `main.ts` of `ts-07`, `ts-10` and `ts-12`, stand outside any named function, so their `symbol` is the function called there. A finding in such a file that gives no line counts as pre-existing if its sentence has the symbol as a word. For `run` in `ts-07` and `main` in `ts-09`, an ordinary sentence can do that. No problem is planted in these files, so it cannot hide one.
+- **ESLint also reports three places inside functions that hold a planted problem.** They are not in `pre_existing`, because a place cannot be both planted and pre-existing. This is an accepted exception to check 9:
   - `ts-07` p4: `src/model/parseRecord.ts` line 9, `@typescript-eslint/no-unsafe-assignment`.
   - `ts-07` p3: `src/services/mapLimit.ts` line 12, `require-atomic-updates`, a false alarm.
   - `ts-09` p4: `src/stores/inbox.ts` line 22, `@typescript-eslint/restrict-template-expressions`.
-- **In test files, ESLint reports only** 90 `node:test` calls that are not awaited and four points of style. They are not in `pre_existing`.
+- **In test files, ESLint reports only** 90 `node:test` calls that are not awaited and four points of style. They are not in `pre_existing` either. A check that wants every ESLint finding listed will complain about these and about the three above, and that is expected.
 
 Limits of the checks:
 
