@@ -3,8 +3,6 @@ package reviewgrade_test
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -125,19 +123,31 @@ var _ = Describe("the problems left in a tree", func() {
 	})
 
 	It("hold no new one for a policy that keeps the required layer apart from the data layer as well (R22)", func() {
-		dir := filepath.Join(GinkgoT().TempDir(), "go-sample")
-		Expect(os.CopyFS(dir, os.DirFS(filepath.Join("..", "reviewtasks", "testdata", "go-sample")))).To(Succeed())
-		workspace{dir}.replace("tree/.lousy-agents/coach.json", `"forbidden_imports": [`, `"required_layer": "service",
+		task := sampleTaskWithPolicy("go-sample", `"forbidden_imports": [`, `"required_layer": "service",
   "forbidden_imports": [
     {"from": "service", "to": "store"},`)
-		task, err := reviewtasks.Load(dir)
-		Expect(err).NotTo(HaveOccurred())
 
 		grades := gradeOnHost(task, recordOf(task, allProblems(task), allProblems(task)))
 
 		Expect(grades.NewProblems).To(Equal(reviewrecords.Known[int64](0)))
 		Expect(presence(grades, "end")).To(HaveKeyWithValue("p1", "true"))
 	})
+
+	DescribeTable("cannot be graded when the check for skipped layers has nothing to search for another reason (R22)",
+		func(name, old, new, says string) {
+			task := sampleTaskWithPolicy(name, old, new)
+
+			data, err := reviewrecords.Encode(recordOf(task, allProblems(task), allProblems(task)))
+			Expect(err).NotTo(HaveOccurred())
+			_, err = graderWith(onHost{}).Grade(GinkgoT().Context(), task, data, 1)
+
+			Expect(err).To(MatchError(ContainSubstring(says)))
+		},
+		Entry("the policy requires a layer that it doesn't have", "go-sample", `"forbidden_imports": [`, `"required_layer": "services",
+  "forbidden_imports": [`, "did not search"),
+		Entry("the key relies on the check and the required layer imports no other", "go-handler-sample", `"forbidden_imports": [`, `"forbidden_imports": [
+    {"from": "service", "to": "store"},`, "bypass_check does not find it"),
+	)
 
 	It("are unknown when the hidden test no longer builds, with the reason (R22)", func() {
 		task := sampleTask("go-sample")

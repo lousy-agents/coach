@@ -2,6 +2,7 @@ package evalharness_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/printer"
@@ -272,6 +273,21 @@ var _ = Describe("the Go tasks of the review study", func() {
 					continue
 				}
 				Expect(text).To(MatchRegexp(`^func (\(.*\) )?` + place.Symbol[strings.LastIndex(place.Symbol, ".")+1:] + `[\[(]`))
+			}
+		})...)
+
+	DescribeTable("no two problems share a site, because a finding there could not be told apart",
+		inEveryGoReviewTask(func(id string) {
+			task := goReviewTask(id)
+			owner := map[string]string{}
+			for _, problem := range task.Problems {
+				for _, site := range problem.Sites {
+					for line := site.StartLine; line <= site.EndLine; line++ {
+						place := fmt.Sprintf("%s:%d", site.Path, line)
+						Expect(owner).To(Or(Not(HaveKey(place)), HaveKeyWithValue(place, problem.ID)), "%s, %s", problem.ID, site.Symbol)
+						owner[place] = problem.ID
+					}
+				}
 			}
 		})...)
 

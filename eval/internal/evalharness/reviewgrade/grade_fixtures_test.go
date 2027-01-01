@@ -59,6 +59,17 @@ func sampleTask(name string) reviewtasks.Task {
 	return task
 }
 
+// sampleTaskWithPolicy is a copy of a sample task with one change in its layer policy.
+func sampleTaskWithPolicy(name, old, new string) reviewtasks.Task {
+	GinkgoHelper()
+	dir := filepath.Join(GinkgoT().TempDir(), name)
+	Expect(os.CopyFS(dir, os.DirFS(filepath.Join("..", "reviewtasks", "testdata", name)))).To(Succeed())
+	workspace{dir}.replace("tree/.lousy-agents/coach.json", old, new)
+	task, err := reviewtasks.Load(dir)
+	Expect(err).NotTo(HaveOccurred())
+	return task
+}
+
 func graderWith(sandbox reviewgrade.Sandbox) reviewgrade.Grader {
 	GinkgoHelper()
 	gocognit, err := evaldetect.ResolveGocognit(filepath.Join("..", "..", ".."), nil)
