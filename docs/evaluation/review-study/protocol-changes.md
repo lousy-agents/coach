@@ -14,7 +14,7 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 
 ## Changes to the TypeScript tasks
 
-Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b66f`, which commits `7f4b03ef` and `8f70b981` hold. The frozen tasks are tree `f9594a1fb01e`, at commit `821fd8b2` of [#1585](https://github.com/lousy-agents/coach/pull/1585).
+Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b66f`, which commits `7f4b03ef` and `8f70b981` hold. The frozen tasks are tree `c2a6735fc2ca`, at commit `7abd37c0` of [#1585](https://github.com/lousy-agents/coach/pull/1585).
 
 **Before the scan, after a quality review** (`61f8a535` to `7f4b03ef`). Six problems changed. The list with reasons is in the table "Problems changed after that review" of [`tasks/typescript.md`](https://github.com/lousy-agents/coach/blob/821fd8b2/docs/evaluation/review-study/tasks/typescript.md): `ts-01` p4, `ts-02` p4, `ts-08` p3 and p4, `ts-09` p2, `ts-11` p1. The last one changed before the review. Defects in the correct code of ten tasks were fixed as well.
 
@@ -29,4 +29,6 @@ Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b
 | `ts-03`, `ts-p1` | The stand-in file in the proof of p4 also accepts `await using` |
 | All but the two without problems | The proof of a forbidden import, or the file that holds it, ignores comments |
 
-To compare: `git diff 8f70b981 821fd8b2 -- eval/fixtures/review`.
+**A check's result added to the keys** (`821fd8b2` to `7abd37c0`). ESLint ran on the final tasks, and five places that it reports in the correct code went into `pre_existing` of `ts-07`, `ts-09`, `ts-10` and `ts-12`. A finding there is counted as an older problem, not as unconfirmed, for every arm. No file that an agent sees changed. What ESLint reports inside planted functions and in test files is left out of the keys, and `tasks/typescript.md` names it.
+
+To compare: `git diff 8f70b981 7abd37c0 -- eval/fixtures/review`.
