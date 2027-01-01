@@ -12,7 +12,7 @@ Three steps, none of which calls a model:
 2. Run `claude setup-token` and save the result in one file outside every repository, readable by the owner only. It is never pasted into a chat, a command line or a commit.
 3. Run the check, then the start command. The start command runs the check again and refuses to go on when it fails.
 
-The check covers: Docker answers and has enough processors and memory; the images are present; the token file exists, is not empty and is private; no API key is set; free disk; sleep is off while the runs last; the 15.15 record is committed, valid and not expired; the study branch can be fetched; and the results branch can be pushed to. It prints whether the token file is there, never what is in it. Whether the token works shows only in the first pilot run.
+The check covers: Docker answers and has enough processors and memory; the images are present; the token file exists, is not empty and is private; no API key is set; free disk; sleep is off while the runs last; the 15.15 record is committed, valid and not expired; the study branch can be fetched, and has an open pull request, where the frozen protocol's hash is announced; and the results branch can be pushed to. It prints whether the token file is there, never what is in it. Whether the token works shows only in the first pilot run.
 
 ## What the runner does alone
 
@@ -42,7 +42,7 @@ The runner never fetches code, prompts, images, tasks or commands after it has s
 
 The runs share one account's usage limit with everything else that the account does, and building the study has used up a window once. So a window running out is expected, not an accident.
 
-- **When it runs out,** the runner stops starting runs, waits until the time the CLI gives for the reset, or 30 minutes when it gives none, and tries again. The block that was cut off starts again from its beginning. Waiting does not use up one of its two restarts; being cut off does.
+- **When it runs out,** the runner stops starting runs, waits until the time the CLI gives for the reset, or 30 minutes when it gives none, and tries again. The block that was cut off starts again from its beginning. Waiting does not use up one of its five restarts; being cut off does. Pauses between restarts grow to 30 minutes, and other blocks go first.
 - **Nothing is lost:** finished blocks are pushed as they finish, and they are never run again.
 - **No other credit:** it never goes on with paid usage credits.
 - **The pilot sets the size.** After it, tasks are cut until the expected time, with one wait for a reset added, ends by 16:30 UTC. Fewer than five tasks in a language give no verdict, so six is the smallest size worth starting.

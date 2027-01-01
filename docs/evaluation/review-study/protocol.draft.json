@@ -200,12 +200,20 @@
       "labellers": 2,
       "counted": "findings on which both agree; the others are reported",
       "wrong_match": "of the findings the program matched, the share that names no problem or another one",
-      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1"
+      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1",
+      "hidden_from_labellers": "the arm; Coach's name becomes \"the tool\" and its rule names become \"[rule]\". Place and sentence patterns can still hint at the arm",
+      "repeated_findings": "a finding that one record repeats is drawn and counted once"
+    },
+    "problem_unknown_at_end": {
+      "signature_changed": "a TypeScript function that held a problem takes other arguments than before",
+      "proof_broken": "the Go proof no longer compiles, or the code under test ends the process",
+      "counted_as": "unknown: never as gone; reported per arm with the reason"
     }
   },
   "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-01, and a run still open at 18:30 is stopped and its block left out as unfinished",
   "exclusions": [
-    "a block stopped by a harness fault, the network or a usage limit starts again whole, at most twice, and is listed",
+    "a block stopped by a harness fault, the network or a usage limit starts again whole, at most five times, and is listed",
+    "a try that the runner stops itself, at the protocol's stop time or on the owner's word, is listed as stopped and does not count as a restart",
     "a block that never finishes is reported as unfinished and not replaced",
     "a block with a step that has no record or no published grades is left out whole and listed",
     "a method's own failure (cap reached, no findings list, crash, a hook that did not run) is an outcome: unreported problems are gaps, and time and tokens count as measured; those of a hook that did not run are unknown",
@@ -230,15 +238,14 @@
     "hook_script_sha256": null,
     "typescript": "7.0.2",
     "cli_version": null,
-    "model": null,
-    "effort": null,
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "prompts_sha256": {},
-    "generator_version": null,
+    "generator_version": "go-4",
     "detectors": {
       "gocognit": "v1.3.0",
       "review-grade": "1"
     },
-    "real_repositories_sha256": null,
     "images": {
       "go": null,
       "typescript": null
@@ -264,7 +271,7 @@
       "date": "2027-01-01",
       "what": "Coach was run once on the twelve TypeScript tasks before the freeze, by the thread that builds the analysis",
       "why": "to try the scan command; the rule in tasks/typescript.md against it was overlooked",
-      "consequence": "the scan ran on tree 907977d4b66f of the TypeScript tasks. Faults that a reviewer found, who did not know of the scan, were fixed afterwards, and the tasks are frozen at tree f9594a1fb01e, commit 821fd8b2. protocol-changes.md lists each change. Nothing in the classes, weights, matching or labels is changed because of the result. The result was not given to the authors of tasks"
+      "consequence": "the scan ran on tree 907977d4b66f of the TypeScript tasks. Faults that a reviewer found, who did not know of the scan, were fixed afterwards, and the tasks are frozen at tree c2a6735fc2ca, commit 7abd37c0. protocol-changes.md lists each change. Nothing in the classes, weights, matching or labels is changed because of the result. The result was not given to the authors of tasks"
     }
   ],
   "problem_classes": {
@@ -412,7 +419,7 @@
       "task set",
       "answer keys"
     ],
-    "marker_string": null,
+    "marker_string": "coach-review-study-answer-key-b356dad5-83b6-4496-a247-bb4f3ee03737",
     "record_hashes_posted": "raw records after the last run and before grading, failed blocks included; the analysis requires the comment"
   },
   "blind_reviewer": "the study's own published prompt",
@@ -432,5 +439,9 @@
   "clock": {
     "last_start": "2027-01-01T18:00:00Z",
     "stop_open_runs": "2027-01-01T18:30:00Z"
+  },
+  "agent_limits": {
+    "commits": "git commit is denied in every arm, because coach looks at uncommitted changes only",
+    "caps": "per agent process: the blind arm has two (review, act), the tool arm one that does both; cap hits are listed by arm"
   }
 }
