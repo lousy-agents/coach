@@ -85,7 +85,7 @@ func newStudy() *study {
 		}},
 		"parallel_runs": 1, "pilot": map[string]any{"records_sha256": nil, "tasks_per_language": 1},
 		"seeds": map[string]any{"order": "seed", "tasks_sha256": trees, "keys_sha256": strings.Repeat("b", 64)},
-		"alpha": 0.05,
+		"alpha": 0.05, "clock": map[string]any{"last_start": "2027-01-01T18:00:00Z", "stop_open_runs": "2027-01-01T18:30:00Z"},
 	}
 	draft, err := reviewhost.ParseProtocol(s.encode(s.draft))
 	Expect(err).NotTo(HaveOccurred())
@@ -119,6 +119,13 @@ func (s *study) encode(document map[string]any) []byte {
 	data, err := json.MarshalIndent(document, "", "  ")
 	Expect(err).NotTo(HaveOccurred())
 	return data
+}
+
+func (s *study) parse() reviewhost.Protocol {
+	GinkgoHelper()
+	protocol, err := reviewhost.ParseProtocol(s.encode(s.draft))
+	Expect(err).NotTo(HaveOccurred())
+	return protocol
 }
 
 func (s *study) now() time.Time {
@@ -243,6 +250,17 @@ func (s *study) freezeOnce(change func(map[string]any)) {
 			Fail("the runner waits for ever")
 		}
 	}
+}
+
+// seededOrder is the order that the protocol's seed gives: each language in its own, Go and TypeScript in turn.
+func seededOrder() []string {
+	golang := reviewrun.BlockOrder([]string{"go-01", "go-02", "go-03"}, "seed")
+	typescript := reviewrun.BlockOrder([]string{"ts-01", "ts-02", "ts-03"}, "seed")
+	var order []string
+	for i := range golang {
+		order = append(order, golang[i], typescript[i])
+	}
+	return order
 }
 
 func (s *study) confirmatory() []string {

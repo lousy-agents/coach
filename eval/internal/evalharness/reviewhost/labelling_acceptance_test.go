@@ -45,14 +45,14 @@ var _ = Describe("The labelling after the last confirmatory run", func() {
 		for labeller := 1; labeller <= 2; labeller++ {
 			for batch := 1; batch <= 3; batch++ {
 				var read answer
-				Expect(json.Unmarshal([]byte(s.published(fmt.Sprintf("labels/%d.%d.json", labeller, batch))), &read)).To(Succeed())
+				Expect(json.Unmarshal([]byte(s.published(fmt.Sprintf("labelling/%d.%d.json", labeller, batch))), &read)).To(Succeed())
 				Expect(read.Labeller).To(Equal(labeller))
 				Expect(read.Batch).To(Equal(batch))
 				Expect(read.Answer).To(Equal(`{"finding": "f01", "problem": null}`))
 				Expect(read.Items).To(HaveLen(64))
 			}
 		}
-		Expect(s.published("labels/sample.json")).To(ContainSubstring(`"seed"`))
+		Expect(s.published("labelling/sample.json")).To(ContainSubstring(`"seed"`))
 		Expect(s.published("status.json")).To(ContainSubstring(`"done"`))
 	})
 
@@ -122,8 +122,8 @@ var _ = Describe("The labelling after the last confirmatory run", func() {
 			return answer, err
 		}
 		Expect(s.runner.Start(context.Background())).To(Succeed())
-		Expect(s.publishedFiles()).NotTo(ContainElement(HaveSuffix("labels/1.1.json")))
-		Expect(s.published("labels/1.1.held.json")).To(ContainSubstring("private_term"))
+		Expect(s.publishedFiles()).NotTo(ContainElement(HaveSuffix("labelling/1.1.json")))
+		Expect(s.published("labelling/1.1.held.json")).To(ContainSubstring("private_term"))
 	})
 
 	It("after a crash goes on with the same drawing and the calls that are missing (R43)", func() {

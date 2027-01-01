@@ -80,6 +80,7 @@ func (c *computer) draft(change func(map[string]any)) string {
 		"status": "draft", "protocol_id": "p", "arms": []any{"none", "blind"}, "parallel_runs": 2,
 		"pilot": map[string]any{"records_sha256": nil}, "publication": map[string]any{"marker_string": "invented-marker"},
 		"sample": map[string]any{"tasks_per_language": 1},
+		"clock":  map[string]any{"last_start": "2027-01-01T18:00:00Z", "stop_open_runs": "2027-01-01T18:30:00Z"},
 		"seeds":  map[string]any{"order": "seed", "tasks_sha256": c.pins.Tasks, "keys_sha256": c.pins.Keys},
 		"pins": map[string]any{
 			"coach":              map[string]any{"version": c.pins.CoachVersion, "commit": c.pins.CoachCommit, "binary_sha256": c.pins.CoachBinary},
@@ -160,6 +161,9 @@ var _ = Describe("The check before the owner leaves", func() {
 		Entry("a protocol that the pilot could not complete", func(c *computer) {
 			c.checkout.commit("draft", map[string]string{draftFile: c.draft(func(d map[string]any) { delete(d, "pilot") })})
 		}, "pilot.records_sha256"),
+		Entry("a protocol without an end of the runs", func(c *computer) {
+			c.checkout.commit("draft", map[string]string{draftFile: c.draft(func(d map[string]any) { delete(d, "clock") })})
+		}, "clock"),
 		Entry("no Docker", func(c *computer) {
 			c.host.Docker = func(context.Context) (reviewhost.Docker, error) { return reviewhost.Docker{}, errors.New("no answer") }
 		}, "Docker"),

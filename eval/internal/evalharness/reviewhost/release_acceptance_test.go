@@ -8,9 +8,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-
-	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewhost"
-	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
 )
 
 func trees(protocol map[string]any, language string) map[string]any {
@@ -54,7 +51,7 @@ var _ = Describe("The release of the confirmatory runs", func() {
 
 	// last is the task that the seed puts last in a language, the first that a smaller sample leaves out.
 	last := func(short string) string {
-		order := reviewrun.BlockOrder([]string{"go-01", "go-02", "go-03", "ts-01", "ts-02", "ts-03"}, "seed")
+		order := seededOrder()
 		order = slices.DeleteFunc(order, func(id string) bool { return !strings.HasPrefix(id, short) })
 		return order[len(order)-1]
 	}
@@ -76,27 +73,12 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		s.freezeOnce(func(p map[string]any) { without(p, "go", last("go")) })
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 		var want []string
-		for _, id := range reviewrun.BlockOrder([]string{"go-01", "go-02", "go-03", "ts-01", "ts-02", "ts-03"}, "seed") {
+		for _, id := range seededOrder() {
 			if id != last("go") {
 				want = append(want, "confirmatory/"+id+".1")
 			}
 		}
 		Expect(s.confirmatory()).To(Equal(want))
-	})
-
-	It("takes a protocol without the arms that add a blind review (R33)", func() {
-		s.draft["arms"] = []any{"none", "coach_hook", "coach_hook_then_blind", "blind"}
-		draft, err := reviewhost.ParseProtocol(s.encode(s.draft))
-		Expect(err).NotTo(HaveOccurred())
-		s.runner.Draft = draft
-		var arms []string
-		s.work = func(_ context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
-			arms = settings.Arms
-			return nil
-		}
-		s.freezeOnce(func(p map[string]any) { p["arms"] = []any{"none", "coach_hook", "blind"} })
-		Expect(s.runner.Start(context.Background())).To(Succeed())
-		Expect(arms).To(Equal([]string{"none", "coach_hook", "blind"}))
 	})
 
 	DescribeTable("does not happen for a protocol that changed anything else (R33)", func(change func(map[string]any), reason string) {
@@ -108,7 +90,8 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		Entry("an unknown field beside a permitted one", func(p map[string]any) { p["pilot"].(map[string]any)["also"] = 1 }, "pilot.also"),
 		Entry("a field taken away", func(p map[string]any) { delete(p, "alpha") }, "alpha"),
 		Entry("other arms", func(p map[string]any) { p["arms"] = []any{"none", "coach_tool"} }, "arms"),
-		Entry("without a main arm", func(p map[string]any) { p["arms"] = []any{"none"} }, "arms"),
+		Entry("fewer arms", func(p map[string]any) { p["arms"] = []any{"none"} }, "arms"),
+		Entry("another end of the runs", func(p map[string]any) { p["clock"].(map[string]any)["last_start"] = "2027-01-01T23:00:00Z" }, "clock.last_start"),
 		Entry("tasks left out from the front of the seeded order", func(p map[string]any) {
 			for _, id := range []string{"go-01", "go-02", "go-03"} {
 				if id != last("go") {

@@ -79,11 +79,11 @@ var _ = Describe("An unattended run", func() {
 		Expect(s.published("pilot/go-p1.author.1.1.json")).To(ContainSubstring(s.runner.Draft.SHA256))
 	})
 
-	It("runs the blocks in the order of the protocol's seed (R30)", func() {
+	It("runs the blocks in the order of the protocol's seed, Go and TypeScript in turn (R30)", func() {
 		s.freezeOnce(nil)
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 		want := []string{}
-		for _, id := range reviewrun.BlockOrder([]string{"go-01", "go-02", "go-03", "ts-01", "ts-02", "ts-03"}, "seed") {
+		for _, id := range seededOrder() {
 			want = append(want, "confirmatory/"+id+".1")
 		}
 		Expect(s.confirmatory()).To(Equal(want))
@@ -195,6 +195,81 @@ var _ = Describe("An unattended run", func() {
 			return nil
 		}
 		s.runner.PilotOnly = true
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+	})
+
+	Describe("the clock", func() {
+		It("starts no block after the last start, and then labels and ends (R29)", func() {
+			s.onSleep = func(n int) {
+				if n == 1 {
+					s.freeze(nil)
+				}
+			}
+			s.work = func(_ context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
+				if settings.Phase == "confirmatory" && len(s.confirmatory()) == 2 {
+					s.clock = noon.Add(6 * time.Hour)
+				}
+				return nil
+			}
+			Expect(s.runner.Start(context.Background())).To(Succeed())
+			Expect(s.confirmatory()).To(HaveLen(2))
+			Expect(s.labels).NotTo(BeEmpty())
+			Expect(s.published("status.json")).To(And(ContainSubstring(`"done"`), ContainSubstring("last_start")))
+			Expect(s.listing("confirmatory").Files).To(HaveLen(2))
+		})
+
+		It("stops the open blocks at the end, and does not start them again (R29)", func() {
+			s.onSleep = func(n int) {
+				if n == 1 {
+					s.freeze(nil)
+				}
+			}
+			s.draft["clock"].(map[string]any)["stop_open_runs"] = "2027-01-01T18:00:01Z"
+			s.runner.Draft = s.parse()
+			s.work = func(ctx context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
+				if settings.Phase == "pilot" {
+					return nil
+				}
+				if len(s.confirmatory()) == 1 {
+					s.clock = noon.Add(6*time.Hour - 10*time.Second)
+					return nil
+				}
+				<-ctx.Done()
+				s.clock = noon.Add(6*time.Hour + 2*time.Second)
+				return broken("harness_error")
+			}
+			Expect(s.runner.Start(context.Background())).To(Succeed())
+			Expect(s.confirmatory()).To(HaveLen(2))
+			statuses := []string{}
+			for _, block := range s.listing("confirmatory").Blocks {
+				statuses = append(statuses, block.Status)
+			}
+			Expect(statuses).To(ConsistOf("finished", "unfinished"))
+		})
+
+		It("does not wait for a reset of the plan's usage that comes after the last start (R29)", func() {
+			s.freezeOnce(nil)
+			s.work = func(_ context.Context, settings reviewrun.Settings, _ reviewrun.Block, limits func(reviewrun.Limits)) error {
+				if settings.Phase == "confirmatory" {
+					limits(reviewrun.Limits{Used: 0.9, ResetsAt: noon.Add(7 * time.Hour)})
+				}
+				return nil
+			}
+			Expect(s.runner.Start(context.Background())).To(Succeed())
+			Expect(s.confirmatory()).To(HaveLen(1))
+			Expect(s.published("status.json")).To(ContainSubstring("last_start"))
+		})
+	})
+
+	It("pushes the records of each block when it ends (R29)", func() {
+		s.freezeOnce(nil)
+		s.work = func(_ context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
+			if runs := s.confirmatory(); settings.Phase == "confirmatory" && len(runs) == 2 {
+				first := strings.TrimSuffix(strings.TrimPrefix(runs[0], "confirmatory/"), ".1")
+				Expect(s.published("confirmatory/" + first + ".author.1.1.json")).NotTo(BeEmpty())
+			}
+			return nil
+		}
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 	})
 
