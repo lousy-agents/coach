@@ -44,6 +44,22 @@ var _ = Describe("a TypeScript proof that says a problem is gone", func() {
 		Entry("one more argument that may be left out", "ids: string[], unit = \"kg\"", reviewrecords.Known(false)),
 		Entry("an object after a comment", "/* was: ids */ { ids }: { ids: string[] }", reviewrecords.Unknown[bool]("signature_changed")),
 		Entry("another name for a list that it may not change", "\n  parcels: readonly string[],\n", reviewrecords.Known(false)),
+		Entry("the same list in other words", "ids: ReadonlyArray<string>", reviewrecords.Known(false)),
+		Entry("a list that may not change as a whole", "ids: Readonly<string[]>", reviewrecords.Known(false)),
+		Entry("a list that may be left out", "ids?: string[]", reviewrecords.Known(false)),
+		Entry("more than it took before", "ids: string[] | Set<string>", reviewrecords.Known(false)),
+		Entry("anything", "ids: unknown", reviewrecords.Known(false)),
+	)
+
+	DescribeTable("is no answer either when the proof does not fit the code and says that the problem is there (R22)",
+		func(code string) {
+			grades := endOfTypeScript(func(w workspace) { w.write("src/service/total.ts", code) })
+
+			Expect(grades.Problems[2].Present["end"]).To(Equal(reviewrecords.Unknown[bool]("signature_changed")))
+		},
+		Entry("with an object in place of a list", "export async function total(input: { ids: string[] }): Promise<number> { return input.ids?.length ?? 0; }\n"),
+		Entry("with a named type whose fields changed", "interface Query { ids: string[] }\nexport const total = async (query: Query): Promise<number> => query.ids?.length ?? 0;\n"),
+		Entry("with an export list", "async function total(input: { ids: string[] }): Promise<number> { return input.ids?.length ?? 0; }\nexport { total };\n"),
 	)
 
 	It("holds when only a function that no test can call takes other arguments (R22)", func() {
