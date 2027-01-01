@@ -153,6 +153,17 @@ var _ = Describe("coach codesignal --init asked about TypeScript", func() {
 			"coach codesignal --baseline --suggest-project-config --project-language typescript --output .lousy-agents/coach.typescript.json"))
 	})
 
+	It("AC-2.6: makes the directory first where a Go project.json leaves none for the policy", func() {
+		repo := newShopRepo()
+		commitFile(repo, "project.json", initExistingGoPolicy)
+
+		_, stderr, exitCode := runCoachInit(repo, "--project-language", "typescript")
+
+		Expect(exitCode).To(Equal(2))
+		Expect(string(stderr)).To(ContainSubstring(
+			"mkdir -p .lousy-agents && coach codesignal --baseline --suggest-project-config --project-language typescript --output .lousy-agents/coach.typescript.json"))
+	})
+
 	It("AC-2.9: refuses --init=false rather than running --init", func() {
 		repo := newShopRepo()
 
