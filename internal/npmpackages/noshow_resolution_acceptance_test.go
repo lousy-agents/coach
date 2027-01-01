@@ -135,6 +135,13 @@ var _ = Describe("the program that @lousy-agents/noshow-scan names", func() {
 		Expect(got.Message).To(And(ContainSubstring("9.9.9"), ContainSubstring("1.2.3")))
 	})
 
+	It("is refused with a code when the platform package is damaged", func() {
+		directory := installNoshow(machine.nodeModules, noshowPlatformPackage(hostTarget()))
+		Expect(os.WriteFile(filepath.Join(directory, "package.json"), []byte(`{"vers`), 0o644)).To(Succeed())
+
+		Expect(machine.resolve(machine.script()).Code).To(Equal("NOSHOW_SCAN_DAMAGED_PACKAGE"))
+	})
+
 	It("is missing when something removed the program from its package", func() {
 		directory := installNoshow(machine.nodeModules, noshowPlatformPackage(hostTarget()))
 		Expect(os.Remove(filepath.Join(directory, filepath.FromSlash(executableName(hostTarget()))))).To(Succeed())

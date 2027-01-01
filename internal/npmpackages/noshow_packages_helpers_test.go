@@ -19,22 +19,23 @@ const (
 // noshowTargets is the list of platforms that noshow-scan must have a package for.
 var noshowTargets = []string{"darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-arm64", "win32-x64"}
 
+var noshowPackedInto string
+
+var _ = AfterSuite(func() {
+	if noshowPackedInto != "" {
+		Expect(os.RemoveAll(noshowPackedInto)).To(Succeed())
+	}
+})
+
 // noshowPacked packs once per run: it cross compiles the command for every platform.
 var noshowPacked = sync.OnceValue(func() packedSet {
 	GinkgoHelper()
 	out, err := os.MkdirTemp("", "noshow-packages-*")
 	Expect(err).NotTo(HaveOccurred())
+	noshowPackedInto = out
 	result := run(exec.Command("node", noshowPackScript, "--tag", noshowTag, "--out", out))
 	Expect(result.exitCode).To(BeZero(), result.stderr)
 	return readPackedSet(out)
-})
-
-var _ = AfterSuite(func() {
-	leftovers, err := filepath.Glob(filepath.Join(os.TempDir(), "noshow-packages-*"))
-	Expect(err).NotTo(HaveOccurred())
-	for _, folder := range leftovers {
-		Expect(os.RemoveAll(folder)).To(Succeed())
-	}
 })
 
 func noshowPlatformPackage(target string) string { return noshowPackage + "-" + target }
