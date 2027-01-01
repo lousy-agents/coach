@@ -23,7 +23,8 @@ type protocol struct {
 			Inside  float64 `json:"inside"`
 			Outside float64 `json:"outside"`
 		} `json:"weights"`
-		MustAgree []string `json:"must_agree"`
+		BugKinds  map[string]map[string]int `json:"bug_kinds"`
+		MustAgree []string                  `json:"must_agree"`
 	} `json:"claims"`
 	Labels struct {
 		FewestTasks int     `json:"fewest_tasks"`
@@ -63,6 +64,9 @@ func (p protocol) frozen() error {
 	}
 	if weights := p.Claims["gap_rate"].Weights; weights.Inside != reviewanalysis.InsideWeight || weights.Outside != 1-reviewanalysis.InsideWeight {
 		return fmt.Errorf("the gap rate's weights are %v, and this analysis uses %v for inside", weights, reviewanalysis.InsideWeight)
+	}
+	if kinds := p.Claims["gap_rate"].BugKinds; !maps.EqualFunc(kinds, reviewanalysis.BugKinds, maps.Equal) {
+		return fmt.Errorf("bug_kinds are %v, and this analysis uses %v", kinds, reviewanalysis.BugKinds)
 	}
 	if p.Labels.MostLeftOut != reviewanalysis.MostLeftOut {
 		return fmt.Errorf("most_left_out is %v, and this analysis uses %v", p.Labels.MostLeftOut, reviewanalysis.MostLeftOut)

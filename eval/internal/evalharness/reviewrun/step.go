@@ -75,7 +75,8 @@ func (r *stepRun) process(ctx context.Context, plan process) (*reviewrecords.Pro
 	if continues(plan.role) {
 		resume = r.at.sessionID
 	}
-	run := runAgent(ctx, r.settings, box, plan.kind, resume, r.settings.Prompts.fill(plan.prompt, r.task, findings), r.limits)
+	prompt := r.settings.Prompts.fill(plan.prompt, r.settings.Steps[plan.role], r.task, findings)
+	run := runAgent(ctx, r.settings, box, plan.kind, resume, prompt, r.limits)
 	finished := r.describe(run, plan)
 	if run.cause != nil {
 		return &finished, run.cause

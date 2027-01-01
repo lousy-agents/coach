@@ -18,21 +18,26 @@ type Comparison struct {
 	CorrectedGapRate     Claim    `json:"corrected_gap_rate"`
 	InsideGapRate        Claim    `json:"inside_gap_rate"`
 	OutsideGapRate       Claim    `json:"outside_gap_rate"`
+	BugWeightedGapRate   Claim    `json:"bug_weighted_gap_rate"`
 	ProblemsLeft         Claim    `json:"problems_left"`
 	BreakEvenInsideShare *float64 `json:"break_even_inside_share"`
+	Found                Overlap  `json:"found"`
+	// FoundByNeed splits Found by what it takes to find a problem. Problems without a label are not in it.
+	FoundByNeed map[string]Overlap `json:"found_by_need,omitempty"`
 }
 
 // Checks names the must_agree checks of each claim, in the protocol's words.
 var Checks = map[string][]string{
 	"speed":    {checkTaskSource, checkMissing},
 	"tokens":   {checkTotalTokens, checkTaskSource, checkMissing},
-	"gap_rate": {checkCategory, checkMatcherError, checkProblemsLeft, checkTaskSource, checkMissing},
+	"gap_rate": {checkCategory, checkMatcherError, checkBugWeights, checkProblemsLeft, checkTaskSource, checkMissing},
 }
 
 const (
 	checkTotalTokens  = "added_total_tokens"
 	checkCategory     = "place_and_category"
 	checkMatcherError = "matcher_error"
+	checkBugWeights   = "bug_weighted_gap_rate"
 	checkProblemsLeft = "problems_left"
 	checkTaskSource   = "task_source"
 	checkMissing      = "missing_measurements"
@@ -44,20 +49,22 @@ const (
 // Describe works out the numbers of one pair of arms over the blocks of one language, without a verdict.
 func Describe(blocks []Block, pair Pair, errors map[string]MatcherError) Comparison {
 	comparison := Comparison{
-		Pair:             pair,
-		Speed:            ratio.claim(blocks, pair, milliseconds),
-		Tokens:           ratio.claim(blocks, pair, uncachedTokens),
-		TotalTokens:      ratio.claim(blocks, pair, totalTokens),
-		GapRate:          difference.claim(blocks, pair, gapRate(byPlace)),
-		CategoryGapRate:  difference.claim(blocks, pair, gapRate(byCategory)),
-		InsideGapRate:    difference.claim(blocks, pair, group(true, missed(byPlace))),
-		OutsideGapRate:   difference.claim(blocks, pair, group(false, missed(byPlace))),
-		ProblemsLeft:     difference.claim(blocks, pair, equalWeights(atEnd)),
-		CorrectedGapRate: Claim{},
+		Pair:               pair,
+		Speed:              ratio.claim(blocks, pair, milliseconds),
+		Tokens:             ratio.claim(blocks, pair, uncachedTokens),
+		TotalTokens:        ratio.claim(blocks, pair, totalTokens),
+		GapRate:            difference.claim(blocks, pair, gapRate(byPlace)),
+		CategoryGapRate:    difference.claim(blocks, pair, gapRate(byCategory)),
+		InsideGapRate:      difference.claim(blocks, pair, group(true, missed(byPlace))),
+		OutsideGapRate:     difference.claim(blocks, pair, group(false, missed(byPlace))),
+		ProblemsLeft:       difference.claim(blocks, pair, equalWeights(atEnd)),
+		BugWeightedGapRate: difference.claim(blocks, pair, bugWeightedGapRate(blocks, pair.Comparator)),
+		CorrectedGapRate:   Claim{},
 	}
 	if measuredFor(errors, pair) {
 		comparison.CorrectedGapRate = difference.claim(blocks, pair, gapRate(correctedFor(errors)))
 	}
+	comparison.Found, comparison.FoundByNeed = overlaps(blocks, pair)
 	comparison.BreakEvenInsideShare = breakEven(comparison.InsideGapRate, comparison.OutsideGapRate)
 	return comparison
 }
@@ -67,7 +74,7 @@ func Describe(blocks []Block, pair Pair, errors map[string]MatcherError) Compari
 func Compare(blocks []Block, pair Pair, errors map[string]MatcherError) Comparison {
 	comparison := Describe(blocks, pair, errors)
 	speed, tokens, gaps := comparison.Speed, comparison.Tokens, comparison.GapRate
-	left := comparison.ProblemsLeft
+	left, weighted := comparison.ProblemsLeft, comparison.BugWeightedGapRate
 	comparison.Speed = ratio.judge(speed, map[string]bool{
 		checkTaskSource: ratio.sourcesAgree(blocks, pair, milliseconds),
 	})
@@ -78,6 +85,7 @@ func Compare(blocks []Block, pair Pair, errors map[string]MatcherError) Comparis
 	comparison.GapRate = difference.judge(gaps, map[string]bool{
 		checkCategory:     difference.side(comparison.CategoryGapRate) == difference.side(gaps),
 		checkMatcherError: difference.side(comparison.CorrectedGapRate) == difference.side(gaps),
+		checkBugWeights:   weighted.Tasks > 0 && weighted.points() != -gaps.points(),
 		checkProblemsLeft: left.Tasks > 0 && !left.tooManyLeftOut() && left.points() != -gaps.points(),
 		checkTaskSource:   difference.sourcesAgree(blocks, pair, gapRate(byPlace)),
 	})

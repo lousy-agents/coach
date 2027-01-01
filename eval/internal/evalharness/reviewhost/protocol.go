@@ -24,7 +24,8 @@ type Protocol struct {
 		TasksPerLanguage int                          `json:"tasks_per_language"`
 		Sources          map[string]map[string]source `json:"sources"`
 	} `json:"sample"`
-	ParallelRuns int `json:"parallel_runs"`
+	ParallelRuns int    `json:"parallel_runs"`
+	Budget       Budget `json:"budget"`
 	Pilot        struct {
 		RecordsSHA256 string `json:"records_sha256"`
 	} `json:"pilot"`
@@ -79,6 +80,9 @@ func ParseProtocol(data []byte) (Protocol, error) {
 		return Protocol{}, err
 	}
 	protocol.SHA256 = reviewrecords.SHA256(data)
+	if err := protocol.Budget.check(); err != nil {
+		return Protocol{}, err
+	}
 	if _, err := reviewrun.ModelRuns(protocol.Arms); err != nil || len(protocol.Arms) == 0 {
 		return Protocol{}, fmt.Errorf("the protocol's arms cannot be run: %v", err)
 	}

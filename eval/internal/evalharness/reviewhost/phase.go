@@ -56,16 +56,21 @@ func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.
 		tokens: s.Permission.Caps.TokensPerRun,
 		run: func(ctx context.Context, block string, attempt int) (spent, error) {
 			var used spent
+			var kept []Record
 			err := s.RunBlock(ctx, s.settings(phase, protocol), reviewrun.Block{Task: byID[block], Attempt: attempt}, s.heard, func(record Record) error {
 				used.trials += len(record.Processes)
 				used.tokens += tokensOf(record, s.Permission.Caps.TokensPerRun)
 				s.heardAnswer(record)
+				kept = append(kept, record)
 				_, err := s.store(phase).Write(record)
 				if err != nil {
 					err = errors.Join(err, s.keepUnsaved(phase, record))
 				}
 				return err
 			})
+			if phase == phasePilot && err == nil {
+				s.measurePilot(protocol.Budget, kept)
+			}
 			return used, err
 		},
 	}
@@ -205,12 +210,15 @@ func outcomeOf(err error) (outcome, step string) {
 }
 
 func (s *session) settings(phase string, protocol Protocol) reviewrun.Settings {
-	caps := s.Permission.Caps
+	caps, allowed := s.Permission.Caps, protocol.Budget.allowance
+	if phase == phaseConfirmatory && s.larger() {
+		allowed = protocol.Budget.Larger
+	}
 	return reviewrun.Settings{
 		RunID: s.state.RunID, Phase: phase, Protocol: reviewrecords.Protocol{ID: protocol.ProtocolID, SHA256: protocol.SHA256},
 		Versions: s.Versions, Arms: protocol.Arms, Seed: protocol.Seeds.Order, Marker: protocol.Publication.MarkerString,
-		Prompts: s.Prompts, Token: s.Token, Now: s.Now,
-		Caps: reviewrun.Caps{Tokens: caps.TokensPerRun, Turns: caps.TurnsPerRun, Timeout: time.Duration(caps.TimeoutSeconds) * time.Second},
+		Prompts: s.Prompts, Steps: allowed.Steps, Token: s.Token, Now: s.Now,
+		Caps: reviewrun.Caps{Tokens: caps.TokensPerRun, Turns: min(caps.TurnsPerRun, allowed.TurnsPerRun), Timeout: time.Duration(caps.TimeoutSeconds) * time.Second},
 	}
 }
 

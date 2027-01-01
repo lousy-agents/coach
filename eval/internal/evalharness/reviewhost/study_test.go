@@ -53,6 +53,15 @@ type study struct {
 	most     int
 }
 
+// budget is the protocol's, as the study's own draft has it.
+func budget() map[string]any {
+	return map[string]any{
+		"steps": map[string]any{"author": 25, "review": 20, "act": 12, "review_and_act": 32}, "turns_per_run": 50,
+		"near_stop": 40, "most_at_stated": 0.3,
+		"larger": map[string]any{"steps": map[string]any{"author": 38, "review": 30, "act": 18, "review_and_act": 48}, "turns_per_run": 80},
+	}
+}
+
 func newStudy() *study {
 	GinkgoHelper()
 	s := &study{home: GinkgoT().TempDir(), branch: newRepository(), results: newRepository(), said: gbytes.NewBuffer(), labels: map[string]string{}, clock: noon.Add(-6 * time.Hour)}
@@ -84,8 +93,8 @@ func newStudy() *study {
 			"typescript": map[string]any{"synthetic": map[string]any{"tasks": 3, "with_problems": 2}},
 		}},
 		"parallel_runs": 1, "pilot": map[string]any{"records_sha256": nil, "tasks_per_language": 1},
-		"seeds": map[string]any{"order": "seed", "tasks_sha256": trees, "keys_sha256": strings.Repeat("b", 64)},
-		"alpha": 0.05, "clock": map[string]any{"last_start": "2027-01-01T18:00:00Z", "stop_open_runs": "2027-01-01T18:30:00Z"},
+		"seeds":  map[string]any{"order": "seed", "tasks_sha256": trees, "keys_sha256": strings.Repeat("b", 64)},
+		"budget": budget(), "alpha": 0.05, "clock": map[string]any{"last_start": "2027-01-01T18:00:00Z", "stop_open_runs": "2027-01-01T18:30:00Z"},
 	}
 	draft, err := reviewhost.ParseProtocol(s.encode(s.draft))
 	Expect(err).NotTo(HaveOccurred())

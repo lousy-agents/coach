@@ -67,6 +67,21 @@ Each problem has the fields of `evalmanifest.PlantedProblem` (`id`, `class`, `gr
 - **No near-copies.** The planting code writes one shape per class with a few names, so change names, surroundings and structure by hand. No two tasks may carry the same function body, names aside.
 - The request can be finished without touching a function that holds a problem.
 
+## What it takes to find a problem
+
+[`finding-needs.json`](finding-needs.json) gives every planted problem one of three labels. They are for a description in the report, with no verdict, and nothing else uses them. They are not in `key.json`, so adding them changed no task and no pinned hash of a key.
+
+Take the first one that fits:
+
+| Label | It fits when a reader has to |
+| --- | --- |
+| `time_or_design` | think about when things happen or how the program is built: two calls at once, the order of events, something else that acts on a file in between, work that nobody waits for, a resource that stays open on one path, or which layer may use which |
+| `another_place` | read something outside the function to see that it is wrong: another function, a type, a file, a setting or the request |
+| `one_function` | read only the function, with general knowledge of the language and the written rules in `docs/engineering-rules.md` |
+
+- The label follows from the code and the key, not from the class. Two problems of one class can have different labels.
+- Whoever labels has not seen what Coach or any reviewer found, and does not look. The file says who labeled each language and when. **The TypeScript labels were made after Coach's scan of those tasks**, by an agent that was not told its result.
+
 ## Shared rules text
 
 Every task has this text in `docs/engineering-rules.md`. Only the layer names change. A real commit leaves out the first two rules, because its repository has no layers.

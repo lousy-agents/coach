@@ -28,7 +28,7 @@ Words used:
 - **Added cost**: the time and tokens that a review and the response to it add to a session.
 - **Run**: one `claude -p` process.
 
-**What the results stand for:** small and medium changes of the kinds made in projects by one owner, and, for Go, in one unrelated public project. **The TypeScript results rest on synthetic code only.** The synthetic Go tasks are modeled on Coach's own codebase alone. The two languages have different kinds of tasks, so their results are not compared with each other; one model, one CLI version, one effort level, two languages.
+**What the results stand for:** small and medium changes of the kinds made in projects by one owner, and, for Go, in one unrelated public project. **The TypeScript results rest on synthetic code only.** The synthetic Go tasks are small programs written for this study, with problems modeled on real bugs that public Go projects unrelated to Coach have fixed. They are examples, not the real bugs. The two languages have different kinds of tasks, so their results are not compared with each other; one model, one CLI version, one effort level, two languages.
 
 **What they do not stand for:** other teams' habits, large changes, other models or languages, or how often each kind of problem occurs in practice.
 
@@ -55,9 +55,19 @@ The checks are the same in the protocol: for tokens, the total with cached reads
 
 **A gap label always names the mix**, for example "refuted, at equal weights for problems inside and outside Coach's rules". The share of inside problems at which the two methods would miss equally many stands on the same line. The mix is a choice: a hook that finds every inside problem still misses half of all problems here, and at a mix of 80% inside it would miss 20%.
 
+**Two gap rates, and how they are read together.** The primary one gives half of the weight to problems that Coach has rules for and half to the others. That shows both, but real bug labels look different: of 126 labeled Go bug fixes, [one was of a kind that Coach has a rule for](tasks/go-mistakes.md), and 59 were of our five other kinds. The TypeScript list is [similar](tasks/typescript.md#compared-with-a-public-list-of-real-bugs). So a second one, the **bug-weighted gap rate**, gives each kind its share of those lists. It is printed below the primary one and has no label of its own.
+
+- Both point the same way: the primary label stands.
+- They point opposite ways: there is no verdict, and the report says which method misses less under which weights.
+- The second shows no clear difference: the label stands, and the report says that it holds for the half-and-half mix only.
+
+Two limits of the second measure. One reader sorted the Go fixes, and bug labels rarely cover design problems such as complexity or broken layers, which teams fix as clean-up. So it understates what such rules are for, as the primary one overstates it. And it was added after the scan, when it was known that Coach finds nothing of the kinds with most of the weight. A verdict for Coach on missed problems is therefore unlikely.
+
 An experiment supports the hypothesis when speed, tokens and gap rate are all supported, refutes it when any of them is refuted, and is inconclusive otherwise. A speed or token label is always printed in one line with the gap label, for example "faster, and misses more", because a review that does nothing is the fastest of all.
 
-Everything else in the report is descriptive: it has a plain 95% interval and no label.
+**What Coach adds is counted directly.** For each experiment the report says how many planted problems both reviews found, only Coach's, only the blind review and neither. The same counts are split by [what it takes to find a problem](task-format.md#what-it-takes-to-find-a-problem): the function alone, another place, or timing and design. Found means that a finding points at the place, as in the primary gap rate. These counts have no range and no verdict.
+
+Everything else in the report is descriptive: it has no label, and a plain 95% interval where it compares two values.
 
 **Two things follow from the report and add nothing to it.** A list of findings for the product names every problem that Coach missed, flagged wrongly or was slow on, with its evidence and how often it occurred. Any public post gives the sample size, says that the results are preliminary and that Coach's maker ran the study, names at least one place where Coach did worse, and links to the method.
 
@@ -94,7 +104,7 @@ A weak opponent would make the study worthless. The prompt is published in full,
 
 ## 5. Tasks
 
-**Twelve tasks per language, unless the owner sets fewer. In Go, eight are synthetic tasks modeled on past work and four are real commits from an unrelated project. In TypeScript all twelve are synthetic**, because preparing a public project needed a package install that was not permitted. The owner asked for synthetic tasks based on work done in Coach and similar projects. The number of tasks and the set of arms are settings in the protocol until it is frozen.
+**Twelve tasks per language, unless the owner sets fewer. In Go, eight are synthetic tasks with problems modeled on real bugs in unrelated public projects, and four are real commits from an unrelated project. In TypeScript all twelve are synthetic**, because preparing a public project needed a package install that was not permitted. The owner asked for synthetic tasks based on work done in Coach and similar projects. The number of tasks and the set of arms are settings in the protocol until it is frozen.
 
 | | Synthetic tasks | Real commits |
 | --- | --- | --- |
@@ -117,7 +127,8 @@ Coach was built on its own repository and tuned against it, and the catalog's pr
 
 - In Go, one task in three comes from a project that the owner does not maintain and that is not in the catalog. Every Go result is shown for the two sources apart. TypeScript has no such check. When their estimates point in opposite directions, the label is inconclusive, and the reason is printed.
 - The catalog leaves out changes made because Coach reported something, and changes to Coach's own rules and fixtures. Shapes are chosen by how common they are, never by what Coach detects.
-- The synthetic Go tasks all follow shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
+- **The Go tasks were replaced after the first scan.** The first eight followed Coach's own history, and the problems of all twelve followed examples from its rule documentation. The owner asked for others. Each new synthetic problem names the commit of an unrelated public project whose bug it is modeled on, and an agent that had not read Coach's rules wrote it. In the four tasks from real commits, the four problems with a rule were planted again in the same way. The first scan stays on record.
+- In the first set, the synthetic Go tasks all followed shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
 - Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards. The plan was to have code do it in functions drawn by a seed. For lack of time they were written by hand, in functions chosen by hand, by an author who knew the problem classes.
 - Strength was to be drawn by a seed too, and was not. A problem keeps its class and stays in the count whether or not Coach would report it.
 - No one runs Coach on a study task until every trial is finished (two departures are in the protocol's `deviations`), and no task is dropped because of what a reviewer said about it.
@@ -238,6 +249,9 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 - **Order:** blocks alternate between the languages, each language's shuffled by the protocol's seed, and arms are shuffled within a block as far as their parents allow. Stopping early therefore leaves whole blocks of both. The number of tasks is fixed, and nobody looks at results by arm before the last block.
 - **Resuming:** a finished block is never run again. A block stopped by a harness fault, the network or a usage limit starts again from its beginning, at most five times, and lets other blocks go first. After trouble with Anthropic, the network, the login or the plan's limit, all blocks pause for 1, 5, 15, then 30 minutes. After another fault they pause for 1, 2, then 5 minutes, and not at all while only one task has it. A try that the runner stops itself, at 18:30 or on the owner's word, is listed and not counted. A block that never finishes is reported as failed and not replaced.
 - **Agents may not commit.** `git commit`, `git -C . commit` and `git -c x=y commit` are denied in every arm; other ways were not checked. Coach looks at uncommitted changes only, so a commit would hide the change from Coach alone.
+- **Each agent is told a budget in steps, one reply each:** 25 for the change, 20 for the blind review, 12 for the fixes after it, and 32, their sum, for the review with Coach and its fixes. They come from [an estimate](usage-estimate.mjs) of what a competent review of these programs needs, not from a measurement. A process is stopped at 50 turns. So the blind review here is a review on a budget, and every report says so.
+- **The pilot checks that the budget is not too short,** once and for all arms together. All its processes are counted in one pool, and no count names an arm. If one went over 40 turns or was stopped at 50, or if more than three in ten used at least the steps they were told, every confirmatory process gets 1.5 times the steps and a stop at 80 turns. The runner does this by itself. The report gives the pooled pilot counts, and how many runs of each arm reached a limit. The turns of every process are in its raw record.
+- **What the pilot cannot show.** Its tasks are small written programs. In the larger real project a session that reviews with Coach and fixes could reach the 5 million tokens that one process may use, above all with the larger budget. That would count against Coach and is listed by arm.
 - **Caps hold for each agent process, which is what this study calls a run.** The blind arm has two, one that reviews and one that acts on the review, and the tool arm has one that does both. So the blind arm has more room. The report lists by arm how often a cap was reached.
 - **A method's own failure is a result, not a fault.** A review that reaches its cap, writes no findings list or crashes, Coach included, is not run again. Problems it did not report are gaps. Its time and tokens count as measured. When the token count was lost, the task is left out of the token claim and listed. The report lists every failure by arm and cause.
 - **Pinned by hash:** Coach `v0.18.0` (commit `9a40f8a9`), the hook script in its `docs/cli-codesignal.md`, TypeScript 7.0.2, the CLI, the model and effort, the images, the detectors, the generator and every prompt. If a newer Coach is out when the pilot starts, the pin moves to it once. Coach is not fixed during the study.
@@ -309,7 +323,7 @@ One script regenerates every number and table in the report from the published r
 | Four problems in one change is more than usual | Unknown | A reviewer may stop after a few, or look harder. Tasks with none are included |
 | One turn per session, while the hook costs something every turn | Coach | Cost per turn, and the turns to break even |
 | A win in B may come from the author's second look | Coach | **Not controlled.** There is no `self_review` arm. The report says that a win in B cannot be told apart from the benefit of any second look |
-| Coach was tuned on its own repository, and the synthetic tasks resemble it and projects by the same owner | Coach | Section 5: unrelated real commits, shown apart; shapes not chosen by what Coach detects |
+| Coach was tuned on its own repository, and the synthetic TypeScript tasks resemble projects by the same owner | Coach | Section 5: Go problems modeled on bugs of unrelated projects, and unrelated real commits, shown apart; shapes not chosen by what Coach detects |
 | Synthetic programs are small, so a scan takes about 3 s; on this repository it took 49 to 81 s on a busy machine | Coach | Real commits; scan time reported against repository size |
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |
@@ -344,7 +358,15 @@ The study does not show how often each kind of problem occurs in real changes, w
 | Docker Sandboxes, after 15 gates | Plain Docker on the owner's computer, with the gates that apply to it | The deadline, and no login on a cloud machine. The token sits inside the agent's container |
 | Go and TypeScript pooled, as strata | Two experiments per language, never pooled | The directive |
 
-## 14. Low-confidence decisions
+## 14. Future work
+
+Three public collections could test what these tasks cannot. None was used here, because the owner wants the tasks to be self-contained in this repository.
+
+- **Changes written by AI agents.** [AIDev](https://arxiv.org/abs/2602.09185v1) collects pull requests that coding agents opened on GitHub. They are the kind of change that Coach is made for. Its description does not mention marked mistakes, so someone would have to find those first.
+- **Real issues with tests.** [SWE-bench Multilingual](https://www.swebench.com/multilingual) has Go and TypeScript tasks with the real fix. It would need problems to be planted or found in the changes that agents write.
+- **Real concurrency bugs in Go.** [GoBench](https://ieeexplore.ieee.org/document/9370317) collects them from large projects. Coach has no rule for that kind today, so it fits once one is planned.
+
+## 15. Low-confidence decisions
 
 These score under the threshold. Each can still be changed before the protocol is frozen, or tested by a later run.
 

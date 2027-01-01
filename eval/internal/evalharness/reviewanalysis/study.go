@@ -25,9 +25,11 @@ type Result struct {
 
 // Problem is one planted problem as one arm left it. AtReview says whether it was still there when the review started.
 type Problem struct {
-	ID              string
-	Class           string
-	Inside          bool
+	ID     string
+	Class  string
+	Inside bool
+	// Needs is what it takes to find the problem, in the words of the task format, or empty when nobody labeled it.
+	Needs           string
 	NamedByPlace    bool
 	NamedByCategory bool
 	AtReview        *bool

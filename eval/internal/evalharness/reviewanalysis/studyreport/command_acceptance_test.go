@@ -29,7 +29,7 @@ const (
   "claims": {
     "speed": {"must_agree": ["task_source", "missing_measurements"]},
     "tokens": {"must_agree": ["added_total_tokens", "task_source", "missing_measurements"]},
-    "gap_rate": {"weights": {"inside": 0.5, "outside": 0.5}, "must_agree": ["place_and_category", "matcher_error", "problems_left", "task_source", "missing_measurements"]}
+    "gap_rate": {"weights": {"inside": 0.5, "outside": 0.5}, "bug_kinds": {"go": {"wrong_boundary_condition_or_argument": 31, "missing_validation_or_permission": 14, "shared_state_or_missing_await": 8, "dropped_error": 4, "unreleased_resource": 2, "check_then_act": 1}, "typescript": {"wrong_boundary_condition_or_argument": 59, "missing_validation_or_permission": 52, "shared_state_or_missing_await": 21, "dropped_error": 5}}, "must_agree": ["place_and_category", "matcher_error", "bug_weighted_gap_rate", "problems_left", "task_source", "missing_measurements"]}
   },
   "labels": {"fewest_tasks": 5, "most_left_out": 0.1},
   "sample": {"tasks_per_language": 4},
@@ -120,6 +120,41 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(analysis.LeftOut[0].Reason).To(Equal("grades_held_back"))
 	})
 
+	Describe("the labels of what it takes to find a problem", func() {
+		labels := func(p2 string) string {
+			of := `{"p1":"one_function","p2":"` + p2 + `"}`
+			path := filepath.Join(dir, "needs.json")
+			Expect(os.WriteFile(path, []byte(`{"go":{"labeled_by":"a","labeled_on":"2027-01-01","knew_coach_result":false,"tasks":{"go-01":`+of+`,"go-02":`+of+`,"go-03":`+of+`}}}`), 0o600)).To(Succeed())
+			return path
+		}
+
+		It("(R56) groups the problems of an experiment by them", func() {
+			analysis, _ := run(append(args, "--needs", labels("time_or_design"))...)
+			experiment := analysis.Languages["go"].Experiments["A1"]
+
+			Expect(experiment.FoundByNeed).To(HaveLen(2))
+			total := reviewanalysis.Overlap{}
+			for _, each := range experiment.FoundByNeed {
+				total = reviewanalysis.Overlap{
+					Both: total.Both + each.Both, OnlyTreatment: total.OnlyTreatment + each.OnlyTreatment,
+					OnlyComparator: total.OnlyComparator + each.OnlyComparator, Neither: total.Neither + each.Neither,
+				}
+			}
+			Expect(total).To(Equal(experiment.Found))
+			Expect(total).NotTo(Equal(reviewanalysis.Overlap{}))
+		})
+
+		DescribeTable("(R56) refuses a problem without a known label", func(p2, says string) {
+			var stdout, stderr bytes.Buffer
+			Expect(studyreport.Run(append(args, "--needs", labels(p2)), &stdout, &stderr)).To(Equal(2))
+			Expect(stderr.String()).To(And(ContainSubstring("go-01 p2"), ContainSubstring(says)))
+			Expect(stdout.String()).To(BeEmpty())
+		},
+			Entry("an empty one", "", "no label"),
+			Entry("one that the task format does not have", "luck", "luck"),
+		)
+	})
+
 	It("(R31) prints numbers short enough to be the same on every processor", func() {
 		_, printed := run(args...)
 		Expect(printed).NotTo(MatchRegexp(`\.0*[1-9]\d{10}`))
@@ -180,6 +215,7 @@ var _ = Describe("coach-eval review-analysis", func() {
 		}, "not frozen"),
 		Entry("a rule of the analysis that the protocol states otherwise", replaced(`"alpha_two_sided": 0.05`, `"alpha_two_sided": 0.5`), "alpha_two_sided"),
 		Entry("other weights", replaced(`"inside": 0.5`, `"inside": 0.9`), "weights"),
+		Entry("another list of real bugs", replaced(`"dropped_error": 5`, `"dropped_error": 50`), "bug_kinds"),
 		Entry("another limit for missing tasks", replaced(`"most_left_out": 0.1`, `"most_left_out": 0.5`), "most_left_out"),
 		Entry("another least number of tasks", replaced(`"fewest_tasks": 5`, `"fewest_tasks": 2`), "fewest_tasks"),
 		Entry("other checks", replaced(`"added_total_tokens", `, ``), "must_agree"),

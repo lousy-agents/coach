@@ -52,6 +52,7 @@ func newBlock(work agent) *block {
 				Solver:  reviewrecords.Solver{Name: "claude-code", Version: "2.1.358", Model: model, Effort: "high"},
 				Prompts: testPrompts.Hashes(),
 			},
+			Steps: map[string]int{"author": 25, "review": 20, "act": 12, "review_and_act": 32},
 			Caps:  reviewrun.Caps{Tokens: 1_000_000, Turns: 80, Timeout: time.Minute},
 			Token: reviewrun.NewSecret(token),
 			Now:   func() time.Time { clock = clock.Add(time.Second); return clock },

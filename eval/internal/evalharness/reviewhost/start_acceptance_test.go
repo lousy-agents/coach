@@ -347,7 +347,7 @@ var _ = Describe("An unattended run", func() {
 		It("reach each agent process (R24)", func() {
 			s.runner.PilotOnly = true
 			s.work = func(_ context.Context, settings reviewrun.Settings, _ reviewrun.Block, _ func(reviewrun.Limits)) error {
-				Expect(settings.Caps).To(Equal(reviewrun.Caps{Tokens: 5000000, Turns: 80, Timeout: 20 * time.Minute}))
+				Expect(settings.Caps).To(Equal(reviewrun.Caps{Tokens: 5000000, Turns: 50, Timeout: 20 * time.Minute}))
 				return nil
 			}
 			Expect(s.runner.Start(context.Background())).To(Succeed())
