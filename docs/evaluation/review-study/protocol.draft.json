@@ -121,7 +121,7 @@
       0.4,
       0.5
     ],
-    "settings": "until the protocol is frozen, tasks per language can be reduced from the end of the seeded order, in one language or both",
+    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: floor(minutes x parallel_runs / (2 x pilot minutes)), at most 12. Pilot minutes is the mean length of the two pilot blocks. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The result is cut further only if the token or run cap needs it. Below six tasks no confirmatory run starts. Nothing that a run found has a part in this.",
     "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both"
   },
   "matching": {
