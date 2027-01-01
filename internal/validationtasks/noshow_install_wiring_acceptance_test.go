@@ -47,6 +47,7 @@ var _ = Describe("noshow-scan npm packages in CI", func() {
 		Expect(job.Environment).To(BeNil())
 		Expect(jobBody(text, "noshow-install")).NotTo(MatchRegexp(`\bsecrets\b`))
 		Expect(jobBody(text, "noshow-install")).To(ContainSubstring(noshowInstallTest))
+		Expect(jobBody(text, "noshow-install")).NotTo(ContainSubstring("continue-on-error"))
 		Expect(jobBody(text, "noshow-install")).To(ContainSubstring(`= "${{ matrix.target }}"`))
 	})
 

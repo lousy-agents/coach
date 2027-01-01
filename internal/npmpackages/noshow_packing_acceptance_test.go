@@ -54,6 +54,9 @@ var _ = Describe("the npm packages of noshow-scan", func() {
 
 			Expect(packed.paths()).To(ConsistOf("LICENSE", "README.md", "package.json", executableName(target)))
 			Expect(packed.files[executableName(target)].mode).To(Equal(int64(0o755)))
+			checkout, err := filepath.Abs("../..")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(packed.files[executableName(target)].body)).NotTo(ContainSubstring(checkout), "the program names no folder of the machine that built it")
 			Expect(machineOf(packed.files[executableName(target)].body)).To(Equal(target))
 			Expect(packed.manifest).To(HaveKeyWithValue("os", []any{string(operatingSystem)}))
 			Expect(packed.manifest).To(HaveKeyWithValue("cpu", []any{string(cpu)}))
