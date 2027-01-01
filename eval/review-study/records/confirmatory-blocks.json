@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "1cd06931e2c9c95ef8f5a8985bc84e3da6dba246d13da64c651efc4e1916298a",
+  "records_sha256": "1677d1c1d8066027cc3492de5f4fa900b44d4b5484cebe469134144342df8d01",
   "files": [
     {
       "name": "go-02.author.1.1.json",
@@ -51,6 +51,10 @@
     {
       "name": "go-04.none.1.1.json",
       "sha256": "989c41cf5d368f0db09cba45b79142ada445c6660493785d825e582d55780eb6"
+    },
+    {
+      "name": "go-05.author_with_hook.1.1.json",
+      "sha256": "4b11a8fd4f1bb65df973f2b2815f7011f52facc8e7faf42ecd1009e332ba2d04"
     },
     {
       "name": "go-06.author.1.1.json",
@@ -219,6 +223,30 @@
     {
       "name": "ts-05.none.1.1.json",
       "sha256": "70a55213f0419b31803acbd9e1fde38f76b7ba3273ba98d98e0e8c4d0f59362e"
+    },
+    {
+      "name": "ts-06.author.1.1.json",
+      "sha256": "7433827911af52163a855bfef1aea3f71e1b94f9b929cd764d000d674ed27d4c"
+    },
+    {
+      "name": "ts-06.author_with_hook.1.1.json",
+      "sha256": "3f3385040fac8ca612650cf1107c8abeb8e6992ea79401c9378e00c2ed2992ab"
+    },
+    {
+      "name": "ts-06.blind.study_prompt.1.1.json",
+      "sha256": "22f671a30bdb04719250dde1a6d63e201d9767c568360839ee9cf9b4a3f865f2"
+    },
+    {
+      "name": "ts-06.coach_hook.1.1.json",
+      "sha256": "fbd7cf4d734a1f9ab282e0babfbb9c64caff803c0a530cb811e9f5ae2762f7a7"
+    },
+    {
+      "name": "ts-06.coach_tool.1.1.json",
+      "sha256": "4337c86448611d2a1236bcc11d68b4f7403656b91b550e2edca508f4aa99d87a"
+    },
+    {
+      "name": "ts-06.none.1.1.json",
+      "sha256": "60d2c12dc2ab3a20d383c725ad67e179df977ba0104495c464d1771b7ed04b44"
     },
     {
       "name": "ts-07.author.1.1.json",
@@ -483,6 +511,20 @@
           "step": "",
           "trials": 5,
           "tokens": 795614
+        }
+      ]
+    },
+    {
+      "block_id": "ts-06",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:34:32.43612Z",
+          "ended_at": "2027-01-01T23:38:15.194474Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 5,
+          "tokens": 449590
         }
       ]
     },
