@@ -94,8 +94,8 @@ var mayChange = []string{
 // tasksPath may lose entries, for a smaller sample. The hashes that stay are as they were.
 const tasksPath = "seeds.tasks_sha256."
 
-// holds says whether the owner's totals are enough for the pilot, every task once and the labels.
-func (p Permission) holds(draft Protocol, tasks map[string]map[string]string) error {
+// holds says whether what other runs left of the owner's totals is enough for the pilot, every task once and the labels.
+func (p Permission) holds(draft Protocol, tasks map[string]map[string]string, used spent) error {
 	runs, err := reviewrun.ModelRuns(draft.Arms)
 	if err != nil || p.Model == "" {
 		return err
@@ -104,11 +104,11 @@ func (p Permission) holds(draft Protocol, tasks map[string]map[string]string) er
 	for _, named := range tasks {
 		blocks += len(named)
 	}
-	if need := blocks*runs + labelCalls; p.Caps.Trials < need {
-		return fmt.Errorf("decision 15.15 allows %d trials, and the plan needs %d", p.Caps.Trials, need)
+	if need, left := blocks*runs+labelCalls, p.Caps.Trials-used.trials; left < need {
+		return fmt.Errorf("decision 15.15 leaves %d trials, and the plan needs %d", left, need)
 	}
-	if need := int64(2*runs)*p.Caps.TokensPerRun + labelCalls*labelTokens; p.Caps.TokensTotal < need {
-		return fmt.Errorf("decision 15.15 allows %d tokens in all, and a block and the labels can need %d", p.Caps.TokensTotal, need)
+	if need, left := int64(2*runs)*p.Caps.TokensPerRun+labelCalls*labelTokens, p.Caps.TokensTotal-used.tokens; left < need {
+		return fmt.Errorf("decision 15.15 leaves %d tokens in all, and a block and the labels can need %d", left, need)
 	}
 	return nil
 }

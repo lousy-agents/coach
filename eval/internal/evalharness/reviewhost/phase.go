@@ -124,9 +124,8 @@ func (s *session) reserve(b blocks, block string) (number int, left time.Duratio
 	defer s.mu.Unlock()
 	started := s.Now()
 	number = s.state.begin(b.phase, block, started, b.runs, b.reserve())
-	if s.running++; s.running == 1 {
-		s.activeSince = started
-	}
+	s.countHours(started)
+	s.running++
 	left = min(s.hoursLeft(started)-b.keep.time, s.Permission.expiry().Sub(started))
 	if !b.stopOpen.IsZero() {
 		left = min(left, b.stopOpen.Sub(started))
@@ -170,9 +169,8 @@ func (s *session) ended(b blocks, block string, number int, used spent, err erro
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.Now()
-	if s.running--; s.running == 0 {
-		s.state.ActiveSeconds += now.Sub(s.activeSince).Seconds()
-	}
+	s.countHours(now)
+	s.running--
 	last := &s.state.Blocks[b.phase][block][number-1]
 	last.EndedAt, last.Tokens = &now, used.tokens
 	last.Outcome, last.Step = outcomeOf(err)
@@ -228,6 +226,18 @@ func (s *session) heardAnswer(record Record) {
 	s.state.LoginWorked = s.state.LoginWorked || slices.ContainsFunc(record.Processes, func(process reviewrecords.Process) bool {
 		return process.Exit.Reason == outcomeCompleted
 	})
+	s.countHours(s.Now())
+	if err := s.save(); err != nil {
+		s.say("The state could not be saved: %v", err)
+	}
+}
+
+// countHours needs s.mu. It is called often, so that a runner that dies loses little of the count.
+func (s *session) countHours(now time.Time) {
+	if s.running > 0 {
+		s.state.ActiveSeconds += now.Sub(s.activeSince).Seconds()
+	}
+	s.activeSince = now
 }
 
 // progress publishes and prints how many blocks have ended. It never says anything about an arm.

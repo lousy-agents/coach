@@ -48,6 +48,7 @@ type Host struct {
 
 // Ready is what a passed check found, and all that a run starts from.
 type Ready struct {
+	fresh      bool
 	Commit     string
 	Permission Permission
 	Draft      Protocol
@@ -107,8 +108,11 @@ func (h *Host) checks() []check {
 }
 
 // Check prints one line for each thing the study needs, and says whether all of it is there. It calls no model.
-func (h *Host) Check(ctx context.Context) (Ready, bool) {
-	var ready Ready
+func (h *Host) Check(ctx context.Context) (Ready, bool) { return h.check(ctx, false) }
+
+// check with fresh is for a new run, which takes nothing over from the one that is there.
+func (h *Host) check(ctx context.Context, fresh bool) (Ready, bool) {
+	ready := Ready{fresh: fresh}
 	checks, failed := h.checks(), map[string]bool{}
 	for _, each := range checks {
 		if first := slices.IndexFunc(each.after, func(name string) bool { return failed[name] }); first >= 0 {
@@ -224,13 +228,30 @@ func (h *Host) resultsBranch(ctx context.Context, _ *Ready) (string, error) {
 
 // pullRequest finds where the frozen protocol will be announced. Without it the confirmatory runs could never start.
 func (h *Host) pullRequest(ctx context.Context, ready *Ready) (string, error) {
-	if run, _, err := readState(h.Home.stateFile()); err == nil && run.Frozen != nil {
+	if run, _, err := readState(h.Home.stateFile()); err == nil && run.Frozen != nil && !ready.fresh {
 		return "the frozen protocol has been accepted already", nil
 	}
 	if _, err := announcements(ctx, ready.Remotes.API); err != nil {
 		return "", err
 	}
 	return "the final one is open, and its comments can be read", nil
+}
+
+// usedBefore is what other runs have used of the permission. With fresh, the run that is there becomes one of them.
+func (h *Host) usedBefore(permission Permission, fresh bool) (spent, error) {
+	earlier, err := h.Home.earlierRuns(permission)
+	if err != nil {
+		return spent{}, err
+	}
+	var used spent
+	used.trials, used.tokens = earlier.spent()
+	if run, _, err := readState(h.Home.stateFile()); err != nil {
+		return spent{}, err
+	} else if fresh && run.Permission.sameGrant(permission) {
+		trials, tokens := run.spent()
+		used.trials, used.tokens = used.trials+trials, used.tokens+tokens
+	}
+	return used, nil
 }
 
 func (h *Host) draft(ctx context.Context, ready *Ready) (string, error) {
@@ -249,7 +270,11 @@ func (h *Host) draft(ctx context.Context, ready *Ready) (string, error) {
 	if wrong := pins.mismatches(draft, ready.Permission); len(wrong) > 0 {
 		return "", fmt.Errorf("the draft does not state what this runner uses: %s. This is for the study's maintainers, not for you", strings.Join(wrong, ", "))
 	}
-	if err := ready.Permission.holds(draft, pins.Tasks); err != nil {
+	used, err := h.usedBefore(ready.Permission, ready.fresh)
+	if err != nil {
+		return "", err
+	}
+	if err := ready.Permission.holds(draft, pins.Tasks, used); err != nil {
 		return "", err
 	}
 	ready.Draft, ready.Pins = draft, pins
@@ -305,7 +330,7 @@ func (h *Host) Start(ctx context.Context, fresh bool) int {
 		return 2
 	}
 	defer release()
-	ready, ok := h.Check(ctx)
+	ready, ok := h.check(ctx, fresh)
 	if !ok {
 		return 2
 	}

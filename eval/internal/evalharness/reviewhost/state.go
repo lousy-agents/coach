@@ -113,7 +113,7 @@ func (s *state) longest(phase string) time.Duration {
 const lastCall = 250_000
 
 // tokensOf counts what a record's processes used. A process that was cut off has no total. It counts with its calls so
-// far and one more, and at most with all it might use.
+// far, and one more as far as its cap allows.
 func tokensOf(record reviewrecords.Record, mostPerProcess int64) int64 {
 	total := int64(0)
 	for _, process := range record.Processes {
@@ -125,12 +125,12 @@ func tokensOf(record reviewrecords.Record, mostPerProcess int64) int64 {
 			known = known && all && allBefore
 		}
 		if !known {
-			used = lastCall
+			used = 0
 			for _, call := range process.Calls {
 				seen, _ := sum(call.Tokens)
 				used += seen
 			}
-			used = min(used, mostPerProcess)
+			used = max(used, min(used+lastCall, mostPerProcess))
 		}
 		total += used
 	}
