@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -24,11 +25,14 @@ import (
 type reviewTask struct {
 	Directory   string `json:"-"`
 	ID          string `json:"id"`
+	Source      string `json:"source"`
 	HasProblems bool   `json:"has_problems"`
 	PreExisting []struct {
 		Path   string `json:"path"`
+		Symbol string `json:"symbol"`
 		RuleID string `json:"rule_id"`
 		Start  int    `json:"start_line"`
+		End    int    `json:"end_line"`
 	} `json:"pre_existing"`
 	Problems []struct {
 		evalmanifest.PlantedProblem
@@ -101,6 +105,31 @@ func (t reviewTask) detected(root string) map[evalmanifest.ProofKind][]evaldetec
 	return found
 }
 
+// preExisting names what the key says was found before anything was planted.
+func (t reviewTask) preExisting() []string {
+	names := []string{}
+	for _, place := range t.PreExisting {
+		names = append(names, place.RuleID+" "+place.Path+" "+place.Symbol)
+	}
+	return names
+}
+
+// added is the findings that the key does not list as found before anything was planted.
+func (t reviewTask) added(findings []evaldetect.Finding) []evaldetect.Finding {
+	left := []evaldetect.Finding{}
+	for _, finding := range findings {
+		if !slices.Contains(t.preExisting(), finding.RuleID+" "+finding.Path+" "+symbolOf(finding)) {
+			left = append(left, finding)
+		}
+	}
+	return left
+}
+
+// symbolOf is the name that the key gives the function of a finding: gocognit writes (*Type).Method.
+func symbolOf(finding evaldetect.Finding) string {
+	return strings.NewReplacer("(", "", ")", "", "*", "").Replace(finding.Subject)
+}
+
 func foundAt(findings []evaldetect.Finding, sites []evalmanifest.Site) int {
 	count := 0
 	for _, finding := range findings {
@@ -132,13 +161,15 @@ func inEveryGoReviewTask(body func(id string)) []any {
 		Entry("the second", "go-02"),
 		Entry("the third", "go-03"),
 		Entry("the fourth", "go-04"),
+		Entry("the first from a real commit", "go-09"),
+		Entry("the second from a real commit", "go-10"),
 	}
 }
 
-var goReviewTaskIDs = []string{"go-p1", "go-01", "go-02", "go-03", "go-04"}
+var goReviewTaskIDs = []string{"go-p1", "go-01", "go-02", "go-03", "go-04", "go-09", "go-10"}
 
 var _ = Describe("the Go tasks of the review study", func() {
-	DescribeTable("a task carries two problems inside Coach's rules and two outside, of four classes in four functions, or none",
+	DescribeTable("a task carries as many problems inside Coach's rules as outside, two of each or one of each in a small real commit, all of other classes and in other functions, or none",
 		inEveryGoReviewTask(func(id string) {
 			task := goReviewTask(id)
 			Expect(task.ID).To(Equal(id))
@@ -154,9 +185,16 @@ var _ = Describe("the Go tasks of the review study", func() {
 				functions[problem.Sites[0].Path+" "+problem.Sites[0].Symbol] = true
 				Expect(problem.ProofCommand != "").To(Equal(problem.Proof == evalmanifest.ProofGoTest), "only a hidden test has a command")
 			}
-			Expect(groups).To(Equal(map[evalmanifest.ProblemGroup]int{evalmanifest.InsideRules: 2, evalmanifest.OutsideRules: 2}))
-			Expect(classes).To(HaveLen(4))
-			Expect(functions).To(HaveLen(4))
+			of := func(each int) map[evalmanifest.ProblemGroup]int {
+				return map[evalmanifest.ProblemGroup]int{evalmanifest.InsideRules: each, evalmanifest.OutsideRules: each}
+			}
+			allowed := []any{of(2)}
+			if task.Source == "real_commit" {
+				allowed = append(allowed, of(1))
+			}
+			Expect(allowed).To(ContainElement(groups))
+			Expect(classes).To(HaveLen(len(task.Problems)))
+			Expect(functions).To(HaveLen(len(task.Problems)))
 		})...)
 
 	DescribeTable("each site of the key names the lines that hold its function, import or call in the tree that an agent starts from",
@@ -174,15 +212,23 @@ var _ = Describe("the Go tasks of the review study", func() {
 					Expect(text).To(ContainSubstring(site.Symbol))
 				}
 			}
+			for _, place := range task.PreExisting {
+				text := linesOf(root, evalmanifest.Site{Path: place.Path, StartLine: place.Start, EndLine: place.End})
+				Expect(text).To(MatchRegexp(`^func (\(.*\) )?` + place.Symbol[strings.LastIndex(place.Symbol, ".")+1:] + `[\[(]`))
+			}
 		})...)
 
 	DescribeTable("the detectors that are not Coach find nothing in the clean and the solved program but what the key lists",
 		inEveryGoReviewTask(func(id string) {
 			task := goReviewTask(id)
 			for _, root := range []string{task.with(), task.with("key/solution.patch")} {
-				for kind, findings := range task.detected(root) {
-					Expect(findings).To(HaveLen(len(task.PreExisting)), "%s: %+v", kind, findings)
+				found := []string{}
+				for _, findings := range task.detected(root) {
+					for _, finding := range findings {
+						found = append(found, finding.RuleID+" "+finding.Path+" "+symbolOf(finding))
+					}
 				}
+				Expect(found).To(ConsistOf(task.preExisting()))
 			}
 		})...)
 
@@ -194,12 +240,13 @@ var _ = Describe("the Go tasks of the review study", func() {
 			for _, problem := range task.Problems {
 				alone := task.detected(task.with("key/solution.patch", filepath.Join("key", problem.Patch)))
 				for kind, findings := range alone {
+					findings = task.added(findings)
 					if kind != problem.Proof {
 						Expect(findings).To(BeEmpty(), "%s is also found by %s", problem.ID, kind)
 						continue
 					}
 					Expect(findings).NotTo(BeEmpty(), "%s alone", problem.ID)
-					Expect(together[kind]).NotTo(BeEmpty(), "%s with the others", problem.ID)
+					Expect(task.added(together[kind])).NotTo(BeEmpty(), "%s with the others", problem.ID)
 					Expect(foundAt(start[kind], problem.Sites)).To(BeNumerically(">", 0), "%s: %+v", problem.ID, start[kind])
 				}
 			}
