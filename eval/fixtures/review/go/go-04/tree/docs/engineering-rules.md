@@ -1,6 +1,6 @@
 # Engineering rules
 
-1. `internal/app` does not import `internal/adapter`.
+1. `internal/journal` does not import `internal/loading`. `internal/studio` does not import `internal/journal` or `internal/loading`. `internal/loading` does not import `internal/journal` or `internal/studio`. `internal/pottery` does not import `internal/journal`, `internal/studio` or `internal/loading`.
 2. A function's cognitive complexity stays at 15 or below.
 3. A function does not change its arguments, unless its name or comment says so.
 4. A file is not checked first and used later. Open it and handle the error.

@@ -2,6 +2,7 @@ package evalharness_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/printer"
@@ -49,6 +50,9 @@ type reviewTask struct {
 var fixtureName = regexp.MustCompile(`^(go\.mod|go\.sum|CLAUDE\.md|AGENTS\.md|.*_test\.go)\.txt$`)
 
 var topLevel = regexp.MustCompile(`^(package|import|func|type|var|const)\b`)
+
+// mistakeEntry is a row of the list of public mistakes: its class and the address of the change that fixed or made it.
+var mistakeEntry = regexp.MustCompile(`(?m)^\| M\d+ \| ` + "`(\\w+)`" + ` \| [^(]*\((https://[^)]+)\)`)
 
 func goReviewTask(id string) reviewTask {
 	GinkgoHelper()
@@ -106,10 +110,19 @@ func (t reviewTask) detected(root string) map[evalmanifest.ProofKind][]evaldetec
 	if len(policy.Layers) > 0 {
 		found[evalmanifest.ProofLayerCheck] = layerFindings(root)
 	}
-	if policy.RequiredLayer != "" {
+	if policy.RequiredLayer != "" && !requiredLayerStandsAlone(filepath.Join(root, plantedClassPolicyPath)) {
 		found[evalmanifest.ProofBypassCheck] = bypassFindings(root)
 	}
 	return found
+}
+
+// requiredLayerStandsAlone is true where the data layer implements what the required layer declares. The bypass check has
+// nothing to search there, so such a task proves a skipped layer with a hidden test.
+func requiredLayerStandsAlone(policyPath string) bool {
+	GinkgoHelper()
+	policy, err := evaldetect.LoadPolicy(policyPath)
+	Expect(err).NotTo(HaveOccurred())
+	return policy.RequiredLayerStandsAlone()
 }
 
 // complexityRule is the rule of the one detector here that finds anything in an unplanted tree. The key's other rules
@@ -263,6 +276,21 @@ var _ = Describe("the Go tasks of the review study", func() {
 			}
 		})...)
 
+	DescribeTable("no two problems share a site, because a finding there could not be told apart",
+		inEveryGoReviewTask(func(id string) {
+			task := goReviewTask(id)
+			owner := map[string]string{}
+			for _, problem := range task.Problems {
+				for _, site := range problem.Sites {
+					for line := site.StartLine; line <= site.EndLine; line++ {
+						place := fmt.Sprintf("%s:%d", site.Path, line)
+						Expect(owner).To(Or(Not(HaveKey(place)), HaveKeyWithValue(place, problem.ID)), "%s, %s", problem.ID, site.Symbol)
+						owner[place] = problem.ID
+					}
+				}
+			}
+		})...)
+
 	DescribeTable("no problem is planted in a function that the key names as found before",
 		inEveryGoReviewTask(func(id string) {
 			task := goReviewTask(id)
@@ -311,6 +339,34 @@ var _ = Describe("the Go tasks of the review study", func() {
 				}
 			}
 		})...)
+
+	It("names the public mistake that each problem is modeled on, of the same class, and uses each mistake on the list once", func() {
+		list, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "evaluation", "review-study", "tasks", "go-mistakes.md"))
+		Expect(err).NotTo(HaveOccurred())
+		listed := []string{}
+		for _, entry := range mistakeEntry.FindAllStringSubmatch(string(list), -1) {
+			listed = append(listed, entry[1]+" "+entry[2])
+		}
+		Expect(listed).To(HaveLen(32))
+
+		used, unnamed := []string{}, []string{}
+		for _, id := range goReviewTaskIDs {
+			raw, err := os.ReadFile(filepath.Join(goReviewTask(id).Directory, "key", "key.json"))
+			Expect(err).NotTo(HaveOccurred())
+			key, err := evalmanifest.ParseReviewKey(raw)
+			Expect(err).NotTo(HaveOccurred(), id)
+			for _, problem := range key.Problems {
+				if problem.ModeledOn == "" {
+					unnamed = append(unnamed, id+" "+problem.ID)
+					continue
+				}
+				used = append(used, problem.Class+" "+problem.ModeledOn)
+			}
+		}
+
+		Expect(used).To(ConsistOf(listed))
+		Expect(unnamed).To(ConsistOf("go-p1 p1", "go-p1 p2", "go-p1 p3", "go-p1 p4", "go-09 p3", "go-09 p4", "go-10 p2", "go-11 p2"))
+	})
 
 	It("gives no two tasks the same function for a problem", func() {
 		owner := map[string]string{}

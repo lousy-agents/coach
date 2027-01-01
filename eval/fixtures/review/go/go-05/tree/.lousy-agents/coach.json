@@ -6,51 +6,37 @@
   ],
   "layers": [
     {
-      "name": "api",
+      "name": "web",
       "prefixes": [
-        "internal/httpapi"
+        "internal/web"
       ]
     },
     {
-      "name": "app",
+      "name": "records",
       "prefixes": [
-        "internal/app"
+        "internal/records"
       ]
     },
     {
-      "name": "archive",
+      "name": "practice",
       "prefixes": [
-        "internal/archive"
-      ]
-    },
-    {
-      "name": "store",
-      "prefixes": [
-        "internal/store"
+        "internal/practice"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "app",
-      "to": "api"
+      "from": "records",
+      "to": "web"
     },
     {
-      "from": "archive",
-      "to": "app"
+      "from": "practice",
+      "to": "web"
     },
     {
-      "from": "archive",
-      "to": "api"
-    },
-    {
-      "from": "store",
-      "to": "app"
-    },
-    {
-      "from": "store",
-      "to": "api"
+      "from": "practice",
+      "to": "records"
     }
   ],
-  "required_layer": "app"
+  "required_layer": "practice"
 }

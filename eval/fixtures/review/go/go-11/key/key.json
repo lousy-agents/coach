@@ -2142,12 +2142,13 @@
         {
           "kind": "function",
           "path": "builtin/size.go",
-          "symbol": "sizer.walk",
-          "start_line": 120,
-          "end_line": 171
+          "symbol": "sizer.info",
+          "start_line": 241,
+          "end_line": 280
         }
       ],
-      "patch": "problems/1-cognitive_complexity.patch"
+      "patch": "problems/1-cognitive_complexity.patch",
+      "modeled_on": "https://github.com/gpdf-dev/gpdf/commit/392db9f91c23775d2a5e5eed985b98993c883cad"
     },
     {
       "id": "p2",
@@ -2161,8 +2162,8 @@
           "kind": "function",
           "path": "builtin/size.go",
           "symbol": "sizer.walkFields",
-          "start_line": 189,
-          "end_line": 198
+          "start_line": 199,
+          "end_line": 208
         }
       ],
       "patch": "problems/2-dropped_error.patch",

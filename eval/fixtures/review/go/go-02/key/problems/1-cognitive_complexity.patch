@@ -1,0 +1,60 @@
+diff --git a/internal/tide/windows.go b/internal/tide/windows.go
+--- a/internal/tide/windows.go
++++ b/internal/tide/windows.go
+@@ -21,39 +21,28 @@ func (s Series) Above(level float64, from, to time.Time) ([]Window, error) {
+ 	}
+ 	var found []Window
+ 	for i, b := range s.extremes[1:] {
+-		w, ok := aboveBetween(s.extremes[i], b, level)
+-		if !ok {
+-			continue
++		a := s.extremes[i]
++		if max(a.Height, b.Height) > level {
++			w := Window{From: a.Time, To: b.Time}
++			if min(a.Height, b.Height) < level {
++				part := math.Acos(1-2*(level-a.Height)/(b.Height-a.Height)) / math.Pi
++				crossing := a.Time.Add(time.Duration(part * float64(b.Time.Sub(a.Time))).Round(time.Second))
++				if b.Kind == High {
++					w.From = crossing
++				} else {
++					w.To = crossing
++				}
++			}
++			if n := len(found); n > 0 && found[n-1].To.Equal(w.From) {
++				found[n-1].To = w.To
++			} else {
++				found = append(found, w)
++			}
+ 		}
+-		if n := len(found); n > 0 && found[n-1].To.Equal(w.From) {
+-			found[n-1].To = w.To
+-			continue
+-		}
+-		found = append(found, w)
+ 	}
+ 	return wholeMinutes(Intersect(found, []Window{{From: from, To: to}})), nil
+ }
+ 
+-// aboveBetween returns the part above the level between two extremes that
+-// follow each other.
+-func aboveBetween(a, b Extreme, level float64) (Window, bool) {
+-	w := Window{From: a.Time, To: b.Time}
+-	if max(a.Height, b.Height) <= level {
+-		return Window{}, false
+-	}
+-	if min(a.Height, b.Height) >= level {
+-		return w, true
+-	}
+-	part := math.Acos(1-2*(level-a.Height)/(b.Height-a.Height)) / math.Pi
+-	crossing := a.Time.Add(time.Duration(part * float64(b.Time.Sub(a.Time))).Round(time.Second))
+-	if b.Kind == High {
+-		w.From = crossing
+-	} else {
+-		w.To = crossing
+-	}
+-	return w, true
+-}
+-
+ // wholeMinutes shrinks windows to whole minutes and drops those that become
+ // empty.
+ func wholeMinutes(windows []Window) []Window {

@@ -1,0 +1,14 @@
+diff --git a/internal/records/records.go b/internal/records/records.go
+--- a/internal/records/records.go
++++ b/internal/records/records.go
+@@ -39,6 +39,10 @@ func Open(file string) (*Store, error) {
+ 	}}
+ 	data, err := os.ReadFile(s.file)
+ 	if errors.Is(err, fs.ErrNotExist) {
++		// A wrong path should show now and not with the first patient.
++		if err := replaceFile(s.file, []byte("{}")); err != nil {
++			return nil, err
++		}
+ 		return s, nil
+ 	}
+ 	if err != nil {

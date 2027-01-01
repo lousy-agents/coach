@@ -1,21 +1,26 @@
-package domain
+package storage
 
 import (
-	"errors"
+	"path/filepath"
 	"testing"
+
+	"example.com/choirlib/internal/library"
 )
 
-func TestProofOneObjectOverTheLimitIsRefused(t *testing.T) {
-	budget, err := NewBudget(3, 0)
+// The library can be on another drive than the folder for temporary files, and
+// that folder can be unusable. Neither matters for saving the library.
+func TestProofSavesWithoutTheSystemsTemporaryFolder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lib.json")
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "none"))
+	f := Open(path, 0)
+	err := f.Update(func(l *library.Library) error {
+		_, err := l.Add(library.Piece{Title: "Ave verum", Composer: "Mozart", Copies: 3})
+		return err
+	})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("saving beside the library failed: %v", err)
 	}
-	for n := 1; n <= 3; n++ {
-		if budget, err = budget.Add(Object{Key: "k", Size: 1}); err != nil {
-			t.Fatalf("object %d of 3: %v", n, err)
-		}
-	}
-	if _, err := budget.Add(Object{Key: "k"}); !errors.Is(err, ErrTooLarge) {
-		t.Fatalf("object 4 of 3: %v", err)
+	if lib, err := f.Load(); err != nil || len(lib.Pieces) != 1 {
+		t.Errorf("got %+v, %v", lib, err)
 	}
 }

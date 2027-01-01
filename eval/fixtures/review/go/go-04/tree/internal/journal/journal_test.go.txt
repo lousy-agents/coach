@@ -1,0 +1,76 @@
+package journal
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"example.com/kilnbook/internal/studio"
+)
+
+func open(t *testing.T) (*Folder, string) {
+	t.Helper()
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return In(root), dir
+}
+
+func TestAppendFromManyGoroutines(t *testing.T) {
+	f, dir := open(t)
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			err := f.Append(func(past []studio.Event) (studio.Event, error) {
+				return studio.Event{By: "ada", Removed: len(past) + 1}, nil
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	events, err := f.Events()
+	if err != nil || len(events) != 20 {
+		t.Fatalf("%d events, %v", len(events), err)
+	}
+	for i, e := range events {
+		if e.Removed != i+1 {
+			t.Errorf("event %d is %+v", i, e)
+		}
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Errorf("left behind: %v, %v", entries, err)
+	}
+}
+
+func TestRefusedEvent(t *testing.T) {
+	f, _ := open(t)
+	no := errors.New("no")
+	if err := f.Append(func([]studio.Event) (studio.Event, error) { return studio.Event{}, no }); !errors.Is(err, no) {
+		t.Errorf("got %v", err)
+	}
+	if events, err := f.Events(); err != nil || len(events) != 0 {
+		t.Errorf("got %v, %v", events, err)
+	}
+}
+
+func TestDamagedJournal(t *testing.T) {
+	f, dir := open(t)
+	if err := os.WriteFile(filepath.Join(dir, eventsFile), []byte("{}\n{\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Events(); err == nil || !strings.Contains(err.Error(), "line 2") {
+		t.Errorf("got %v", err)
+	}
+}

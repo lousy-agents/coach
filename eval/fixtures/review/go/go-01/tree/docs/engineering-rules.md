@@ -1,6 +1,6 @@
 # Engineering rules
 
-1. `internal/app` does not import `internal/adapter`.
+1. `internal/storage` does not import `internal/command` or `internal/report`. `internal/sheet` does not import `internal/command` or `internal/report`. `internal/report` does not import `internal/command`, `internal/storage` or `internal/sheet`. `internal/library` does not import `internal/command`, `internal/storage`, `internal/sheet` or `internal/report`.
 2. A function's cognitive complexity stays at 15 or below.
 3. A function does not change its arguments, unless its name or comment says so.
 4. A file is not checked first and used later. Open it and handle the error.

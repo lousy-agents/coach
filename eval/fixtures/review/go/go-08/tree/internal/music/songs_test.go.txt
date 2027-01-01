@@ -1,0 +1,41 @@
+package music
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestReadAndSearch(t *testing.T) {
+	songs, err := Read(strings.NewReader("id,title,artist,length\nS1,Blue Sky,The Larks,3:45\nS2,\"Rain, Rain\",Larks & Co,0:59\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if songs[0].Length != 225*time.Second || songs[1].Title != "Rain, Rain" {
+		t.Errorf("got %+v", songs)
+	}
+	if got := Search(songs, []string{"LARKS", "rain"}); len(got) != 1 || got[0].ID != "S2" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestReadErrors(t *testing.T) {
+	const header = "id,title,artist,length\n"
+	for text, want := range map[string]string{
+		"":                                    "header",
+		header:                                "no songs",
+		"S1,A,B,3:45\n":                       "must name the columns",
+		header + "S1,A,B,3:45\nS1,C,D,3:45\n": "line 3",
+		header + "S 1,A,B,3:45\n":             "not an id",
+		header + "S1,,B,3:45\n":               "needs a title",
+		header + "S1,A,B,3:5\n":               "not a length",
+		header + "S1,A,B,3:60\n":              "not a length",
+		header + "S1,A,B,0:00\n":              "not possible",
+		header + "S1,A,B,30:01\n":             "not possible",
+		header + "S1,A,B\n":                   "wrong number of fields",
+	} {
+		if _, err := Read(strings.NewReader(text)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want %q", text, err, want)
+		}
+	}
+}

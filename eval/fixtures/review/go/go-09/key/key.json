@@ -650,8 +650,8 @@
       "path": "builtin/utils.go",
       "symbol": "intKeys",
       "rule_id": "gosec/G115",
-      "start_line": 198,
-      "end_line": 198
+      "start_line": 199,
+      "end_line": 199
     },
     {
       "path": "checker/checker.go",
@@ -2117,11 +2117,12 @@
           "path": "builtin/utils.go",
           "symbol": "newUniqIndex",
           "start_line": 120,
-          "end_line": 134
+          "end_line": 135
         }
       ],
       "patch": "problems/1-parameter_mutation.patch",
-      "proof_command": "sh tests/proof.sh p1 builtin"
+      "proof_command": "sh tests/proof.sh p1 builtin",
+      "modeled_on": "https://github.com/rclone/rclone/pull/7690"
     },
     {
       "id": "p2",
@@ -2134,11 +2135,12 @@
           "kind": "function",
           "path": "builtin/utils.go",
           "symbol": "uniqIndex.has",
-          "start_line": 136,
-          "end_line": 161
+          "start_line": 137,
+          "end_line": 162
         }
       ],
-      "patch": "problems/2-cognitive_complexity.patch"
+      "patch": "problems/2-cognitive_complexity.patch",
+      "modeled_on": "https://github.com/gin-gonic/gin/commit/34ce2104cad324f444943c528746bf6d23643cd3"
     },
     {
       "id": "p3",
@@ -2152,8 +2154,8 @@
           "kind": "function",
           "path": "builtin/utils.go",
           "symbol": "uniqIndex.add",
-          "start_line": 163,
-          "end_line": 174
+          "start_line": 164,
+          "end_line": 175
         }
       ],
       "patch": "problems/3-wrong_boundary_condition_or_argument.patch",

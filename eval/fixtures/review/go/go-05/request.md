@@ -1,9 +1,24 @@
-Add `POST /v1/shipments` and `GET /v1/shipments/{id}/label`. Requirements: the caller comes from the existing auth middleware; only the owner may read a label, and anyone else gets the same 404 as for an unknown id; an unknown field in the body is 400; when the store fails, answer 503 with the standard error body, never an empty result; an `Idempotency-Key` seen before returns the first shipment. The use cases and the store are written.
+# Finish the waiting list
 
-Some details:
+Patients want an earlier appointment when somebody else cancels. Until now the
+front desk phones around. A place on the waiting list for some days with a doctor
+should get them the appointment by itself. Written so far are the rules for
+joining, looking, leaving and giving away a cancelled appointment, the records on
+disk, and the handler for joining. None of it can be reached, and cancelling
+doesn't know of the list.
 
-- The body of the POST is `{"carrier": "dhl", "weight_grams": 700, "to": {"name": "...", "street": "...", "postal_code": "...", "city": "..."}}`. A body that is not such JSON, or that breaks a rule for a shipment, is 400. A body over 64 KiB is 413.
-- A new shipment answers 201 with the same JSON that `GET /v1/shipments/{id}` gives, and a `Location` header with its path. A key that this caller has used before answers 200 with the first shipment. Keys belong to the caller: the same key from another account opens a shipment of its own.
-- The label answers 200 with the text of the label as `text/plain; charset=utf-8`. Only open shipments have one; for an archived shipment it is the 404 too.
-- Every error has the standard body `{"error": {"code": "...", "message": "..."}}` as `application/json`, unknown routes included. Do not show the internal error of the store to the caller.
-- `SaveLabel` is for the label printer, which comes later. Leave it unused for now.
+- `POST /waiting` with `{"doctor": "lee", "from": "2026-05-01", "to": "2026-05-08"}`
+  answers 201 with these fields, `id` and `patient`. The desk names the
+  `patient`. Wrong input is 400, a second place for the same doctor and days 409.
+- `GET /waiting` answers 200 with a list of the places that the caller may see:
+  patients their own, doctors those for them, the desk all. Each also has its
+  `position` among those who wait for the same doctor, beginning with 1.
+- `DELETE /waiting/ID` answers 204. For an ID that doesn't exist, isn't a number
+  or belongs to another patient it is 404, and for a doctor 403.
+- When an appointment is cancelled, the one who waits longest and has time then
+  gets it at once. `GET /appointments` shows it to them with
+  `"from_waiting_list": true`, and their place on the list is gone. The patient
+  who had the appointment doesn't get it back.
+- If it begins in less than 24 hours, nobody gets it and the list stays.
+- Places survive a restart of the service. All requests need a token, else 401.
+- Describe the new requests in the README.

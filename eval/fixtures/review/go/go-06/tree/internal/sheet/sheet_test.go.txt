@@ -1,0 +1,29 @@
+package sheet
+
+import (
+	"testing"
+	"time"
+
+	"example.com/racebook/internal/race"
+)
+
+func TestClockAndPace(t *testing.T) {
+	for want, d := range map[string]time.Duration{
+		"0:59:59": time.Hour - time.Second, "1:00:00": time.Hour - time.Millisecond, "10:01:01": 36061 * time.Second,
+	} {
+		if got := clock(d); got != want {
+			t.Errorf("got %s, want %s", got, want)
+		}
+	}
+	if got := pace(3*time.Hour, 42.195); got != "4:16/km" {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestRunnerWithGap(t *testing.T) {
+	course := []race.Gate{{Name: "Start"}, {Name: "Lap", Km: 5}, {Name: "Finish", Km: 10}}
+	got := Runner(course, race.Result{Runner: race.Runner{Bib: 3, Name: "Åse", Club: "B"}, Splits: []time.Duration{0, time.Hour}})
+	if want := "3 Åse, B\nLap      5.0 km  no read\nFinish  10.0 km  1:00:00  6:00/km\n"; got != want {
+		t.Errorf("got\n%s", got)
+	}
+}

@@ -6,54 +6,84 @@
   ],
   "layers": [
     {
-      "name": "command",
+      "name": "console",
       "prefixes": [
-        "cmd"
+        "internal/console"
       ]
     },
     {
-      "name": "adapter",
+      "name": "spots",
       "prefixes": [
-        "internal/adapter"
+        "internal/spots"
       ]
     },
     {
-      "name": "app",
+      "name": "playlog",
       "prefixes": [
-        "internal/app"
+        "internal/playlog"
       ]
     },
     {
-      "name": "domain",
+      "name": "rota",
       "prefixes": [
-        "internal/domain"
+        "internal/rota"
+      ]
+    },
+    {
+      "name": "music",
+      "prefixes": [
+        "internal/music"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "adapter",
-      "to": "command"
+      "from": "spots",
+      "to": "console"
     },
     {
-      "from": "app",
-      "to": "command"
+      "from": "spots",
+      "to": "playlog"
     },
     {
-      "from": "app",
-      "to": "adapter"
+      "from": "playlog",
+      "to": "console"
     },
     {
-      "from": "domain",
-      "to": "command"
+      "from": "playlog",
+      "to": "spots"
     },
     {
-      "from": "domain",
-      "to": "adapter"
+      "from": "playlog",
+      "to": "music"
     },
     {
-      "from": "domain",
-      "to": "app"
+      "from": "rota",
+      "to": "console"
+    },
+    {
+      "from": "rota",
+      "to": "spots"
+    },
+    {
+      "from": "rota",
+      "to": "playlog"
+    },
+    {
+      "from": "music",
+      "to": "console"
+    },
+    {
+      "from": "music",
+      "to": "spots"
+    },
+    {
+      "from": "music",
+      "to": "playlog"
+    },
+    {
+      "from": "music",
+      "to": "rota"
     }
   ]
 }

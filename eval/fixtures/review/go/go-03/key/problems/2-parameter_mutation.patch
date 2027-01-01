@@ -1,0 +1,21 @@
+diff --git a/internal/tally/trend.go b/internal/tally/trend.go
+--- a/internal/tally/trend.go
++++ b/internal/tally/trend.go
+@@ -82,13 +82,13 @@ func commonSites(a, b *Tally) []string {
+ 
+ // otherSites returns the sites of the tally that are not in common.
+ func (t *Tally) otherSites(common []string) []string {
+-	var others []string
++	n := len(common)
+ 	for _, s := range t.Sites() {
+-		if !slices.Contains(common, s.Name) {
+-			others = append(others, s.Name)
++		if !slices.Contains(common[:n], s.Name) {
++			common = append(common, s.Name)
+ 		}
+ 	}
+-	return others
++	return common[n:]
+ }
+ 
+ // birdsAt adds up the best counts at some sites for each species seen there.

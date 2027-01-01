@@ -1,676 +1,457 @@
-diff --git a/README.md b/README.md
---- a/README.md
-+++ b/README.md
-@@ -5,8 +5,11 @@ Builds a word index of a folder of documents and searches it.
-     readingroom index  --out index.json docs
-     readingroom index  --out index.json docs minutes/2026-01.txt letters/smith.txt
-     readingroom search --index index.json ferry harbour
-+    readingroom words  --index index.json
- 
- `index` reads every file below the folder, or only the named ones. Names are
--relative to the folder. `search` prints the documents that hold all the words.
-+relative to the folder. `search` prints the documents that hold all the words
-+and how often, best match first. `words` prints every word of the index and how
-+often it was found.
- 
- Exit status: 0 on success, 1 when the command failed, 2 for a wrong command line.
-diff --git a/cmd/readingroom/main.go b/cmd/readingroom/main.go
---- a/cmd/readingroom/main.go
-+++ b/cmd/readingroom/main.go
-@@ -21,6 +21,7 @@ const (
- const synopsis = `usage:
-   readingroom index  --out FILE [--max-bytes N] FOLDER [NAME...]
-   readingroom search --index FILE WORD...
-+  readingroom words  --index FILE
- `
- 
- func main() {
-@@ -36,6 +37,8 @@ func run(args []string, stdout, stderr io.Writer) int {
- 		return index(args[1:], stdout, stderr)
- 	case "search":
- 		return search(args[1:], stdout, stderr)
-+	case "words":
-+		return words(args[1:], stdout, stderr)
- 	default:
- 		return misuse(stderr, fmt.Errorf("unknown command %q", args[0]))
- 	}
-@@ -72,7 +75,7 @@ func search(args []string, stdout, stderr io.Writer) int {
- 	}
- 	var out strings.Builder
- 	for _, hit := range hits {
--		fmt.Fprintln(&out, hit.Path)
-+		fmt.Fprintf(&out, "%s\t%d\n", hit.Path, hit.Count)
- 	}
- 	if _, err := io.WriteString(stdout, out.String()); err != nil {
- 		return failure(stderr, err)
-diff --git a/cmd/readingroom/words.go b/cmd/readingroom/words.go
-new file mode 100644
---- /dev/null
-+++ b/cmd/readingroom/words.go
-@@ -0,0 +1,28 @@
-+package main
+diff --git a/internal/files/files_test.go b/internal/files/files_test.go
+--- a/internal/files/files_test.go
++++ b/internal/files/files_test.go
+@@ -5,6 +5,10 @@ import (
+ 	"strings"
+ 	"testing"
+ 	"testing/fstest"
++	"time"
 +
-+import (
-+	"errors"
-+	"io"
-+
-+	"example.com/readingroom/internal/adapter/catalog"
-+)
-+
-+// words prints the words of a saved index, for people who proofread them.
-+func words(args []string, stdout, stderr io.Writer) int {
-+	flags := quietFlags("words")
-+	saved := flags.String("index", "", "")
-+	if err := flags.Parse(args); err != nil {
-+		return misuse(stderr, err)
-+	}
-+	if *saved == "" || flags.NArg() > 0 {
-+		return misuse(stderr, errors.New("words takes --index and nothing else"))
-+	}
-+	index, err := catalog.File{Path: *saved}.Load()
-+	if err == nil {
-+		err = catalog.WriteWords(stdout, index)
-+	}
-+	if err != nil {
-+		return failure(stderr, err)
-+	}
-+	return 0
-+}
-diff --git a/internal/adapter/catalog/file.go b/internal/adapter/catalog/file.go
---- a/internal/adapter/catalog/file.go
-+++ b/internal/adapter/catalog/file.go
-@@ -13,7 +13,7 @@ import (
++	"example.com/canteen/internal/food"
++	"example.com/canteen/internal/pantry"
  )
  
- // version changes when an older index can no longer be used.
--const version = 1
-+const version = 2
- 
- var ErrOldIndex = errors.New("the index was written by another version, build it again")
- 
-diff --git a/internal/adapter/catalog/words.go b/internal/adapter/catalog/words.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/catalog/words.go
-@@ -0,0 +1,25 @@
-+package catalog
-+
-+import (
-+	"bufio"
-+	"fmt"
-+	"io"
-+	"maps"
-+	"slices"
-+
-+	"example.com/readingroom/internal/domain"
-+)
-+
-+// WriteWords writes every word of the index and how often it was found, one to
-+// a line and in alphabetical order.
-+func WriteWords(w io.Writer, index *domain.Index) error {
-+	out := bufio.NewWriter(w)
-+	for _, word := range slices.Sorted(maps.Keys(index.Postings)) {
-+		total := 0
-+		for _, count := range index.Postings[word] {
-+			total += count
-+		}
-+		fmt.Fprintf(out, "%s\t%d\n", word, total)
-+	}
-+	return out.Flush()
-+}
-diff --git a/internal/adapter/catalog/words_test.go b/internal/adapter/catalog/words_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/catalog/words_test.go
-@@ -0,0 +1,21 @@
-+package catalog
-+
-+import (
-+	"strings"
-+	"testing"
-+
-+	"example.com/readingroom/internal/domain"
-+)
-+
-+func TestWriteWords(t *testing.T) {
-+	index := domain.NewIndex()
-+	for path, text := range map[string]string{"a.txt": "ferry harbour ferry", "b.txt": "ferry"} {
-+		if err := index.Add(domain.Document{Path: path, Text: text}); err != nil {
-+			t.Fatal(err)
-+		}
-+	}
-+	var out strings.Builder
-+	if err := WriteWords(&out, index); err != nil || out.String() != "ferry\t3\nharbour\t1\n" {
-+		t.Errorf("%q, %v", out.String(), err)
-+	}
-+}
-diff --git a/internal/adapter/folder/binary.go b/internal/adapter/folder/binary.go
---- a/internal/adapter/folder/binary.go
-+++ b/internal/adapter/folder/binary.go
-@@ -2,7 +2,26 @@ package folder
- 
- import "bytes"
- 
--// looksBinary reports whether data is something else than text.
-+// sampleSize is how much of a file is looked at for control characters.
-+const sampleSize = 8 << 10
-+
-+// looksBinary reports whether data is something else than text. Text in an old
-+// 8-bit encoding is still text, so bytes above 0x7f prove nothing.
- func looksBinary(data []byte) bool {
--	return bytes.IndexByte(data, 0) >= 0
-+	if bytes.IndexByte(data, 0) >= 0 {
-+		return true
-+	}
-+	sample := data[:min(len(data), sampleSize)]
-+	controls := 0
-+	for _, b := range sample {
-+		switch b {
-+		case '\t', '\n', '\r', '\f', '\b', 0x1b:
-+			// Typewriter output and terminal logs have these.
-+		default:
-+			if b < 0x20 || b == 0x7f {
-+				controls++
-+			}
-+		}
-+	}
-+	return controls*20 > len(sample)
+ func folder(name, text string) fs.FS {
+@@ -46,3 +50,34 @@ func TestErrors(t *testing.T) {
+ 		}
+ 	}
  }
-diff --git a/internal/adapter/folder/classify.go b/internal/adapter/folder/classify.go
++
++func TestPantryAndPacks(t *testing.T) {
++	kitchen := fstest.MapFS{
++		"pantry.txt": {Data: []byte("2 kg Carrots until 2026-05-06\n1 kg carrots\n")},
++		"packs.txt":  {Data: []byte("5 kg carrots\n10 pc carrots\n")},
++	}
++	stock, err := Stock(kitchen)
++	if err != nil {
++		t.Fatal(err)
++	}
++	carrots := pantry.Item{Name: "carrots", Kind: food.Weight}
++	if missing := stock.Take(time.Date(2026, 5, 7, 0, 0, 0, 0, time.UTC), carrots, 3_000_000); missing != 2_000_000 {
++		t.Errorf("missing %d", missing)
++	}
++	packs, err := Packs(kitchen)
++	if err != nil || len(packs) != 2 || packs[carrots] != 5_000_000 {
++		t.Errorf("got %v, %v", packs, err)
++	}
++	if _, err := Stock(fstest.MapFS{}); err != nil {
++		t.Errorf("without a pantry: %v", err)
++	}
++	if packs, err := Packs(fstest.MapFS{}); err != nil || packs == nil {
++		t.Errorf("without packs: %v, %v", packs, err)
++	}
++	if _, err := Stock(folder("pantry.txt", "1 l milk until May\n")); err == nil || !strings.Contains(err.Error(), "line 1") {
++		t.Errorf("got %v", err)
++	}
++	if _, err := Packs(folder("packs.txt", "1 l milk\n2 l milk\n")); err == nil || !strings.Contains(err.Error(), "line 2") {
++		t.Errorf("got %v", err)
++	}
++}
+diff --git a/internal/files/pantry.go b/internal/files/pantry.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/adapter/folder/classify.go
-@@ -0,0 +1,34 @@
-+package folder
++++ b/internal/files/pantry.go
+@@ -0,0 +1,69 @@
++package files
 +
 +import (
 +	"errors"
++	"fmt"
 +	"io/fs"
-+	"syscall"
++	"strings"
++	"time"
 +
-+	"example.com/readingroom/internal/domain"
++	"example.com/canteen/internal/pantry"
 +)
++
++// Stock reads what is in the pantry. Without the file it is empty.
++func Stock(kitchen fs.FS) (*pantry.Stock, error) {
++	var batches []pantry.Batch
++	err := readLines(kitchen, "pantry.txt", func(line string) error {
++		b, err := parseBatch(line)
++		if err != nil {
++			return err
++		}
++		batches = append(batches, b)
++		return nil
++	})
++	if err != nil && !errors.Is(err, fs.ErrNotExist) {
++		return nil, err
++	}
++	return pantry.NewStock(batches), nil
++}
++
++// parseBatch reads lines like "2 kg carrots" and "1 l milk until 2026-05-06".
++func parseBatch(line string) (pantry.Batch, error) {
++	what, until, dated := strings.Cut(line, " until ")
++	ingredient, err := parseIngredient(what)
++	if err != nil {
++		return pantry.Batch{}, err
++	}
++	b := pantry.Batch{
++		Item:  pantry.Item{Name: ingredient.Name, Kind: ingredient.Amount.Kind},
++		Milli: ingredient.Amount.Milli,
++	}
++	if dated {
++		if b.Until, err = time.Parse(time.DateOnly, until); err != nil {
++			return pantry.Batch{}, fmt.Errorf("%q is not a date like 2026-05-06", until)
++		}
++	}
++	return b, nil
++}
++
++// Packs reads the packs that the shops sell, such as "5 kg carrots". Without the
++// file, everything is sold in any amount.
++func Packs(kitchen fs.FS) (pantry.Packs, error) {
++	packs := pantry.Packs{}
++	err := readLines(kitchen, "packs.txt", func(line string) error {
++		ingredient, err := parseIngredient(line)
++		if err != nil {
++			return err
++		}
++		item := pantry.Item{Name: ingredient.Name, Kind: ingredient.Amount.Kind}
++		if _, ok := packs[item]; ok {
++			return fmt.Errorf("there is another pack of %s", item.Name)
++		}
++		packs[item] = ingredient.Amount.Milli
++		return nil
++	})
++	if err != nil && !errors.Is(err, fs.ErrNotExist) {
++		return nil, err
++	}
++	return packs, nil
++}
+diff --git a/internal/output/shopping.go b/internal/output/shopping.go
+new file mode 100644
+--- /dev/null
++++ b/internal/output/shopping.go
+@@ -0,0 +1,37 @@
++package output
++
++import (
++	"fmt"
++	"strings"
++	"time"
++
++	"example.com/canteen/internal/food"
++	"example.com/canteen/internal/pantry"
++)
++
++// Purchases lists what to buy, such as "2 x 5 kg carrots (7.5 kg by Mon
++// 2026-05-04)" or, without packs, "1.5 l milk (by Tue 2026-05-05)".
++func Purchases(purchases []pantry.Purchase) string {
++	var b strings.Builder
++	for _, p := range purchases {
++		needed := food.Amount{Kind: p.Item.Kind, Milli: p.Needed}
++		by := p.By.Format("Mon 2006-01-02")
++		if p.Count == 0 {
++			fmt.Fprintf(&b, "%s %s (by %s)\n", needed, p.Item.Name, by)
++			continue
++		}
++		size := food.Amount{Kind: p.Item.Kind, Milli: p.Size}
++		fmt.Fprintf(&b, "%d x %s %s (%s by %s)\n", p.Count, size, p.Item.Name, needed, by)
++	}
++	return b.String()
++}
++
++// Waste lists what expires before anybody uses it.
++func Waste(batches []pantry.Batch) string {
++	var b strings.Builder
++	for _, batch := range batches {
++		amount := food.Amount{Kind: batch.Item.Kind, Milli: batch.Milli}
++		fmt.Fprintf(&b, "not used: %s %s until %s\n", amount, batch.Item.Name, batch.Until.Format(time.DateOnly))
++	}
++	return b.String()
++}
+diff --git a/internal/output/shopping_test.go b/internal/output/shopping_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/output/shopping_test.go
+@@ -0,0 +1,25 @@
++package output
++
++import (
++	"testing"
++	"time"
++
++	"example.com/canteen/internal/food"
++	"example.com/canteen/internal/pantry"
++)
++
++func TestPurchasesAndWaste(t *testing.T) {
++	day := time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
++	carrots, milk := pantry.Item{Name: "carrots", Kind: food.Weight}, pantry.Item{Name: "milk", Kind: food.Volume}
++	got := Purchases([]pantry.Purchase{
++		{Item: carrots, Needed: 7_500_000, By: day, Count: 2, Size: 5_000_000},
++		{Item: milk, Needed: 1_500_000, By: day.AddDate(0, 0, 1)},
++	})
++	if want := "2 x 5 kg carrots (7.5 kg by Mon 2026-05-04)\n1.5 l milk (by Tue 2026-05-05)\n"; got != want {
++		t.Errorf("got\n%s", got)
++	}
++	got = Waste([]pantry.Batch{{Item: milk, Milli: 500_000, Until: day}})
++	if want := "not used: 500 ml milk until 2026-05-04\n"; got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
+diff --git a/internal/pantry/pantry.go b/internal/pantry/pantry.go
+new file mode 100644
+--- /dev/null
++++ b/internal/pantry/pantry.go
+@@ -0,0 +1,105 @@
++// Package pantry knows what the kitchen has and in which packs it buys.
++package pantry
++
++import (
++	"cmp"
++	"slices"
++	"time"
++
++	"example.com/canteen/internal/food"
++)
++
++// Item is some food, measured in one way. Eggs in pieces and eggs in grams are
++// two items.
++type Item struct {
++	Name string
++	Kind food.Kind
++}
++
++// Batch is some of an item that keeps until a day, or for long if Until is
++// zero.
++type Batch struct {
++	Item  Item
++	Milli int64
++	Until time.Time
++}
++
++func (b Batch) fresh(day time.Time) bool {
++	return b.Until.IsZero() || !day.After(b.Until)
++}
++
++// Stock is the batches in the pantry, those that expire first in front.
++type Stock struct {
++	batches []Batch
++}
++
++// NewStock returns a stock with some batches.
++func NewStock(batches []Batch) *Stock {
++	s := &Stock{batches: slices.Clone(batches)}
++	slices.SortStableFunc(s.batches, func(a, b Batch) int {
++		if a.Until.IsZero() != b.Until.IsZero() {
++			if a.Until.IsZero() {
++				return 1
++			}
++			return -1
++		}
++		return a.Until.Compare(b.Until)
++	})
++	return s
++}
++
++// Take uses up to an amount of an item on a day and returns how much is missing.
++// It takes what expires first, but nothing that expired before that day.
++func (s *Stock) Take(day time.Time, item Item, milli int64) (missing int64) {
++	for i := range s.batches {
++		b := &s.batches[i]
++		if b.Item != item || !b.fresh(day) {
++			continue
++		}
++		used := min(b.Milli, milli)
++		b.Milli -= used
++		milli -= used
++		if milli == 0 {
++			break
++		}
++	}
++	return milli
++}
++
++// Expired returns what is left of the batches that are no longer fresh on a day.
++func (s *Stock) Expired(day time.Time) []Batch {
++	var expired []Batch
++	for _, b := range s.batches {
++		if b.Milli > 0 && !b.fresh(day) {
++			expired = append(expired, b)
++		}
++	}
++	slices.SortStableFunc(expired, func(a, b Batch) int {
++		return cmp.Or(a.Until.Compare(b.Until), cmp.Compare(a.Item.Name, b.Item.Name))
++	})
++	return expired
++}
++
++// Packs is the size of the pack of each item that is sold in packs.
++type Packs map[Item]int64
++
++// Purchase is something to buy.
++type Purchase struct {
++	Item   Item
++	Needed int64
++	By     time.Time
++	Count  int64 // packs, or 0 if the item is sold in any amount
++	Size   int64 // of a pack
++}
++
++// Buy returns the purchase that covers the needed amount.
++func (p Packs) Buy(item Item, needed int64, by time.Time) Purchase {
++	purchase := Purchase{Item: item, Needed: needed, By: by}
++	size, ok := p[item]
++	if !ok || size <= 0 {
++		return purchase
++	}
++	purchase.Size = size
++	purchase.Count = (needed + size - 1) / size
++	return purchase
++}
+diff --git a/internal/pantry/pantry_test.go b/internal/pantry/pantry_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/pantry/pantry_test.go
+@@ -0,0 +1,44 @@
++package pantry
++
++import (
++	"testing"
++	"time"
++
++	"example.com/canteen/internal/food"
++)
++
++func day(n int) time.Time { return time.Date(2026, 5, n, 0, 0, 0, 0, time.UTC) }
 +
 +var (
-+	errTooLarge   = errors.New("file is too large")
-+	errBinary     = errors.New("file is not text")
-+	errNotRegular = errors.New("not a regular file")
++	milk   = Item{"milk", food.Volume}
++	butter = Item{"butter", food.Weight}
 +)
 +
-+// classify turns a failure to read name into the reason that people are told.
-+// It returns nil when there was no failure.
-+func classify(name string, err error) error {
-+	if err == nil {
-+		return nil
++func TestTake(t *testing.T) {
++	batches := []Batch{{milk, 10, time.Time{}}, {milk, 5, day(7)}, {milk, 3, day(3)}, {milk, 2, day(4)}, {butter, 9, day(9)}}
++	s := NewStock(batches)
++	if missing := s.Take(day(4), milk, 6); missing != 0 {
++		t.Errorf("missing %d", missing)
 +	}
-+	reason := domain.Unreadable
-+	switch {
-+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
-+		// ENOTDIR: a parent in the name is a file, so nothing can be there.
-+		reason = domain.Missing
-+	case errors.Is(err, errTooLarge):
-+		reason = domain.TooLarge
-+	case errors.Is(err, errBinary):
-+		reason = domain.Binary
++	if left := s.Expired(day(8)); len(left) != 2 || left[0].Milli != 3 || left[1].Milli != 1 {
++		t.Errorf("left: %+v", left)
 +	}
-+	return &domain.ReadError{Path: name, Reason: reason, Err: err}
++	if missing := s.Take(day(8), milk, 14); missing != 4 {
++		t.Errorf("missing %d", missing)
++	}
++	if batches[0].Milli != 10 {
++		t.Error("the batches of the caller changed")
++	}
 +}
-diff --git a/internal/adapter/folder/reader.go b/internal/adapter/folder/reader.go
---- a/internal/adapter/folder/reader.go
-+++ b/internal/adapter/folder/reader.go
-@@ -9,6 +9,8 @@ import (
- 	"io/fs"
- 	"os"
- 	"path"
++
++func TestBuy(t *testing.T) {
++	packs := Packs{milk: 12}
++	for needed, count := range map[int64]int64{1: 1, 12: 1, 13: 2} {
++		if p := packs.Buy(milk, needed, day(4)); p.Count != count || p.Size != 12 || p.Needed != needed {
++			t.Errorf("%d: got %+v", needed, p)
++		}
++	}
++	if p := packs.Buy(butter, 5, day(4)); p.Count != 0 || p.Needed != 5 {
++		t.Errorf("got %+v", p)
++	}
++}
+diff --git a/internal/plan/shopping.go b/internal/plan/shopping.go
+new file mode 100644
+--- /dev/null
++++ b/internal/plan/shopping.go
+@@ -0,0 +1,62 @@
++package plan
++
++import (
++	"cmp"
++	"slices"
 +	"strings"
-+	"syscall"
- 
- 	"example.com/readingroom/internal/domain"
- )
-@@ -16,11 +18,6 @@ import (
- // DefaultLimit is the size of the largest file that is read.
- const DefaultLimit = 1 << 20
- 
--var (
--	errTooLarge = errors.New("file is too large")
--	errBinary   = errors.New("file is not text")
--)
--
- // Reader reads the files below one folder and never leaves it.
- type Reader struct {
- 	root  *os.Root
-@@ -66,22 +63,44 @@ func (r *Reader) List(ctx context.Context) ([]string, error) {
- 	return names, err
- }
- 
--// Read returns the document with the given name.
-+// Read returns the document with the given name. The error is a
-+// *domain.ReadError that says why the file cannot be used.
- func (r *Reader) Read(name string) (domain.Document, error) {
- 	name = path.Clean(name)
--	file, err := r.root.Open(name)
-+	data, err := r.load(name)
-+	if err == nil && looksBinary(data) {
-+		err = errBinary
-+	}
-+	if err != nil {
-+		return domain.Document{}, classify(name, err)
-+	}
-+	// A byte order mark would stick to the first word.
-+	text := strings.TrimPrefix(string(data), "\ufeff")
-+	return domain.Document{Path: name, Text: text}, nil
-+}
++	"time"
 +
-+// load returns the bytes of a regular file within the limit. The size is judged
-+// by what was read, because a file can grow after it was opened.
-+func (r *Reader) load(name string) (data []byte, err error) {
-+	// Without O_NONBLOCK, opening a pipe waits for someone to write to it.
-+	file, err := r.root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
- 	if err != nil {
--		return domain.Document{}, err
-+		return nil, err
- 	}
--	data, err := io.ReadAll(io.LimitReader(file, r.limit+1))
--	if err := errors.Join(err, file.Close()); err != nil {
--		return domain.Document{}, err
-+	defer func() { err = errors.Join(err, file.Close()) }()
-+	info, err := file.Stat()
-+	if err != nil {
-+		return nil, err
- 	}
--	if int64(len(data)) > r.limit {
--		return domain.Document{}, errTooLarge
-+	if !info.Mode().IsRegular() {
-+		return nil, fmt.Errorf("%w: %s", errNotRegular, info.Mode().Type())
- 	}
--	if looksBinary(data) {
--		return domain.Document{}, errBinary
-+	data, err = io.ReadAll(io.LimitReader(file, r.limit+1))
-+	if err != nil {
-+		return nil, err
-+	}
-+	if int64(len(data)) > r.limit {
-+		return nil, fmt.Errorf("%w: more than %d bytes", errTooLarge, r.limit)
- 	}
--	return domain.Document{Path: name, Text: string(data)}, nil
-+	return data, nil
- }
-diff --git a/internal/adapter/folder/reader_test.go b/internal/adapter/folder/reader_test.go
---- a/internal/adapter/folder/reader_test.go
-+++ b/internal/adapter/folder/reader_test.go
-@@ -1,11 +1,15 @@
- package folder
- 
- import (
-+	"errors"
- 	"os"
- 	"path/filepath"
- 	"slices"
- 	"strings"
-+	"syscall"
- 	"testing"
-+
-+	"example.com/readingroom/internal/domain"
- )
- 
- const testLimit = 16
-@@ -42,19 +46,70 @@ func TestListGoesIntoFolders(t *testing.T) {
- 	}
- }
- 
--func TestRead(t *testing.T) {
--	reader, _ := openFolder(t, map[string]string{
--		"full.txt":  strings.Repeat("x", testLimit),
--		"over.txt":  strings.Repeat("x", testLimit+1),
--		"photo.jpg": "\xff\xd8\x00\x10",
--	})
-+func TestReadTakesAFileOfExactlyTheLimit(t *testing.T) {
-+	reader, _ := openFolder(t, map[string]string{"full.txt": strings.Repeat("x", testLimit), "empty.txt": ""})
- 	doc, err := reader.Read("./full.txt")
- 	if err != nil || doc.Path != "full.txt" || len(doc.Text) != testLimit {
- 		t.Fatalf("doc = %+v, err = %v", doc, err)
- 	}
--	for _, name := range []string{"over.txt", "photo.jpg", "gone.txt"} {
--		if _, err := reader.Read(name); err == nil {
--			t.Errorf("%s was read", name)
-+	if doc, err := reader.Read("empty.txt"); err != nil || doc.Path != "empty.txt" {
-+		t.Fatalf("doc = %+v, err = %v", doc, err)
-+	}
-+}
-+
-+func TestReadSaysWhy(t *testing.T) {
-+	reader, dir := openFolder(t, map[string]string{
-+		"over.txt":  strings.Repeat("x", testLimit+1),
-+		"photo.jpg": "\xff\xd8\x00\x10",
-+		"a.txt":     "ferry",
-+	})
-+	outside := filepath.Join(t.TempDir(), "secret.txt")
-+	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
-+		t.Fatal(err)
-+	}
-+	for link, target := range map[string]string{"out.txt": outside, "dangling.txt": "nowhere", "folder": "."} {
-+		if err := os.Symlink(target, filepath.Join(dir, link)); err != nil {
-+			t.Fatal(err)
-+		}
-+	}
-+	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o600); err != nil {
-+		t.Fatal(err)
-+	}
-+	tests := map[string]domain.Reason{
-+		"over.txt":     domain.TooLarge,
-+		"photo.jpg":    domain.Binary,
-+		"gone.txt":     domain.Missing,
-+		"a.txt/b.txt":  domain.Missing,
-+		"dangling.txt": domain.Missing,
-+		"out.txt":      domain.Unreadable,
-+		"../a.txt":     domain.Unreadable,
-+		"folder":       domain.Unreadable,
-+		"pipe":         domain.Unreadable,
-+	}
-+	for name, want := range tests {
-+		_, err := reader.Read(name)
-+		var readErr *domain.ReadError
-+		if !errors.As(err, &readErr) || readErr.Reason != want || readErr.Path != name {
-+			t.Errorf("%s: %v, want %s", name, err, want)
-+		}
-+	}
-+}
-+
-+func TestLooksBinary(t *testing.T) {
-+	tests := map[string]struct {
-+		data string
-+		want bool
-+	}{
-+		"empty":         {"", false},
-+		"plain":         {"ferry\tharbour\r\n\f", false},
-+		"latin-1":       {"Stra\xdfe \xfcber", false},
-+		"late zero":     {strings.Repeat("a", 3*sampleSize) + "\x00", true},
-+		"many controls": {"\x01\x02\x03abc", true},
-+		"one control":   {"\x01" + strings.Repeat("a", 40), false},
-+	}
-+	for name, tt := range tests {
-+		if got := looksBinary([]byte(tt.data)); got != tt.want {
-+			t.Errorf("%s: got %t, want %t", name, got, tt.want)
- 		}
- 	}
- }
-diff --git a/internal/app/limit.go b/internal/app/limit.go
-new file mode 100644
---- /dev/null
-+++ b/internal/app/limit.go
-@@ -0,0 +1,20 @@
-+package app
-+
-+import "fmt"
-+
-+const (
-+	defaultLimit = 1 << 20
-+	highestLimit = 1 << 30
++	"example.com/canteen/internal/pantry"
 +)
 +
-+// ReadLimit returns the size of the largest file to read, in bytes, for a
-+// number that someone wrote in the settings. Zero stands for the usual size.
-+func ReadLimit(asked int64) (int64, error) {
-+	if asked < 0 || asked > highestLimit {
-+		return 0, fmt.Errorf("a size limit of %d bytes is not from 1 to %d", asked, highestLimit)
-+	}
-+	if asked == 0 {
-+		return defaultLimit, nil
-+	}
-+	return asked, nil
-+}
-diff --git a/internal/app/limit_test.go b/internal/app/limit_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/app/limit_test.go
-@@ -0,0 +1,16 @@
-+package app
-+
-+import "testing"
-+
-+func TestReadLimit(t *testing.T) {
-+	for asked, want := range map[int64]int64{0: 1 << 20, 1: 1, 1 << 30: 1 << 30} {
-+		if got, err := ReadLimit(asked); err != nil || got != want {
-+			t.Errorf("ReadLimit(%d) = %d, %v, want %d", asked, got, err, want)
-+		}
-+	}
-+	for _, asked := range []int64{-1, 1<<30 + 1} {
-+		if got, err := ReadLimit(asked); err == nil {
-+			t.Errorf("ReadLimit(%d) = %d", asked, got)
-+		}
-+	}
-+}
-diff --git a/internal/domain/index.go b/internal/domain/index.go
---- a/internal/domain/index.go
-+++ b/internal/domain/index.go
-@@ -4,24 +4,27 @@ import (
- 	"cmp"
- 	"errors"
- 	"fmt"
-+	"maps"
- 	"slices"
- )
- 
- var (
--	ErrNoPath  = errors.New("document has no path")
--	ErrNoWords = errors.New("nothing to search for")
-+	ErrNoPath    = errors.New("document has no path")
-+	ErrNoWords   = errors.New("nothing to search for")
-+	ErrDuplicate = errors.New("document is already in the index")
- )
- 
--// Index says in which documents a word is found.
-+// Index says in which documents a word is found, and how often.
- type Index struct {
--	// Documents holds the paths in the order in which they were added.
--	Documents []string `json:"documents"`
--	// Postings holds, for each word, the paths of the documents that have it.
--	Postings map[string][]string `json:"postings"`
-+	// Documents holds the number of words of each document, by path. A document
-+	// without words is here and nowhere else.
-+	Documents map[string]int `json:"documents"`
-+	// Postings holds, for each word, the number of times it is in a document.
-+	Postings map[string]map[string]int `json:"postings"`
- }
- 
- func NewIndex() *Index {
--	return &Index{Postings: make(map[string][]string)}
-+	return &Index{Documents: make(map[string]int), Postings: make(map[string]map[string]int)}
- }
- 
- // Add puts a document in the index.
-@@ -29,36 +32,80 @@ func (x *Index) Add(doc Document) error {
- 	if doc.Path == "" {
- 		return ErrNoPath
- 	}
--	if slices.Contains(x.Documents, doc.Path) {
--		return fmt.Errorf("document %s is already in the index", doc.Path)
-+	if _, dup := x.Documents[doc.Path]; dup {
-+		return fmt.Errorf("%w: %s", ErrDuplicate, doc.Path)
- 	}
--	x.Documents = append(x.Documents, doc.Path)
- 	words := Words(doc.Text)
--	slices.Sort(words)
--	for _, word := range slices.Compact(words) {
--		x.Postings[word] = append(x.Postings[word], doc.Path)
-+	x.Documents[doc.Path] = len(words)
-+	for _, word := range words {
-+		posting := x.Postings[word]
-+		if posting == nil {
-+			posting = make(map[string]int)
-+			x.Postings[word] = posting
-+		}
-+		posting[doc.Path]++
- 	}
- 	return nil
- }
- 
--// Hit is a document that a search found.
-+// Merge adds everything in part to x. The two must have no document in common;
-+// if they do, x stays as it was. Afterwards they share no memory.
-+func (x *Index) Merge(part *Index) error {
-+	if part == nil {
-+		return nil
-+	}
-+	for _, path := range slices.Sorted(maps.Keys(part.Documents)) {
-+		if _, dup := x.Documents[path]; dup {
-+			return fmt.Errorf("merge: %w: %s", ErrDuplicate, path)
-+		}
-+	}
-+	maps.Copy(x.Documents, part.Documents)
-+	for word, posting := range part.Postings {
-+		if have, ok := x.Postings[word]; ok {
-+			maps.Copy(have, posting)
-+		} else {
-+			x.Postings[word] = maps.Clone(posting)
-+		}
-+	}
-+	return nil
++// need is how much of an item the kitchen uses on a day.
++type need struct {
++	day   time.Time
++	item  pantry.Item
++	milli int64
 +}
 +
-+// Hit is a document that a search found, with the number of matching words.
- type Hit struct {
--	Path string
-+	Path  string
-+	Count int
- }
- 
--// Search returns the documents that hold every word of the query, by path.
-+// Search returns the documents that hold every word of the query, the one with
-+// the most matches first.
- func (x *Index) Search(query string) ([]Hit, error) {
- 	words := Words(query)
- 	if len(words) == 0 {
- 		return nil, ErrNoWords
- 	}
-+	slices.Sort(words)
-+	words = slices.Compact(words)
- 	var hits []Hit
--	for _, path := range x.Postings[words[0]] {
--		missing := func(word string) bool { return !slices.Contains(x.Postings[word], path) }
--		if !slices.ContainsFunc(words[1:], missing) {
--			hits = append(hits, Hit{Path: path})
-+	for path := range x.Postings[words[0]] {
-+		if count := x.matches(path, words); count > 0 {
-+			hits = append(hits, Hit{Path: path, Count: count})
- 		}
- 	}
--	slices.SortFunc(hits, func(a, b Hit) int { return cmp.Compare(a.Path, b.Path) })
-+	slices.SortFunc(hits, func(a, b Hit) int {
-+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Path, b.Path))
++// needs returns what goes into the meals, in their order.
++func needs(meals []Meal) []need {
++	var all []need
++	for _, m := range meals {
++		for _, i := range m.Recipe.For(m.Portions).Ingredients {
++			if i.Amount.Milli == 0 {
++				continue
++			}
++			all = append(all, need{
++				day:   m.Day,
++				item:  pantry.Item{Name: i.Name, Kind: i.Amount.Kind},
++				milli: i.Amount.Milli,
++			})
++		}
++	}
++	return all
++}
++
++// Shopping cooks the meals from the stock and returns what has to be bought for
++// them, in the order in which it is needed. The meals must be in order, and what
++// they use is gone from the stock.
++func Shopping(meals []Meal, stock *pantry.Stock, packs pantry.Packs) []pantry.Purchase {
++	missing := map[pantry.Item]need{}
++	for _, n := range needs(meals) {
++		short := stock.Take(n.day, n.item, n.milli)
++		if short == 0 {
++			continue
++		}
++		total, ok := missing[n.item]
++		if !ok {
++			total = need{day: n.day, item: n.item}
++		}
++		total.milli += short
++		missing[n.item] = total
++	}
++	purchases := make([]pantry.Purchase, 0, len(missing))
++	for item, n := range missing {
++		purchases = append(purchases, packs.Buy(item, n.milli, n.day))
++	}
++	slices.SortFunc(purchases, func(a, b pantry.Purchase) int {
++		return cmp.Or(a.By.Compare(b.By), strings.Compare(a.Item.Name, b.Item.Name), cmp.Compare(a.Item.Kind, b.Item.Kind))
 +	})
- 	return hits, nil
- }
-+
-+// matches counts the words in a document, or returns 0 if one of them is absent.
-+func (x *Index) matches(path string, words []string) int {
-+	total := 0
-+	for _, word := range words {
-+		count := x.Postings[word][path]
-+		if count == 0 {
-+			return 0
-+		}
-+		total += count
-+	}
-+	return total
++	return purchases
 +}
-diff --git a/internal/domain/index_test.go b/internal/domain/index_test.go
---- a/internal/domain/index_test.go
-+++ b/internal/domain/index_test.go
-@@ -47,7 +47,7 @@ func TestSearchWantsEveryWord(t *testing.T) {
- 		Document{Path: "c.txt", Text: "harbour"},
- 	)
- 	hits, err := index.Search("Ferry harbour")
--	if err != nil || !slices.Equal(paths(hits), []string{"a.txt", "b.txt"}) {
-+	if err != nil || !slices.Equal(paths(hits), []string{"a.txt", "b.txt"}) || hits[0].Count != 3 {
- 		t.Fatalf("hits = %v, err = %v", hits, err)
- 	}
- 	if _, err := index.Search(" - "); !errors.Is(err, ErrNoWords) {
-@@ -60,7 +60,46 @@ func TestAddRefuses(t *testing.T) {
- 	if err := index.Add(Document{Text: "words"}); !errors.Is(err, ErrNoPath) {
- 		t.Errorf("no path: %v", err)
- 	}
--	if err := index.Add(Document{Path: "a.txt"}); err == nil {
--		t.Error("the same path was added twice")
-+	if err := index.Add(Document{Path: "a.txt"}); !errors.Is(err, ErrDuplicate) {
-+		t.Errorf("the same path twice: %v", err)
-+	}
-+}
-+
-+func TestAddKeepsAnEmptyDocument(t *testing.T) {
-+	index := filled(t, Document{Path: "empty.txt"})
-+	if count, ok := index.Documents["empty.txt"]; !ok || count != 0 {
-+		t.Fatalf("documents = %v", index.Documents)
-+	}
-+}
-+
-+func TestMergeJoinsPostings(t *testing.T) {
-+	whole := filled(t, Document{Path: "a.txt", Text: "ferry"})
-+	part := filled(t, Document{Path: "b.txt", Text: "ferry ferry harbour"}, Document{Path: "c.txt"})
-+	if err := whole.Merge(part); err != nil {
-+		t.Fatal(err)
-+	}
-+	if err := whole.Merge(nil); err != nil {
-+		t.Fatal(err)
-+	}
-+	hits, err := whole.Search("ferry")
-+	if err != nil || !slices.Equal(paths(hits), []string{"b.txt", "a.txt"}) || len(whole.Documents) != 3 {
-+		t.Fatalf("hits = %v, documents = %v, err = %v", hits, whole.Documents, err)
-+	}
-+	if err := part.Add(Document{Path: "d.txt", Text: "harbour"}); err != nil {
-+		t.Fatal(err)
-+	}
-+	if len(whole.Postings["harbour"]) != 1 {
-+		t.Fatal("a later change of the part reached the whole")
-+	}
-+}
-+
-+func TestMergeRefusesASharedDocumentAndChangesNothing(t *testing.T) {
-+	whole := filled(t, Document{Path: "b.txt", Text: "ferry"})
-+	part := filled(t, Document{Path: "a.txt", Text: "harbour"}, Document{Path: "b.txt", Text: "harbour"})
-+	if err := whole.Merge(part); !errors.Is(err, ErrDuplicate) {
-+		t.Fatalf("err = %v, want ErrDuplicate", err)
-+	}
-+	if len(whole.Documents) != 1 || len(whole.Postings) != 1 {
-+		t.Fatalf("whole = %+v", whole)
- 	}
- }
-diff --git a/internal/domain/skipped.go b/internal/domain/skipped.go
+diff --git a/internal/plan/shopping_test.go b/internal/plan/shopping_test.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/domain/skipped.go
-@@ -0,0 +1,34 @@
-+package domain
++++ b/internal/plan/shopping_test.go
+@@ -0,0 +1,31 @@
++package plan
 +
-+import "fmt"
++import (
++	"testing"
 +
-+// Reason says why a file could not be used.
-+type Reason string
-+
-+const (
-+	Missing    Reason = "missing"
-+	TooLarge   Reason = "too_large"
-+	Binary     Reason = "binary"
-+	Unreadable Reason = "unreadable"
++	"example.com/canteen/internal/food"
++	"example.com/canteen/internal/pantry"
 +)
 +
-+// Reasons returns all reasons in the order in which they are reported.
-+func Reasons() []Reason {
-+	return []Reason{Missing, TooLarge, Binary, Unreadable}
-+}
++func TestShopping(t *testing.T) {
++	rice, milk := pantry.Item{Name: "rice", Kind: food.Weight}, pantry.Item{Name: "milk", Kind: food.Volume}
++	pudding := food.Recipe{Serves: 10, Ingredients: []food.Ingredient{
++		{Name: "rice", Amount: food.Amount{Kind: food.Weight, Milli: 100}},
++		{Name: "milk", Amount: food.Amount{Kind: food.Volume, Milli: 1000}},
++	}}
++	meals := []Meal{{Day: day(4), Recipe: pudding, Portions: 20}, {Day: day(6), Recipe: pudding, Portions: 30}, {Day: day(7), Recipe: pudding}}
++	stock := pantry.NewStock([]pantry.Batch{{Item: rice, Milli: 250}, {Item: milk, Milli: 2500, Until: day(5)}})
 +
-+// ReadError is a file that could not be used. Err holds the message of the
-+// system, or of the reader for a file that it refused.
-+type ReadError struct {
-+	Path   string
-+	Reason Reason
-+	Err    error
-+}
++	got := Shopping(meals, stock, pantry.Packs{milk: 2000})
 +
-+func (e *ReadError) Error() string {
-+	return fmt.Sprintf("%s: %s: %v", e.Path, e.Reason, e.Err)
-+}
-+
-+func (e *ReadError) Unwrap() error {
-+	return e.Err
++	want := []pantry.Purchase{
++		{Item: milk, Needed: 3000, By: day(6), Count: 2, Size: 2000},
++		{Item: rice, Needed: 250, By: day(6)},
++	}
++	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
++		t.Errorf("got %+v", got)
++	}
++	if left := stock.Expired(day(6)); len(left) != 1 || left[0].Milli != 500 {
++		t.Errorf("left: %+v", left)
++	}
 +}

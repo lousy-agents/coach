@@ -1,18 +1,24 @@
-Add `stockroom list <bucket>`.
+# Finish the stocktake
 
-Objective: enumerate every object in a bucket so that a report can be built without a local copy.
+Twice a year somebody counts the copies on our shelf and writes the result into
+a spreadsheet. The librarian wants to compare that with choirlib and to correct
+the library. Reading the sheet, comparing, the report, correcting and the backup
+of the library file are written. The command is missing.
 
-Requirements:
+Add `choirlib stocktake [-apply] FILE`. FILE is a CSV file with the columns
+`piece` and `counted`; `-` means standard input.
 
-- Follow the server's `next` cursor until it is empty. A cursor that the server sends a second time is an error.
-- `--ext` keeps only the named extensions. It takes a comma-separated list, with or without the dot, in any case: `--ext go,.md`. Without it, every object is kept.
-- `--max-files N` and `--max-bytes N` stop the listing with `ErrTooLarge`, without asking for more pages. Only objects that `--ext` keeps count, for both limits. 0, the default, means no limit.
-- 401 and 403 become `ErrAuth`, 404 becomes `ErrNotFound`, whichever page they come on.
-
-Output: one line per object on stdout, `<size in bytes><TAB><key>`, sorted by key (byte order), and nothing else. An empty listing prints nothing and succeeds. If the listing fails, print nothing on stdout and a message on stderr.
-
-Exit codes: 0 success; 2 for a mistake in the command line (no bucket, more than one, a negative limit, an empty extension in the list), before any request is sent; 3 for `ErrNotFound`; 4 for `ErrAuth`; 5 for `ErrTooLarge`; 1 for everything else.
-
-The server comes from `--server` or `STOCKROOM_URL` and the token from `STOCKROOM_TOKEN`, as for `fetch`. Flags may stand before or after the bucket.
-
-The client, the budget and the filter are written. Wire them into the use case and the command.
+- The report goes to standard output. Pieces that differ are in a table under
+  `No  Title  Expected  Counted  Difference`, with differences like `-2` and `+1`.
+  Then follow a line such as `pieces counted: 3, copies missing: 2, extra: 1`
+  and, if pieces were left out, `not counted: P002 P004`.
+- Without `-apply` nothing is changed. The exit code is 0 if the shelf matches
+  and 3 if it doesn't, and then standard error says so and mentions `-apply`.
+- With `-apply` every counted piece gets the copies on the shelf plus those that
+  are lent. The old version of the file is kept beside it: `lib.json` becomes
+  `lib-2026-01-10.json` with the day of `-today`. After the report comes the line
+  `library corrected, old version: lib-2026-01-10.json`, and the exit code is 0.
+- With `-apply` and no differences there is no backup and no such line.
+- An unknown piece or a bad row stops everything with exit code 1, and the
+  library stays as it is. A missing FILE argument is exit code 2.
+- Describe the command in the README.

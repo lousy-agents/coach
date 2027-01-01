@@ -1,0 +1,30 @@
+package tally
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"example.com/birdcount/internal/checklist"
+)
+
+func TestProofSitesLeftOut(t *testing.T) {
+	// Room left behind a list depends on its length.
+	var common []string
+	for _, name := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I"} {
+		common = append(common, name)
+		older, newer := New(), New()
+		for _, site := range common {
+			older.Add(checklist.List{Site: site, Date: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)})
+			newer.Add(checklist.List{Site: site, Date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+		}
+		older.Add(checklist.List{Site: "Old pond", Date: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)})
+		newer.Add(checklist.List{Site: "New pond", Date: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+
+		got := Compare(older, newer, 10)
+
+		if got.Sites != len(common) || !slices.Equal(got.LeftOut, []string{"New pond", "Old pond"}) {
+			t.Errorf("with %d common sites: left out %v, want [New pond Old pond]", len(common), got.LeftOut)
+		}
+	}
+}

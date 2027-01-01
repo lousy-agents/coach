@@ -1,0 +1,62 @@
+package checklist
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/fstest"
+)
+
+const head = "site: Weir\ndate: 2026-01-05\n"
+
+func TestParse(t *testing.T) {
+	l, err := Parse("Site:  long   MARSH\ndate: 2026-01-05\n\n# calm\nGrey Heron 2 # asleep\ngrey heron\t3\nTeal 0\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Site != "Long marsh" || l.Counts["Grey heron"] != 5 || len(l.Species()) != 2 {
+		t.Errorf("got %+v", l)
+	}
+}
+
+func TestParseErrors(t *testing.T) {
+	for text, want := range map[string]string{
+		"date: 2026-01-05\nTeal 1\n": "site or date",
+		head + "Teal\n":              "line 3",
+		head + "Teal -1\n":           "line 3",
+		head + "wind: 3\n":           "unknown entry",
+		"date: 5 January\n":          "line 1",
+		head + "Teal 999999\nteal 2": "too many",
+	} {
+		if _, err := Parse(text); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v", text, err)
+		}
+	}
+}
+
+func TestScan(t *testing.T) {
+	files := fstest.MapFS{"readme.md": {Data: []byte("no list")}}
+	for i := range 100 {
+		files[fmt.Sprintf("%d/list%d.txt", i%7, i)] = &fstest.MapFile{Data: []byte(head + "Teal 1\n")}
+	}
+	var n atomic.Int64
+	err := Scan(t.Context(), files, func(List) error { n.Add(1); return nil })
+	if err != nil || n.Load() != 100 {
+		t.Errorf("visited %d, %v", n.Load(), err)
+	}
+
+	files["3/bad.txt"] = &fstest.MapFile{Data: []byte("Teal")}
+	err = Scan(t.Context(), files, func(List) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), "3/bad.txt") {
+		t.Errorf("got %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := Scan(ctx, files, func(List) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Errorf("got %v", err)
+	}
+}

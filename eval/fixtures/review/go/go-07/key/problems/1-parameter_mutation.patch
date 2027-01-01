@@ -1,0 +1,13 @@
+diff --git a/internal/food/recipe.go b/internal/food/recipe.go
+--- a/internal/food/recipe.go
++++ b/internal/food/recipe.go
+@@ -30,7 +30,8 @@ func (r Recipe) For(portions int64) Reci
+ 
+ // ContainsAny tells whether one of the allergens is in the dish.
+ func (r Recipe) ContainsAny(allergens []string) bool {
+-	return slices.ContainsFunc(allergens, func(a string) bool { return slices.Contains(r.Allergens, a) })
++	found := slices.DeleteFunc(r.Allergens, func(a string) bool { return !slices.Contains(allergens, a) })
++	return len(found) > 0
+ }
+ 
+ // Book is recipes by their names.

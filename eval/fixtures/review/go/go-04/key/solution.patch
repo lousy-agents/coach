@@ -1,259 +1,223 @@
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -2,7 +2,7 @@
+@@ -10,6 +10,7 @@ bowl is it, is it ready for the kiln, did its owner take it home.
+ | `add NAME SIZE` | adds a raw piece, with its size in cm as `WIDTHxDEPTHxHEIGHT`, and prints its number |
+ | `list [all]` | lists your pieces; the staff can list `all` |
+ | `move NUMBER STAGE` | moves a piece to its next stage |
++| `fire STAGE [start]` | shows how to load the kiln with all pieces that wait for the stage bisqued or finished; with `start` they move there |
+ | `remove NUMBER` | removes a piece, for example a broken one |
  
- Checks a folder of invoices and prints the problems it finds.
+ A piece goes through the stages raw, bisqued, glazed, finished and collected,
+@@ -19,7 +20,9 @@ move the pieces of others. Owners can remove a piece as long as it is raw.
  
--    ledgerline [--save FILE] FOLDER
-+    ledgerline [--format text|json] [--save FILE] FOLDER
+ The folder DIR is the current one unless given. It needs a file `members.txt`
+ with a name in each line, and the word `staff` after the name of those who work
+-there. kilnbook writes everything that happens to `journal.jsonl` beside it and
++there. For `fire` it also needs `kiln.txt` with the room on each shelf from the
++bottom up, such as `40x50x20`, or `40x50x20 3` for three of them. Pieces that wait
++longest choose first. kilnbook writes everything that happens to `journal.jsonl` beside it and
+ never changes what is there.
  
- An invoice is a text file whose name ends in `.inv`:
+ The exit code is 0 on success, 1 on failure, 2 if the command line is wrong and
+diff --git a/cmd/kilnbook/commands.go b/cmd/kilnbook/commands.go
+--- a/cmd/kilnbook/commands.go
++++ b/cmd/kilnbook/commands.go
+@@ -4,16 +4,24 @@ import (
+ 	"fmt"
+ 	"strconv"
  
-@@ -15,7 +15,11 @@ An invoice is a text file whose name ends in `.inv`:
- An item has a name, a quantity and a price for one. Lines that start with `#`
- are comments. Files with other names are listed as skipped.
- 
--`--save` also keeps the report in a file and replaces an earlier one.
-+`--format json` writes one JSON object with `summary`, `problems` and `skipped`
-+instead of the text. The three are always there, and the lists may be empty. A
-+problem with the whole file has the line 0.
-+
-+`--save` also keeps the report, in the same format, in a file and replaces an earlier one.
- 
- Exit status: 0 if no errors were found (there may be warnings), 1 if the work
- could not be done, 2 for a wrong command line, 3 if errors were found.
-diff --git a/cmd/ledgerline/main.go b/cmd/ledgerline/main.go
---- a/cmd/ledgerline/main.go
-+++ b/cmd/ledgerline/main.go
-@@ -33,6 +33,11 @@ func run(args []string, stdout, stderr io.Writer) int {
- 		flags.PrintDefaults()
- 	}
- 	save := flags.String("save", "", "also keep the report in this `file`")
-+	format := report.FormatText
-+	flags.Func("format", "write the report as `text` or json (default text)", func(name string) (err error) {
-+		format, err = report.ParseFormat(name)
-+		return err
-+	})
- 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
- 		return exitClean
- 	} else if err != nil {
-@@ -43,7 +48,7 @@ func run(args []string, stdout, stderr io.Writer) int {
- 		flags.Usage()
- 		return exitUsage
- 	}
--	status, err := audit(flags.Arg(0), *save, stdout)
-+	status, err := audit(flags.Arg(0), *save, format, stdout)
- 	if err != nil {
- 		fmt.Fprintf(stderr, "ledgerline: %v\n", err)
- 	}
-@@ -51,13 +56,13 @@ func run(args []string, stdout, stderr io.Writer) int {
- }
- 
- // audit checks the folder at path and returns the exit status.
--func audit(path, save string, stdout io.Writer) (int, error) {
-+func audit(path, save string, format report.Format, stdout io.Writer) (int, error) {
- 	findings, err := app.NewAuditor(folder.Source{}).Audit(path)
- 	if err != nil {
- 		return exitFailed, err
- 	}
- 	result := domain.Summarise(findings)
--	write := func(w io.Writer) error { return report.WriteText(w, result) }
-+	write := func(w io.Writer) error { return report.Write(w, format, result) }
- 	if save != "" {
- 		if err := report.SaveReport(save, write); err != nil {
- 			return exitFailed, err
-diff --git a/cmd/ledgerline/main_test.go b/cmd/ledgerline/main_test.go
---- a/cmd/ledgerline/main_test.go
-+++ b/cmd/ledgerline/main_test.go
-@@ -2,6 +2,7 @@ package main
- 
- import (
- 	"bytes"
-+	"encoding/json"
- 	"errors"
- 	"os"
- 	"path/filepath"
-@@ -55,6 +56,8 @@ func TestExitStatus(t *testing.T) {
- 		"help":           {[]string{"-h"}, 0},
- 		"no such folder": {[]string{missing}, 1},
- 		"cannot save":    {[]string{"--save", filepath.Join(missing, "r.txt"), clean}, 1},
-+		"JSON":           {[]string{"--format", "json", clean}, 0},
-+		"unknown format": {[]string{"--format", "xml", clean}, 2},
- 		"no folder":      {nil, 2},
- 		"two folders":    {[]string{clean, clean}, 2},
- 		"unknown flag":   {[]string{"--loud", clean}, 2},
-@@ -68,14 +71,29 @@ func TestExitStatus(t *testing.T) {
- 	}
- }
- 
-+func TestJSONIsPrintedAndSaved(t *testing.T) {
-+	dir := invoices(t, map[string]string{"a.inv": wrongTotal})
-+	saved := filepath.Join(t.TempDir(), "report.json")
-+	var stdout, stderr bytes.Buffer
-+	code := run([]string{"--format", "json", "--save", saved, dir}, &stdout, &stderr)
-+	if code != 3 || !json.Valid(stdout.Bytes()) {
-+		t.Fatalf("exit %d, printed:\n%s%s", code, stdout.String(), stderr.String())
-+	}
-+	if got, err := os.ReadFile(saved); err != nil || !bytes.Equal(got, stdout.Bytes()) {
-+		t.Errorf("saved:\n%s\n%v", got, err)
-+	}
-+}
-+
- type closedPipe struct{}
- 
- func (closedPipe) Write([]byte) (int, error) { return 0, errors.New("closed pipe") }
- 
- func TestWriteErrorFails(t *testing.T) {
- 	dir := invoices(t, map[string]string{"a.inv": soundInvoice})
--	var stderr bytes.Buffer
--	if got := run([]string{dir}, closedPipe{}, &stderr); got != 1 || stderr.Len() == 0 {
--		t.Fatalf("exit %d, want 1 and a message: %s", got, stderr.String())
-+	for _, format := range []string{"text", "json"} {
-+		var stderr bytes.Buffer
-+		if got := run([]string{"--format", format, dir}, closedPipe{}, &stderr); got != 1 || stderr.Len() == 0 {
-+			t.Errorf("%s: exit %d, want 1 and a message: %s", format, got, stderr.String())
-+		}
- 	}
- }
-diff --git a/internal/adapter/report/format.go b/internal/adapter/report/format.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/report/format.go
-@@ -0,0 +1,38 @@
-+package report
-+
-+import (
-+	"fmt"
-+	"io"
-+
-+	"example.com/ledgerline/internal/domain"
-+)
-+
-+// Format is a way to write a report.
-+type Format string
-+
-+const (
-+	FormatText Format = "text"
-+	FormatJSON Format = "json"
-+)
-+
-+// ParseFormat accepts the name of a format exactly as it is listed above.
-+func ParseFormat(name string) (Format, error) {
-+	switch format := Format(name); format {
-+	case FormatText, FormatJSON:
-+		return format, nil
-+	default:
-+		return "", fmt.Errorf("unknown format %q, want %s or %s", name, FormatText, FormatJSON)
-+	}
-+}
-+
-+// Write writes the report in the given format.
-+func Write(w io.Writer, format Format, report domain.Report) error {
-+	switch format {
-+	case FormatText:
-+		return WriteText(w, report)
-+	case FormatJSON:
-+		return writeJSON(w, report)
-+	default:
-+		return fmt.Errorf("unknown format %q", format)
-+	}
-+}
-diff --git a/internal/adapter/report/report_test.go b/internal/adapter/report/report_test.go
---- a/internal/adapter/report/report_test.go
-+++ b/internal/adapter/report/report_test.go
-@@ -18,15 +18,13 @@ var sample = domain.Summarise(domain.Findings{
- })
- 
- func TestWriteText(t *testing.T) {
--	report := sample
--	report.Skipped = []domain.Skipped{{File: "x.txt", Reason: "a folder"}}
- 	var out bytes.Buffer
--	if err := WriteText(&out, report); err != nil {
-+	if err := WriteText(&out, sample); err != nil {
- 		t.Fatal(err)
- 	}
- 	want := `b.inv:4: error: total: wrong
- a.inv: warning: missing: no <customer>
--x.txt: skipped: a folder
-+x\x1b.txt: skipped: a folder
- invoices: 2, errors: 1, warnings: 1, skipped: 1
- `
- 	if out.String() != want {
-@@ -34,6 +32,41 @@ invoices: 2, errors: 1, warnings: 1, skipped: 1
- 	}
- }
- 
-+func TestWriteTextEscapesNamesAndMessages(t *testing.T) {
-+	report := domain.Summarise(domain.Findings{
-+		Problems: []domain.Problem{
-+			{Severity: domain.SeverityError, File: "a\x1b.inv", Line: 1, Rule: "duplicate", Message: "used by b\x1b.inv"},
-+			{Severity: domain.SeverityError, File: "c\n.inv", Rule: "missing", Message: "no total"},
-+		},
-+		Skipped: []domain.Skipped{{File: "d", Reason: "\x1b"}},
-+	})
-+	var out bytes.Buffer
-+	if err := WriteText(&out, report); err != nil {
-+		t.Fatal(err)
-+	}
-+	want := `a\x1b.inv:1: error: duplicate: used by b\x1b.inv
-+c\n.inv: error: missing: no total
-+d: skipped: \x1b
-+invoices: 0, errors: 2, warnings: 0, skipped: 1
-+`
-+	if out.String() != want {
-+		t.Fatalf("text:\n%s\nwant:\n%s", out.String(), want)
-+	}
-+}
-+
-+func TestParseFormat(t *testing.T) {
-+	for _, name := range []string{"text", "json"} {
-+		if format, err := ParseFormat(name); err != nil || string(format) != name {
-+			t.Errorf("ParseFormat(%q) = %q, %v", name, format, err)
-+		}
-+	}
-+	for _, name := range []string{"", "JSON", "xml"} {
-+		if format, err := ParseFormat(name); err == nil {
-+			t.Errorf("ParseFormat(%q) = %q, want an error", name, format)
-+		}
-+	}
-+}
-+
- func TestWriteJSON(t *testing.T) {
- 	var out bytes.Buffer
- 	if err := writeJSON(&out, sample); err != nil {
-diff --git a/internal/adapter/report/text.go b/internal/adapter/report/text.go
---- a/internal/adapter/report/text.go
-+++ b/internal/adapter/report/text.go
-@@ -10,14 +10,16 @@ import (
++	"example.com/kilnbook/internal/journal"
+ 	"example.com/kilnbook/internal/pottery"
+ 	"example.com/kilnbook/internal/studio"
  )
  
- // WriteText writes one line for each problem and skipped file, and a last line
--// with the counts.
-+// with the counts. Names and messages can hold anything that a file name can, so
-+// they are escaped.
- func WriteText(w io.Writer, report domain.Report) error {
- 	var text bytes.Buffer
- 	for _, problem := range report.Problems {
--		fmt.Fprintf(&text, "%s: %s: %s: %s\n", position(problem), problem.Severity, problem.Rule, problem.Message)
-+		fmt.Fprintf(&text, "%s: %s: %s: %s\n",
-+			position(problem), problem.Severity, problem.Rule, escapeControl(problem.Message))
- 	}
- 	for _, skipped := range report.Skipped {
--		fmt.Fprintf(&text, "%s: skipped: %s\n", skipped.File, skipped.Reason)
-+		fmt.Fprintf(&text, "%s: skipped: %s\n", escapeControl(skipped.File), escapeControl(skipped.Reason))
- 	}
- 	summary := report.Summary
- 	fmt.Fprintf(&text, "invoices: %d, errors: %d, warnings: %d, skipped: %d\n",
-@@ -27,8 +29,9 @@ func WriteText(w io.Writer, report domain.Report) error {
+-// commands execute what a member wants and return the text to print.
+-var commands = map[string]func(desk *studio.Desk, args []string) (string, error){
+-	"add":    add,
+-	"list":   list,
+-	"move":   move,
+-	"remove": remove,
++// command executes what a member wants and returns the text to print.
++type command func(desk *studio.Desk, args []string) (string, error)
++
++func commands(folder *journal.Folder) map[string]command {
++	return map[string]command{
++		"add":    add,
++		"list":   list,
++		"move":   move,
++		"remove": remove,
++		"fire": func(desk *studio.Desk, args []string) (string, error) {
++			return fire(desk, folder, args)
++		},
++	}
  }
  
- func position(problem domain.Problem) string {
-+	file := escapeControl(problem.File)
- 	if problem.Line == 0 {
--		return problem.File
-+		return file
+ func add(desk *studio.Desk, args []string) (string, error) {
+diff --git a/cmd/kilnbook/fire.go b/cmd/kilnbook/fire.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/kilnbook/fire.go
+@@ -0,0 +1,54 @@
++package main
++
++import (
++	"errors"
++	"fmt"
++
++	"example.com/kilnbook/internal/journal"
++	"example.com/kilnbook/internal/loading"
++	"example.com/kilnbook/internal/pottery"
++	"example.com/kilnbook/internal/studio"
++)
++
++// fire shows how to load the kiln with the pieces that wait for a firing. With
++// the word start it also moves them to their new stage.
++func fire(desk *studio.Desk, folder *journal.Folder, args []string) (string, error) {
++	start := len(args) == 2 && args[1] == "start"
++	if len(args) != 1 && !start {
++		return "", errUsage
++	}
++	stage, err := pottery.ParseStage(args[0])
++	if err == nil && !stage.NeedsKiln() {
++		err = fmt.Errorf("the kiln makes pieces %s or %s", pottery.Bisqued, pottery.Finished)
++	}
++	if err != nil {
++		return "", fmt.Errorf("%w; %w", err, errUsage)
++	}
++	waiting, err := desk.Waiting(stage)
++	if err != nil {
++		return "", err
++	}
++	if len(waiting) == 0 {
++		return "nothing to fire\n", nil
++	}
++	shelves, err := folder.Kiln()
++	if err != nil {
++		return "", err
++	}
++	load := loading.Fill(waiting, shelves)
++	text := formatLoad(load, shelves)
++	if !start {
++		return text, nil
++	}
++	return startFiring(desk, load.Numbers(), stage, text)
++}
++
++func startFiring(desk *studio.Desk, numbers []int, stage pottery.Stage, text string) (string, error) {
++	if len(numbers) == 0 {
++		return "", errors.New("no piece fits into the kiln")
++	}
++	if err := desk.Fire(numbers, stage); err != nil {
++		return "", err
++	}
++	return text + fmt.Sprintf("pieces now %s: %d\n", stage, len(numbers)), nil
++}
+diff --git a/cmd/kilnbook/fire_test.go b/cmd/kilnbook/fire_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/kilnbook/fire_test.go
+@@ -0,0 +1,41 @@
++package main
++
++import (
++	"errors"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"example.com/kilnbook/internal/studio"
++)
++
++func TestFire(t *testing.T) {
++	kilnbook, dir := newStudio(t)
++	if err := os.WriteFile(filepath.Join(dir, "kiln.txt"), []byte("20x20x20\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	for _, size := range []string{"10x10x21", "10x10x20"} {
++		if _, err := kilnbook("ada", "add", "vase", size); err != nil {
++			t.Fatal(err)
++		}
++	}
++	plan := "shelf 1, 20x20x20: 2 vase (ada)\nno room: 1 vase (ada)\n"
++	if out, err := kilnbook("sam", "fire", "bisqued"); err != nil || out != plan {
++		t.Errorf("%q, %v", out, err)
++	}
++	if out, err := kilnbook("sam", "fire", "bisqued", "start"); err != nil || out != plan+"pieces now bisqued: 1\n" {
++		t.Errorf("%q, %v", out, err)
++	}
++	if _, err := kilnbook("sam", "fire", "bisqued", "start"); err == nil {
++		t.Error("fired a piece that doesn't fit")
++	}
++	if out, err := kilnbook("sam", "fire", "finished"); err != nil || out != "nothing to fire\n" {
++		t.Errorf("%q, %v", out, err)
++	}
++	if _, err := kilnbook("ada", "fire", "bisqued"); !errors.Is(err, studio.ErrNotAllowed) {
++		t.Errorf("got %v", err)
++	}
++	if _, err := kilnbook("sam", "fire", "glazed"); !errors.Is(err, errUsage) {
++		t.Errorf("got %v", err)
++	}
++}
+diff --git a/cmd/kilnbook/main.go b/cmd/kilnbook/main.go
+--- a/cmd/kilnbook/main.go
++++ b/cmd/kilnbook/main.go
+@@ -13,7 +13,7 @@ import (
+ 	"example.com/kilnbook/internal/studio"
+ )
+ 
+-var errUsage = errors.New("usage: kilnbook [-studio DIR] -as MEMBER add|list|move|remove [ARGUMENTS]")
++var errUsage = errors.New("usage: kilnbook [-studio DIR] -as MEMBER add|list|move|remove|fire [ARGUMENTS]")
+ 
+ func main() {
+ 	err := run(os.Args[1:], os.Stdout)
+@@ -55,7 +55,7 @@ func run(args []string, out io.Writer) (err error) {
+ 	if err != nil {
+ 		return err
  	}
--	return fmt.Sprintf("%s:%d", problem.File, problem.Line)
-+	return fmt.Sprintf("%s:%d", file, problem.Line)
+-	command, ok := commands[flags.Arg(0)]
++	command, ok := commands(folder)[flags.Arg(0)]
+ 	if !ok {
+ 		return fmt.Errorf("unknown command %q; %w", flags.Arg(0), errUsage)
+ 	}
+diff --git a/cmd/kilnbook/main_test.go b/cmd/kilnbook/main_test.go
+--- a/cmd/kilnbook/main_test.go
++++ b/cmd/kilnbook/main_test.go
+@@ -11,10 +11,11 @@ import (
+ 	"example.com/kilnbook/internal/studio"
+ )
+ 
+-// newStudio returns a function that runs kilnbook in a studio in which Sam works.
+-func newStudio(t *testing.T) func(args ...string) (string, error) {
++// newStudio returns a function that runs kilnbook in a studio in which Sam works,
++// and the folder of the studio.
++func newStudio(t *testing.T) (kilnbook func(args ...string) (string, error), dir string) {
+ 	t.Helper()
+-	dir := t.TempDir()
++	dir = t.TempDir()
+ 	if err := os.WriteFile(filepath.Join(dir, "members.txt"), []byte("sam staff\nada\nben\n"), 0o600); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -22,11 +23,11 @@ func newStudio(t *testing.T) func(args ...string) (string, error) {
+ 		var out bytes.Buffer
+ 		err := run(append([]string{"-studio", dir, "-as"}, args...), &out)
+ 		return out.String(), err
+-	}
++	}, dir
  }
+ 
+ func TestLifeOfABowl(t *testing.T) {
+-	kilnbook := newStudio(t)
++	kilnbook, _ := newStudio(t)
+ 	if out, err := kilnbook("ada", "add", "blue bowl", "12x12x8"); err != nil || out != "1\n" {
+ 		t.Fatalf("%q, %v", out, err)
+ 	}
+@@ -41,7 +42,7 @@ func TestLifeOfABowl(t *testing.T) {
+ }
+ 
+ func TestKindsOfErrors(t *testing.T) {
+-	kilnbook := newStudio(t)
++	kilnbook, _ := newStudio(t)
+ 	for _, c := range []struct {
+ 		want error
+ 		args []string

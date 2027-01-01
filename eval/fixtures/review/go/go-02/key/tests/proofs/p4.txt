@@ -1,31 +1,15 @@
-package process
+package almanac
 
 import (
-	"sync"
 	"testing"
+	"testing/fstest"
 )
 
-func TestProofWritersAtTheSameTimeStayUnderTheLimit(t *testing.T) {
-	for range 50 {
-		buffer := &cappedBuffer{limit: 1000, onOverrun: func() {}}
-		var group sync.WaitGroup
-		for range 8 {
-			group.Go(func() {
-				defer func() {
-					if reason := recover(); reason != nil {
-						t.Errorf("Write panics: %v", reason)
-					}
-				}()
-				for range 50 {
-					if n, err := buffer.Write([]byte("0123456")); n != 7 || err != nil {
-						t.Errorf("Write = %d, %v", n, err)
-					}
-				}
-			})
-		}
-		group.Wait()
-		if kept := len(buffer.Bytes()); kept != 1000 {
-			t.Errorf("kept %d of 1000 bytes", kept)
+func TestProofSillWithoutAHeight(t *testing.T) {
+	for _, line := range []string{"sill:", "Sill :   "} {
+		text := line + "\n2026-03-01 00:00 L 1\n2026-03-01 06:00 H 5\n"
+		if _, err := Load(fstest.MapFS{"a.tide": {Data: []byte(text)}}); err == nil {
+			t.Errorf("accepted the line %q", line)
 		}
 	}
 }

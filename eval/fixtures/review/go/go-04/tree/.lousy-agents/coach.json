@@ -6,54 +6,62 @@
   ],
   "layers": [
     {
-      "name": "command",
+      "name": "journal",
       "prefixes": [
-        "cmd"
+        "internal/journal"
       ]
     },
     {
-      "name": "adapter",
+      "name": "studio",
       "prefixes": [
-        "internal/adapter"
+        "internal/studio"
       ]
     },
     {
-      "name": "app",
+      "name": "loading",
       "prefixes": [
-        "internal/app"
+        "internal/loading"
       ]
     },
     {
-      "name": "domain",
+      "name": "pottery",
       "prefixes": [
-        "internal/domain"
+        "internal/pottery"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "adapter",
-      "to": "command"
+      "from": "journal",
+      "to": "loading"
     },
     {
-      "from": "app",
-      "to": "command"
+      "from": "studio",
+      "to": "journal"
     },
     {
-      "from": "app",
-      "to": "adapter"
+      "from": "studio",
+      "to": "loading"
     },
     {
-      "from": "domain",
-      "to": "command"
+      "from": "loading",
+      "to": "journal"
     },
     {
-      "from": "domain",
-      "to": "adapter"
+      "from": "loading",
+      "to": "studio"
     },
     {
-      "from": "domain",
-      "to": "app"
+      "from": "pottery",
+      "to": "journal"
+    },
+    {
+      "from": "pottery",
+      "to": "studio"
+    },
+    {
+      "from": "pottery",
+      "to": "loading"
     }
   ]
 }

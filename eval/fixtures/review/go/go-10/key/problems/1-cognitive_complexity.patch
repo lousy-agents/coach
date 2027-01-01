@@ -1,10 +1,31 @@
 diff --git a/vm/runtime/runtime.go b/vm/runtime/runtime.go
 --- a/vm/runtime/runtime.go
 +++ b/vm/runtime/runtime.go
-@@ -116,36 +116,34 @@ func structFieldIndex(t reflect.Type, name string) ([]int, bool) {
+@@ -97,55 +97,51 @@ func StructField(v reflect.Value, fieldName string) (any, bool) {
+ }
+ 
+ // structFieldIndex returns the index path of the field of struct type t that
+-// has the given expr name.
+-func structFieldIndex(t reflect.Type, name string) ([]int, bool) {
+-	fields, ok := structFields.Load(t)
+-	if !ok {
+-		fields, _ = structFields.LoadOrStore(t, collectStructFields(t))
+-	}
+-	index, ok := fields.(map[string][]int)[name]
+-	return index, ok
+-}
+-
+-// collectStructFields maps the expr names of the fields of struct type t to
+-// their index paths, using the same rules as the type checker (see
+-// checker/nature/utils.go):
++// has the given expr name. The names follow the same rules as in the type
++// checker (see checker/nature/utils.go):
+ //   - a field is named by its expr tag, or by its Go name if it has no tag;
+ //   - unexported fields and fields tagged expr:"-" have no name;
+ //   - a struct's own fields come before the fields of its embedded structs,
  //     which are visited depth first in declaration order;
  //   - the first field found for a name wins.
- func collectStructFields(t reflect.Type) map[string][]int {
+-func collectStructFields(t reflect.Type) map[string][]int {
 -	table := fieldTable{fields: make(map[string][]int), visited: make(map[reflect.Type]bool)}
 -	table.collect(t, nil)
 -	return table.fields
@@ -25,22 +46,7 @@ diff --git a/vm/runtime/runtime.go b/vm/runtime/runtime.go
 -		name, ok := exprName(t.Field(i))
 -		if _, taken := c.fields[name]; ok && !taken {
 -			c.fields[name] = append(index[:len(index):len(index)], i)
-+	fields := make(map[string][]int)
-+	visited := make(map[reflect.Type]bool)
-+	var collect func(t reflect.Type, index []int)
-+	collect = func(t reflect.Type, index []int) {
-+		// A type visited before can't add new names: they are all taken.
-+		if visited[t] {
-+			return
-+		}
-+		visited[t] = true
-+		for i := 0; i < t.NumField(); i++ {
-+			if name, ok := exprName(t.Field(i)); ok {
-+				if _, taken := fields[name]; !taken {
-+					fields[name] = append(index[:len(index):len(index)], i)
-+				}
-+			}
- 		}
+-		}
 -	}
 -	// Unexported embedded structs are visited too: their exported
 -	// fields are promoted.
@@ -48,18 +54,44 @@ diff --git a/vm/runtime/runtime.go b/vm/runtime/runtime.go
 -		f := t.Field(i)
 -		if ft := deref.Type(f.Type); f.Anonymous && ft.Kind() == reflect.Struct {
 -			c.collect(ft, append(index[:len(index):len(index)], i))
-+		// Unexported embedded structs are visited too: their exported
-+		// fields are promoted.
-+		for i := 0; i < t.NumField(); i++ {
-+			if f := t.Field(i); f.Anonymous {
-+				if ft := deref.Type(f.Type); ft.Kind() == reflect.Struct {
-+					collect(ft, append(index[:len(index):len(index)], i))
++func structFieldIndex(t reflect.Type, name string) ([]int, bool) {
++	cached, ok := structFields.Load(t)
++	if !ok {
++		type embedded struct {
++			t     reflect.Type
++			index []int
++		}
++		fields := make(map[string][]int)
++		visited := make(map[reflect.Type]bool)
++		stack := []embedded{{t: t}}
++		for len(stack) > 0 {
++			s := stack[len(stack)-1]
++			stack = stack[:len(stack)-1]
++			// A type visited before can't add new names: they are all taken.
++			if visited[s.t] {
++				continue
++			}
++			visited[s.t] = true
++			for i := 0; i < s.t.NumField(); i++ {
++				if own, ok := exprName(s.t.Field(i)); ok {
++					if _, taken := fields[own]; !taken {
++						fields[own] = append(s.index[:len(s.index):len(s.index)], i)
++					}
++				}
++			}
++			// Unexported embedded structs are visited too: their exported
++			// fields are promoted. The first one goes on top of the stack.
++			for i := s.t.NumField() - 1; i >= 0; i-- {
++				f := s.t.Field(i)
++				if ft := deref.Type(f.Type); f.Anonymous && ft.Kind() == reflect.Struct {
++					stack = append(stack, embedded{t: ft, index: append(s.index[:len(s.index):len(s.index)], i)})
 +				}
 +			}
  		}
++		cached, _ = structFields.LoadOrStore(t, fields)
  	}
-+	collect(t, nil)
-+	return fields
++	index, ok := cached.(map[string][]int)[name]
++	return index, ok
  }
  
  // exprName returns the name that f has in an expression, or false if it has none.

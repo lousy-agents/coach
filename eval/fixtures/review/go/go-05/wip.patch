@@ -1,931 +1,464 @@
-diff --git a/README.md b/README.md
---- a/README.md
-+++ b/README.md
-@@ -12,6 +12,7 @@ answers from memory alone.
- 
-     GET /v1/shipments/{id}             one shipment of the caller
-     GET /v1/carriers/{name}/history    the caller's past shipments with a carrier
-+    GET /v1/carriers/{name}/recent     the last five of them, without the street and the name
- 
- Every request needs `Authorization: Bearer <token>`. Every error has the body
- `{"error": {"code": "not_found", "message": "..."}}`.
-diff --git a/internal/app/create.go b/internal/app/create.go
+diff --git a/cmd/clinicd/waiting_test.go b/cmd/clinicd/waiting_test.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/app/create.go
-@@ -0,0 +1,49 @@
-+package app
++++ b/cmd/clinicd/waiting_test.go
+@@ -0,0 +1,75 @@
++package main_test
 +
 +import (
-+	"context"
-+	"crypto/rand"
-+	"errors"
-+	"strings"
-+
-+	"example.com/parcelgate/internal/domain"
-+)
-+
-+// Create opens a shipment for owner. When owner has used the key before, it
-+// returns the shipment of that time and created is false. The key may be empty.
-+func (s *Service) Create(ctx context.Context, owner, key string, draft domain.Draft) (sh domain.Shipment, created bool, err error) {
-+	if err := domain.CheckKey(key); err != nil {
-+		return domain.Shipment{}, false, err
-+	}
-+	checked, err := draft.Checked()
-+	if err != nil {
-+		return domain.Shipment{}, false, err
-+	}
-+	if key != "" {
-+		first, err := s.open.FindByKey(ctx, owner, key)
-+		if err == nil {
-+			return first, false, nil
-+		}
-+		if !errors.Is(err, domain.ErrNotFound) {
-+			return domain.Shipment{}, false, storeError("look up key", err)
-+		}
-+	}
-+	fresh := domain.Shipment{
-+		ID:          s.newID(),
-+		Owner:       owner,
-+		Carrier:     checked.Carrier,
-+		To:          checked.To,
-+		WeightGrams: checked.WeightGrams,
-+		CreatedAt:   s.now().UTC(),
-+	}
-+	// The same key may have arrived twice at once, and then the other one won.
-+	kept, err := s.open.Put(ctx, fresh, key)
-+	if err != nil {
-+		return domain.Shipment{}, false, storeError("put shipment", err)
-+	}
-+	return kept, kept.ID == fresh.ID, nil
-+}
-+
-+func randomID() string {
-+	return "shp_" + strings.ToLower(rand.Text())
-+}
-diff --git a/internal/app/create_test.go b/internal/app/create_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/app/create_test.go
-@@ -0,0 +1,111 @@
-+package app
-+
-+import (
-+	"context"
 +	"errors"
 +	"testing"
-+	"time"
 +
-+	"example.com/parcelgate/internal/domain"
-+	"example.com/parcelgate/internal/store"
++	"example.com/clinicd/internal/practice"
 +)
 +
-+func draft() domain.Draft {
-+	return domain.Draft{Carrier: "gls", WeightGrams: 1201, To: domain.Address{Name: "Ada Roth", Street: "Am Hof 1", PostalCode: "53113", City: "Bonn"}}
++func wish(from, to string) practice.Wish {
++	return practice.Wish{Doctor: "lee", From: from, To: to}
 +}
 +
-+// failing breaks single operations of a store that works otherwise.
-+type failing struct {
-+	*store.Store
-+	get, put, find error
-+}
-+
-+func (f failing) Get(ctx context.Context, id string) (domain.Shipment, error) {
-+	if f.get != nil {
-+		return domain.Shipment{}, f.get
-+	}
-+	return f.Store.Get(ctx, id)
-+}
-+
-+func (f failing) Put(ctx context.Context, sh domain.Shipment, key string) (domain.Shipment, error) {
-+	if f.put != nil {
-+		return domain.Shipment{}, f.put
-+	}
-+	return f.Store.Put(ctx, sh, key)
-+}
-+
-+func (f failing) FindByKey(ctx context.Context, owner, key string) (domain.Shipment, error) {
-+	if f.find != nil {
-+		return domain.Shipment{}, f.find
-+	}
-+	return f.Store.FindByKey(ctx, owner, key)
-+}
-+
-+func TestCreate(t *testing.T) {
-+	s := New(openShipments(t), nil)
-+	noon := time.Date(2026, time.June, 1, 12, 0, 0, 0, time.UTC)
-+	s.now = func() time.Time { return noon }
-+
-+	first, created, err := s.Create(t.Context(), "acme", "order-1", draft())
-+	if err != nil || !created || !domain.ValidID(first.ID) || first.Owner != "acme" || !first.CreatedAt.Equal(noon) {
-+		t.Fatalf("Create = %v, %v, %v", first, created, err)
-+	}
-+	heavier := draft()
-+	heavier.WeightGrams = 9000
-+	if again, created, err := s.Create(t.Context(), "acme", "order-1", heavier); err != nil || created || again != first {
-+		t.Errorf("same key: %v, %v, %v", again, created, err)
-+	}
-+	if other, created, err := s.Create(t.Context(), "blue", "order-1", draft()); err != nil || !created || other.Owner != "blue" {
-+		t.Errorf("key of another owner: %v, %v, %v", other, created, err)
-+	}
-+}
-+
-+func TestCreateLosesTheRaceForAKey(t *testing.T) {
-+	open := openShipments(t)
-+	first, _, err := New(open, nil).Create(t.Context(), "acme", "k", draft())
++func join(t *testing.T, c *practice.Clinic, who practice.Person, w practice.Wish) practice.Wish {
++	t.Helper()
++	w, err := c.Join(who, w)
 +	if err != nil {
 +		t.Fatal(err)
 +	}
-+	// FindByKey answers as it did before the other call stored its shipment.
-+	late := New(failing{Store: open, find: domain.ErrNotFound}, nil)
-+	if got, created, err := late.Create(t.Context(), "acme", "k", draft()); err != nil || created || got != first {
-+		t.Errorf("Create = %v, %v, %v; want %v", got, created, err, first)
++	return w
++}
++
++func TestWaitingList(t *testing.T) {
++	c := newClinic(t, at(9, 0))
++	join(t, c, ada, wish("2026-05-04", "2026-05-04"))
++	second := join(t, c, ben, wish("2026-05-01", "2026-06-01"))
++	got, err := c.WaitingList(ben)
++	if err != nil || len(got) != 1 || got[0].Wish != second || got[0].Position != 2 {
++		t.Errorf("got %+v, %v", got, err)
++	}
++	if got, err := c.WaitingList(lee); err != nil || len(got) != 2 {
++		t.Errorf("the doctor sees %+v, %v", got, err)
++	}
++	if err := c.Leave(ada, second.ID); !errors.Is(err, practice.ErrNotFound) {
++		t.Errorf("another patient: %v", err)
++	}
++	if err := c.Leave(lee, second.ID); !errors.Is(err, practice.ErrForbidden) {
++		t.Errorf("the doctor: %v", err)
++	}
++	if err := c.Leave(ben, second.ID); err != nil {
++		t.Error(err)
++	}
++	if got, err := c.WaitingList(desk); err != nil || len(got) != 1 {
++		t.Errorf("got %+v, %v", got, err)
 +	}
 +}
 +
-+func TestCreateFails(t *testing.T) {
-+	for name, open := range map[string]failing{
-+		"look up": {Store: openShipments(t), find: errDown},
-+		"put":     {Store: openShipments(t), put: errDown},
++func TestJoinErrors(t *testing.T) {
++	c := newClinic(t, at(9, 0))
++	join(t, c, ada, wish("2026-05-10", "2026-05-20"))
++	for name, test := range map[string]struct {
++		wish practice.Wish
++		want error
++	}{
++		"same days":      {wish("2026-05-20", "2026-05-25"), practice.ErrConflict},
++		"backwards":      {wish("2026-06-02", "2026-06-01"), practice.ErrInvalid},
++		"over":           {wish("2026-05-01", "2026-05-03"), practice.ErrInvalid},
++		"61 days":        {wish("2026-06-01", "2026-07-31"), practice.ErrInvalid},
++		"days off":       {wish("2026-06-02", "2026-06-07"), practice.ErrInvalid},
++		"no date":        {wish("soon", "2026-07-31"), practice.ErrInvalid},
++		"for a friend":   {practice.Wish{Patient: "ben", Doctor: "lee", From: "2026-06-01", To: "2026-06-01"}, practice.ErrForbidden},
++		"unknown doctor": {practice.Wish{Doctor: "who", From: "2026-06-01", To: "2026-06-01"}, practice.ErrInvalid},
 +	} {
-+		if sh, _, err := New(open, nil).Create(t.Context(), "acme", "k", draft()); !errors.Is(err, domain.ErrUnavailable) || sh.ID != "" {
-+			t.Errorf("%s: %v, %v", name, sh, err)
++		if _, err := c.Join(ada, test.wish); !errors.Is(err, test.want) {
++			t.Errorf("%s: got %v", name, err)
 +		}
 +	}
-+	var invalid *domain.InvalidError
-+	if _, _, err := New(openShipments(t), nil).Create(t.Context(), "acme", "", domain.Draft{}); !errors.As(err, &invalid) {
-+		t.Errorf("empty draft: %v", err)
++	join(t, c, ada, wish("2026-06-01", "2026-07-30"))
++	for _, day := range []string{"2026-08-03", "2026-08-10", "2026-08-17"} {
++		join(t, c, ada, wish(day, day))
++	}
++	if _, err := c.Join(ada, wish("2026-08-24", "2026-08-24")); !errors.Is(err, practice.ErrConflict) {
++		t.Errorf("sixth wish: %v", err)
 +	}
 +}
+diff --git a/internal/practice/clinic.go b/internal/practice/clinic.go
+--- a/internal/practice/clinic.go
++++ b/internal/practice/clinic.go
+@@ -46,12 +46,17 @@ type Appointment struct {
+ 	Patient string    `json:"patient"`
+ 	Doctor  string    `json:"doctor"`
+ 	Start   time.Time `json:"start"`
++	// FromWaitingList tells that the patient got the appointment of somebody
++	// who cancelled it.
++	FromWaitingList bool `json:"from_waiting_list,omitempty"`
+ }
+ 
+ // Reader gives access to the records.
+ type Reader interface {
+ 	// Appointments returns those for which match is true, the earliest first.
+ 	Appointments(match func(Appointment) bool) []Appointment
++	// Wishes returns those for which match is true, the oldest first.
++	Wishes(match func(Wish) bool) []Wish
+ }
+ 
+ // Writer can also change the records.
+@@ -59,6 +64,8 @@ type Writer interface {
+ 	Reader
+ 	AddAppointment(a Appointment) Appointment // with a new ID
+ 	RemoveAppointment(id int)
++	AddWish(w Wish) Wish // with a new ID
++	RemoveWish(id int)
+ }
+ 
+ // Store keeps the records. Update makes all changes of a function or, if it
+diff --git a/internal/practice/doctor.go b/internal/practice/doctor.go
+--- a/internal/practice/doctor.go
++++ b/internal/practice/doctor.go
+@@ -54,3 +54,13 @@ func (d Doctor) slots(day time.Time) []time.Time {
+ 	}
+ 	return slots
+ }
 +
-+func TestLabel(t *testing.T) {
-+	open := openShipments(t)
-+	s := New(open, nil)
-+	s.newID = func() string { return "shp_label" }
-+	if _, _, err := s.Create(t.Context(), "acme", "", draft()); err != nil {
-+		t.Fatal(err)
-+	}
-+	const want = "GLS  shp_label\n\nAda Roth\nAm Hof 1\n53113 Bonn\n\n1.3 kg\n"
-+	if text, err := s.Label(t.Context(), "acme", "shp_label"); err != nil || text != want {
-+		t.Errorf("Label = %q, %v; want %q", text, err, want)
-+	}
-+	for _, tc := range []struct{ owner, id string }{{"blue", "shp_label"}, {"acme", "shp_none"}, {"acme", "../x"}} {
-+		if text, err := s.Label(t.Context(), tc.owner, tc.id); err != domain.ErrNotFound || text != "" {
-+			t.Errorf("%v: %q, %v", tc, text, err)
++// worksBetween tells whether the doctor has appointments on any of these days.
++func (d Doctor) worksBetween(first, last time.Time) bool {
++	for day := first; !day.After(last); day = day.AddDate(0, 0, 1) {
++		if len(d.slots(day)) > 0 {
++			return true
 +		}
 +	}
-+	broken := New(failing{Store: open, get: errDown}, nil)
-+	if _, err := broken.Label(t.Context(), "acme", "shp_label"); !errors.Is(err, domain.ErrUnavailable) {
-+		t.Errorf("store down: %v", err)
-+	}
++	return false
 +}
-diff --git a/internal/app/label.go b/internal/app/label.go
+diff --git a/internal/practice/waiting.go b/internal/practice/waiting.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/app/label.go
-@@ -0,0 +1,35 @@
-+package app
++++ b/internal/practice/waiting.go
+@@ -0,0 +1,147 @@
++package practice
 +
 +import (
-+	"context"
 +	"fmt"
-+	"strings"
-+
-+	"example.com/parcelgate/internal/domain"
-+)
-+
-+// Label returns the text to print on a parcel of owner. Only open shipments
-+// have one: the archive does not keep the address.
-+func (s *Service) Label(ctx context.Context, owner, id string) (string, error) {
-+	if !domain.ValidID(id) {
-+		return "", domain.ErrNotFound
-+	}
-+	sh, err := s.open.Get(ctx, id)
-+	if err != nil {
-+		return "", storeError("get shipment for label", err)
-+	}
-+	if sh.Owner != owner {
-+		return "", domain.ErrNotFound
-+	}
-+	var text strings.Builder
-+	fmt.Fprintf(&text, "%s  %s\n\n", strings.ToUpper(sh.Carrier), sh.ID)
-+	for _, line := range []string{sh.To.Name, sh.To.Street, strings.TrimSpace(sh.To.PostalCode + " " + sh.To.City)} {
-+		if line != "" {
-+			text.WriteString(line + "\n")
-+		}
-+	}
-+	// Carriers bill by started 100 g.
-+	hundreds := (sh.WeightGrams + 99) / 100
-+	fmt.Fprintf(&text, "\n%d.%d kg\n", hundreds/10, hundreds%10)
-+	return text.String(), nil
-+}
-diff --git a/internal/app/service.go b/internal/app/service.go
---- a/internal/app/service.go
-+++ b/internal/app/service.go
-@@ -6,26 +6,33 @@ import (
- 	"database/sql"
- 	"errors"
- 	"fmt"
 +	"time"
- 
- 	"example.com/parcelgate/internal/archive"
- 	"example.com/parcelgate/internal/domain"
- )
- 
--// OpenStore holds the shipments that are on their way. Get returns
--// domain.ErrNotFound for an id that it does not have.
-+// OpenStore holds the shipments that are on their way. Get and
-+// FindByKey return domain.ErrNotFound for what it does not have.
- type OpenStore interface {
- 	Get(ctx context.Context, id string) (domain.Shipment, error)
-+	// Put adds a shipment, unless its owner has used the key before: then it
-+	// returns the shipment of that time and adds nothing.
-+	Put(ctx context.Context, sh domain.Shipment, key string) (domain.Shipment, error)
-+	FindByKey(ctx context.Context, owner, key string) (domain.Shipment, error)
- }
- 
- // Service answers for one caller at a time; owner is always that caller.
- type Service struct {
--	open OpenStore
--	past *sql.DB
-+	open  OpenStore
-+	past  *sql.DB
-+	now   func() time.Time
-+	newID func() string
- }
- 
- // New returns a service. past may be nil: then there is no archive.
- func New(open OpenStore, past *sql.DB) *Service {
--	return &Service{open: open, past: past}
-+	return &Service{open: open, past: past, now: time.Now, newID: randomID}
- }
- 
- // Shipment returns a shipment of owner, open or archived.
-diff --git a/internal/domain/draft.go b/internal/domain/draft.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/draft.go
-@@ -0,0 +1,67 @@
-+package domain
-+
-+import (
-+	"fmt"
-+	"strings"
-+	"unicode"
-+	"unicode/utf8"
 +)
 +
 +const (
-+	maxWeightGrams = 31_500
-+	maxAddressLine = 60
-+	maxKeyLength   = 200
++	maxWishes   = 5  // for each patient
++	maxWaitDays = 60 // in one wish
 +)
 +
-+// Draft is what a caller says about a new shipment.
-+type Draft struct {
-+	Carrier     string  `json:"carrier"`
-+	To          Address `json:"to"`
-+	WeightGrams int     `json:"weight_grams"`
++// Wish is a place on the waiting list. From and To are dates; both days count.
++type Wish struct {
++	ID      int    `json:"id"`
++	Patient string `json:"patient"`
++	Doctor  string `json:"doctor"`
++	From    string `json:"from"`
++	To      string `json:"to"`
 +}
 +
-+// InvalidError names the part of the input that breaks a rule. Its text is
-+// meant for the caller.
-+type InvalidError struct {
-+	Field  string
-+	Reason string
++func (w Wish) covers(date string) bool {
++	return w.From <= date && date <= w.To
 +}
 +
-+func (e *InvalidError) Error() string { return e.Field + " " + e.Reason }
++// Place is a wish with its position among the wishes for the same doctor.
++type Place struct {
++	Wish
++	Position int `json:"position"`
++}
 +
-+// Checked returns the draft with tidy address lines, or an *InvalidError.
-+func (d Draft) Checked() (Draft, error) {
-+	if !ValidCarrier(d.Carrier) {
-+		return Draft{}, &InvalidError{"carrier", "must be a name in lower case letters and digits"}
++func (c *Clinic) date(t time.Time) string {
++	return t.In(c.zone).Format(time.DateOnly)
++}
++
++// Join puts a patient at the end of the waiting list of a doctor.
++func (c *Clinic) Join(who Person, wish Wish) (Wish, error) {
++	patient, err := patientFor(who, wish.Patient)
++	if err != nil {
++		return Wish{}, err
 +	}
-+	if d.WeightGrams < 1 || d.WeightGrams > maxWeightGrams {
-+		return Draft{}, &InvalidError{"weight_grams", fmt.Sprintf("must be from 1 to %d", maxWeightGrams)}
++	wish.Patient = patient
++	doctor, err := c.doctor(wish.Doctor)
++	if err != nil {
++		return Wish{}, err
 +	}
-+	for _, line := range []struct {
-+		field string
-+		value *string
-+	}{
-+		{"to.name", &d.To.Name},
-+		{"to.street", &d.To.Street},
-+		{"to.postal_code", &d.To.PostalCode},
-+		{"to.city", &d.To.City},
-+	} {
-+		tidy := strings.TrimSpace(*line.value)
-+		if tidy == "" || utf8.RuneCountInString(tidy) > maxAddressLine {
-+			return Draft{}, &InvalidError{line.field, fmt.Sprintf("must have 1 to %d characters", maxAddressLine)}
++	if err := c.checkPeriod(doctor, wish.From, wish.To); err != nil {
++		return Wish{}, err
++	}
++	err = c.store.Update(func(w Writer) error {
++		c.dropExpired(w)
++		mine := w.Wishes(func(other Wish) bool { return other.Patient == patient })
++		if len(mine) >= maxWishes {
++			return fmt.Errorf("%w: nobody can wait for more than %d appointments", ErrConflict, maxWishes)
 +		}
-+		if strings.ContainsFunc(tidy, unicode.IsControl) {
-+			return Draft{}, &InvalidError{line.field, "must be a single line of text"}
++		for _, other := range mine {
++			if other.Doctor == wish.Doctor && other.From <= wish.To && wish.From <= other.To {
++				return fmt.Errorf("%w: %s waits for %s on these days already", ErrConflict, patient, wish.Doctor)
++			}
 +		}
-+		*line.value = tidy
-+	}
-+	return d, nil
++		wish = w.AddWish(wish)
++		return nil
++	})
++	return wish, err
 +}
 +
-+// CheckKey accepts an idempotency key. The empty key stands for none.
-+func CheckKey(key string) error {
-+	if len(key) > maxKeyLength {
-+		return &InvalidError{"Idempotency-Key", fmt.Sprintf("must have at most %d characters", maxKeyLength)}
++func (c *Clinic) checkPeriod(doctor Doctor, from, to string) error {
++	first, err := c.parseDate(from)
++	if err != nil {
++		return err
++	}
++	last, err := c.parseDate(to)
++	if err != nil {
++		return err
++	}
++	if last.Before(first) || to < c.date(c.now()) {
++		return fmt.Errorf("%w: the last day is before the first day or today", ErrInvalid)
++	}
++	if !last.Before(first.AddDate(0, 0, maxWaitDays)) {
++		return fmt.Errorf("%w: nobody can wait for more than %d days", ErrInvalid, maxWaitDays)
++	}
++	if !doctor.worksBetween(first, last) {
++		return fmt.Errorf("%w: %s has no appointments on these days", ErrInvalid, doctor.Name)
 +	}
 +	return nil
 +}
-diff --git a/internal/domain/draft_test.go b/internal/domain/draft_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/draft_test.go
-@@ -0,0 +1,57 @@
-+package domain
 +
-+import (
-+	"errors"
-+	"strings"
-+	"testing"
-+)
-+
-+func bonn() Draft {
-+	return Draft{Carrier: "dhl", WeightGrams: 500, To: Address{Name: " Ada Roth ", Street: "Am Hof 1", PostalCode: "53113", City: "Bonn"}}
-+}
-+
-+func TestCheckedTidiesACopy(t *testing.T) {
-+	raw := bonn()
-+	got, err := raw.Checked()
-+	if err != nil || got.To.Name != "Ada Roth" {
-+		t.Errorf("Checked = %v, %v", got, err)
-+	}
-+	if raw.To.Name != " Ada Roth " {
-+		t.Errorf("the draft itself changed: %v", raw)
++// dropExpired removes the wishes whose last day is over.
++func (c *Clinic) dropExpired(w Writer) {
++	today := c.date(c.now())
++	expired := w.Wishes(func(wish Wish) bool { return wish.To < today })
++	for _, wish := range expired {
++		w.RemoveWish(wish.ID)
 +	}
 +}
 +
-+func TestCheckedNamesTheField(t *testing.T) {
-+	for field, spoil := range map[string]func(*Draft){
-+		"carrier":        func(d *Draft) { d.Carrier = "D H L" },
-+		"to.name":        func(d *Draft) { d.To.Name = " " },
-+		"to.street":      func(d *Draft) { d.To.Street = "Am Hof 1\nBonn" },
-+		"to.postal_code": func(d *Draft) { d.To.PostalCode = "" },
-+		"to.city":        func(d *Draft) { d.To.City = strings.Repeat("ö", 61) },
-+	} {
-+		d := bonn()
-+		spoil(&d)
-+		var invalid *InvalidError
-+		if _, err := d.Checked(); !errors.As(err, &invalid) || invalid.Field != field {
-+			t.Errorf("%s: error = %v", field, err)
++// WaitingList returns the wishes that a person may see, the oldest first.
++func (c *Clinic) WaitingList(who Person) ([]Place, error) {
++	places := []Place{}
++	today := c.date(c.now())
++	err := c.store.View(func(r Reader) error {
++		waiting := map[string]int{}
++		for _, wish := range r.Wishes(func(wish Wish) bool { return wish.To >= today }) {
++			waiting[wish.Doctor]++
++			if maySee(who, wish.Patient, wish.Doctor) {
++				places = append(places, Place{Wish: wish, Position: waiting[wish.Doctor]})
++			}
 +		}
-+	}
++		return nil
++	})
++	return places, err
 +}
 +
-+func TestLimits(t *testing.T) {
-+	for grams, ok := range map[int]bool{-1: false, 0: false, 1: true, 31_500: true, 31_501: false} {
-+		d := bonn()
-+		d.WeightGrams = grams
-+		if _, err := d.Checked(); (err == nil) != ok {
-+			t.Errorf("%d grams: %v", grams, err)
++// Leave takes a wish off the waiting list. Doctors only look at the list.
++func (c *Clinic) Leave(who Person, id int) error {
++	return c.store.Update(func(w Writer) error {
++		found := w.Wishes(func(wish Wish) bool { return wish.ID == id && maySee(who, wish.Patient, wish.Doctor) })
++		if len(found) == 0 {
++			return fmt.Errorf("%w: wish %d", ErrNotFound, id)
 +		}
-+	}
-+	d := bonn()
-+	d.To.City = strings.Repeat("ö", 60)
-+	if _, err := d.Checked(); err != nil {
-+		t.Errorf("a city of 60 characters: %v", err)
-+	}
-+	if CheckKey(strings.Repeat("k", 200)) != nil || CheckKey(strings.Repeat("k", 201)) == nil {
-+		t.Error("the limit of a key is not 200")
-+	}
-+}
-diff --git a/internal/httpapi/api.go b/internal/httpapi/api.go
---- a/internal/httpapi/api.go
-+++ b/internal/httpapi/api.go
-@@ -23,6 +23,7 @@ func New(service *app.Service, tokens map[string]string, log *slog.Logger) http.
- 	mux := http.NewServeMux()
- 	mux.HandleFunc("GET /v1/shipments/{id}", a.getShipment)
- 	mux.HandleFunc("GET /v1/carriers/{name}/history", a.getHistory)
-+	mux.HandleFunc("GET /v1/carriers/{name}/recent", a.Recent)
- 	mux.HandleFunc("/", a.unknownRoute)
- 	return a.authenticate(tokens, mux)
- }
-diff --git a/internal/httpapi/decode.go b/internal/httpapi/decode.go
-new file mode 100644
---- /dev/null
-+++ b/internal/httpapi/decode.go
-@@ -0,0 +1,44 @@
-+package httpapi
-+
-+import (
-+	"bytes"
-+	"encoding/json"
-+	"errors"
-+	"fmt"
-+	"io"
-+	"net/http"
-+)
-+
-+const maxBody = 64 << 10
-+
-+// badBodyError is a body that is not the expected JSON. Its text goes to the caller.
-+type badBodyError struct{ reason string }
-+
-+func (e *badBodyError) Error() string { return "body: " + e.reason }
-+
-+// decodeBody reads one JSON value of at most maxBody bytes. The error is a
-+// *http.MaxBytesError for a longer body and a *badBodyError for one that is not
-+// JSON, does not fit T or has fields that T does not know.
-+func decodeBody[T any](w http.ResponseWriter, r *http.Request) (T, error) {
-+	var value, none T
-+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
-+	var tooLarge *http.MaxBytesError
-+	if errors.As(err, &tooLarge) {
-+		return none, fmt.Errorf("read body: %w", err)
-+	}
-+	if err != nil {
-+		return none, &badBodyError{"could not be read to its end"}
-+	}
-+	decoder := json.NewDecoder(bytes.NewReader(raw))
-+	decoder.DisallowUnknownFields()
-+	switch err := decoder.Decode(&value); {
-+	case errors.Is(err, io.EOF):
-+		return none, &badBodyError{"is empty"}
-+	case err != nil:
-+		return none, &badBodyError{err.Error()}
-+	}
-+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-+		return none, &badBodyError{"has more than one JSON value"}
-+	}
-+	return value, nil
-+}
-diff --git a/internal/httpapi/decode_test.go b/internal/httpapi/decode_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/httpapi/decode_test.go
-@@ -0,0 +1,75 @@
-+package httpapi
-+
-+import (
-+	"encoding/json"
-+	"errors"
-+	"fmt"
-+	"io"
-+	"log/slog"
-+	"net/http"
-+	"net/http/httptest"
-+	"strings"
-+	"testing"
-+	"testing/iotest"
-+
-+	"example.com/parcelgate/internal/domain"
-+)
-+
-+func decodeDraft(body io.Reader) (domain.Draft, error) {
-+	return decodeBody[domain.Draft](httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", body))
-+}
-+
-+func TestDecodeBody(t *testing.T) {
-+	draft, err := decodeDraft(strings.NewReader(`{"carrier": "dhl", "to": {"city": "Bonn"}, "weight_grams": 5} ` + "\n"))
-+	if err != nil || draft.Carrier != "dhl" || draft.To.City != "Bonn" || draft.WeightGrams != 5 {
-+		t.Errorf("decodeBody = %v, %v", draft, err)
-+	}
-+	for _, body := range []string{``, `{`, `[]`, `{"owner": "blue"}`, `{"to": {"country": "DE"}}`, `{"weight_grams": "5"}`, `{} {}`, `{} x`} {
-+		var bad *badBodyError
-+		if draft, err := decodeDraft(strings.NewReader(body)); !errors.As(err, &bad) || draft != (domain.Draft{}) {
-+			t.Errorf("%q: %v, %v", body, draft, err)
++		if who.Role == Medic {
++			return fmt.Errorf("%w: only patients and the front desk change the waiting list", ErrForbidden)
 +		}
-+	}
-+	var bad *badBodyError
-+	if _, err := decodeDraft(iotest.ErrReader(io.ErrUnexpectedEOF)); !errors.As(err, &bad) {
-+		t.Errorf("body that breaks off: %v", err)
-+	}
++		w.RemoveWish(id)
++		return nil
++	})
 +}
 +
-+func TestDecodeBodyLimit(t *testing.T) {
-+	const start = `{"carrier": "dhl"}`
-+	if _, err := decodeDraft(strings.NewReader(start + strings.Repeat(" ", maxBody-len(start)))); err != nil {
-+		t.Errorf("a body of exactly the limit: %v", err)
-+	}
-+	var tooLarge *http.MaxBytesError
-+	if _, err := decodeDraft(strings.NewReader(start + strings.Repeat(" ", maxBody-len(start)+1))); !errors.As(err, &tooLarge) {
-+		t.Errorf("one byte more: %v", err)
-+	}
-+}
-+
-+func TestWriteErrorStatus(t *testing.T) {
-+	a := &API{log: slog.New(slog.DiscardHandler)}
-+	for _, tc := range []struct {
-+		err    error
-+		status int
-+		code   string
-+	}{
-+		{domain.ErrNotFound, 404, "not_found"},
-+		{errUnauthenticated, 401, "unauthenticated"},
-+		{fmt.Errorf("read: %w", &http.MaxBytesError{Limit: maxBody}), 413, "too_large"},
-+		{&badBodyError{"is empty"}, 400, "invalid"},
-+		{&domain.InvalidError{Field: "carrier", Reason: "is odd"}, 400, "invalid"},
-+		{fmt.Errorf("put: %w", domain.ErrUnavailable), 503, "unavailable"},
-+		{errors.New("a surprise"), 500, "internal"},
-+	} {
-+		w := httptest.NewRecorder()
-+		a.writeError(w, httptest.NewRequest(http.MethodGet, "/", nil), tc.err)
-+		var body errorBody
-+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
-+			t.Fatal(err)
-+		}
-+		if w.Code != tc.status || body.Error.Code != tc.code || body.Error.Message == "" {
-+			t.Errorf("%v: %d %s", tc.err, w.Code, w.Body)
-+		}
-+	}
-+}
-diff --git a/internal/httpapi/errors.go b/internal/httpapi/errors.go
---- a/internal/httpapi/errors.go
-+++ b/internal/httpapi/errors.go
-@@ -2,6 +2,7 @@ package httpapi
- 
- import (
- 	"errors"
-+	"fmt"
- 	"net/http"
- 
- 	"example.com/parcelgate/internal/domain"
-@@ -18,15 +19,32 @@ type errorDetail struct {
- 	Message string `json:"message"`
- }
- 
--// writeError answers with the standard error body.
-+// writeError answers with the standard error body. Only errors about the
-+// request itself show their text; the others go to the log.
- func (a *API) writeError(w http.ResponseWriter, r *http.Request, err error) {
-+	var (
-+		tooLarge *http.MaxBytesError
-+		badBody  *badBodyError
-+		invalid  *domain.InvalidError
-+	)
-+	status, detail := http.StatusInternalServerError, errorDetail{"internal", "internal error"}
- 	switch {
- 	case errors.Is(err, domain.ErrNotFound):
--		a.writeJSON(w, r, http.StatusNotFound, errorBody{errorDetail{"not_found", "not found"}})
-+		status, detail = http.StatusNotFound, errorDetail{"not_found", "not found"}
- 	case errors.Is(err, errUnauthenticated):
--		a.writeJSON(w, r, http.StatusUnauthorized, errorBody{errorDetail{"unauthenticated", err.Error()}})
--	default:
-+		status, detail = http.StatusUnauthorized, errorDetail{"unauthenticated", err.Error()}
-+	case errors.As(err, &tooLarge):
-+		status, detail = http.StatusRequestEntityTooLarge,
-+			errorDetail{"too_large", fmt.Sprintf("the body is over %d bytes", tooLarge.Limit)}
-+	case errors.As(err, &badBody):
-+		status, detail = http.StatusBadRequest, errorDetail{"invalid", badBody.Error()}
-+	case errors.As(err, &invalid):
-+		status, detail = http.StatusBadRequest, errorDetail{"invalid", invalid.Error()}
-+	case errors.Is(err, domain.ErrUnavailable):
-+		status, detail = http.StatusServiceUnavailable, errorDetail{"unavailable", "try again later"}
-+	}
-+	if status >= http.StatusInternalServerError {
- 		a.log.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
--		a.writeJSON(w, r, http.StatusServiceUnavailable, errorBody{errorDetail{"unavailable", "try again later"}})
- 	}
-+	a.writeJSON(w, r, status, errorBody{detail})
- }
-diff --git a/internal/httpapi/recent.go b/internal/httpapi/recent.go
-new file mode 100644
---- /dev/null
-+++ b/internal/httpapi/recent.go
-@@ -0,0 +1,31 @@
-+package httpapi
-+
-+import (
-+	"net/http"
-+
-+	"example.com/parcelgate/internal/domain"
-+)
-+
-+const recentLimit = 5
-+
-+// Recent answers with the last few shipments that a carrier delivered for
-+// the caller. It is made for a screen in the warehouse, so it names only cities.
-+func (a *API) Recent(w http.ResponseWriter, r *http.Request) {
-+	shipments, err := a.service.History(r.Context(), caller(r), r.PathValue("name"))
-+	if err != nil {
-+		a.writeError(w, r, err)
++// fillGap gives a cancelled appointment to the first patient on the waiting
++// list who has time. Patients get no appointment that they couldn't cancel.
++func (c *Clinic) fillGap(w Writer, gap Appointment) {
++	if gap.Start.Sub(c.now()) < notice {
 +		return
 +	}
-+	recent := cityOnly(shipments[:min(len(shipments), recentLimit)])
-+	a.writeJSON(w, r, http.StatusOK, map[string][]domain.Shipment{"shipments": recent})
-+}
-+
-+// cityOnly returns the shipments with no more of each address than its city.
-+func cityOnly(shipments []domain.Shipment) []domain.Shipment {
-+	short := make([]domain.Shipment, 0, len(shipments))
-+	for _, sh := range shipments {
-+		sh.To = domain.Address{City: sh.To.City}
-+		short = append(short, sh)
++	day := c.date(gap.Start)
++	waiting := w.Wishes(func(wish Wish) bool {
++		return wish.Doctor == gap.Doctor && wish.Patient != gap.Patient && wish.covers(day)
++	})
++	for _, wish := range waiting {
++		if taken(w, func(a Appointment) bool { return a.Patient == wish.Patient && a.Start.Equal(gap.Start) }) {
++			continue
++		}
++		w.AddAppointment(Appointment{Patient: wish.Patient, Doctor: gap.Doctor, Start: gap.Start, FromWaitingList: true})
++		w.RemoveWish(wish.ID)
++		return
 +	}
-+	return short
 +}
-diff --git a/internal/httpapi/recent_test.go b/internal/httpapi/recent_test.go
+diff --git a/internal/records/records.go b/internal/records/records.go
+--- a/internal/records/records.go
++++ b/internal/records/records.go
+@@ -26,13 +26,17 @@ type Store struct {
+ 
+ // state is all records at one moment, in the form of the file.
+ type state struct {
+-	LastID int                          `json:"last_id"`
+-	Booked map[int]practice.Appointment `json:"booked"`
++	LastID  int                          `json:"last_id"`
++	Booked  map[int]practice.Appointment `json:"booked"`
++	Waiting map[int]practice.Wish        `json:"waiting"`
+ }
+ 
+ // Open reads the file, which need not exist yet.
+ func Open(file string) (*Store, error) {
+-	s := &Store{file: filepath.Clean(file), now: state{Booked: map[int]practice.Appointment{}}}
++	s := &Store{file: filepath.Clean(file), now: state{
++		Booked:  map[int]practice.Appointment{},
++		Waiting: map[int]practice.Wish{},
++	}}
+ 	data, err := os.ReadFile(s.file)
+ 	if errors.Is(err, fs.ErrNotExist) {
+ 		return s, nil
+@@ -43,6 +47,9 @@ func Open(file string) (*Store, error) {
+ 	if err := json.Unmarshal(data, &s.now); err != nil {
+ 		return nil, fmt.Errorf("%s: %w", file, err)
+ 	}
++	if err := s.now.check(); err != nil {
++		return nil, fmt.Errorf("%s: %w", file, err)
++	}
+ 	return s, nil
+ }
+ 
+@@ -84,6 +91,7 @@ func replaceFile(name string, data []byte) error {
+ func (s *state) clone() state {
+ 	next := *s
+ 	next.Booked = maps.Clone(s.Booked)
++	next.Waiting = maps.Clone(s.Waiting)
+ 	return next
+ }
+ 
+diff --git a/internal/records/waiting.go b/internal/records/waiting.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/httpapi/recent_test.go
-@@ -0,0 +1,23 @@
-+package httpapi
++++ b/internal/records/waiting.go
+@@ -0,0 +1,47 @@
++package records
++
++import (
++	"cmp"
++	"fmt"
++	"slices"
++
++	"example.com/clinicd/internal/practice"
++)
++
++func (s *state) Wishes(match func(practice.Wish) bool) []practice.Wish {
++	found := []practice.Wish{}
++	for _, w := range s.Waiting {
++		if match(w) {
++			found = append(found, w)
++		}
++	}
++	slices.SortFunc(found, func(a, b practice.Wish) int { return cmp.Compare(a.ID, b.ID) })
++	return found
++}
++
++// check finds damage in records that were read from a file. Appointments and
++// wishes share their IDs, and the next ID must be a new one.
++func (s *state) check() error {
++	for id, a := range s.Booked {
++		if a.ID != id || id > s.LastID {
++			return fmt.Errorf("appointment %d has a wrong ID", id)
++		}
++	}
++	for id, w := range s.Waiting {
++		if _, ok := s.Booked[id]; ok || w.ID != id || id > s.LastID {
++			return fmt.Errorf("wish %d has a wrong ID", id)
++		}
++	}
++	return nil
++}
++
++func (s *state) AddWish(w practice.Wish) practice.Wish {
++	s.LastID++
++	w.ID = s.LastID
++	s.Waiting[w.ID] = w
++	return w
++}
++
++func (s *state) RemoveWish(id int) {
++	delete(s.Waiting, id)
++}
+diff --git a/internal/records/waiting_test.go b/internal/records/waiting_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/records/waiting_test.go
+@@ -0,0 +1,61 @@
++package records
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++
++	"example.com/clinicd/internal/practice"
++)
++
++// TestWishesInOldFile begins with a file from before there was a waiting list.
++func TestWishesInOldFile(t *testing.T) {
++	file := filepath.Join(t.TempDir(), "data.json")
++	if err := os.WriteFile(file, []byte(`{"last_id":7,"booked":{"7":{"id":7,"patient":"ada"}}}`), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	s, err := Open(file)
++	if err != nil {
++		t.Fatal(err)
++	}
++	err = s.Update(func(w practice.Writer) error {
++		for _, patient := range []string{"ada", "ben", "eve"} {
++			w.AddWish(practice.Wish{Patient: patient})
++		}
++		w.RemoveWish(9)
++		return nil
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if s, err = Open(file); err != nil {
++		t.Fatal(err)
++	}
++	err = s.View(func(r practice.Reader) error {
++		got := r.Wishes(func(practice.Wish) bool { return true })
++		if len(got) != 2 || got[0].ID != 8 || got[1].Patient != "eve" || len(r.Appointments(everything)) != 1 {
++			t.Errorf("got %+v", got)
++		}
++		return nil
++	})
++	if err != nil {
++		t.Error(err)
++	}
++}
++
++func TestDamagedFile(t *testing.T) {
++	file := filepath.Join(t.TempDir(), "data.json")
++	for _, text := range []string{
++		`{"last_id":6,"booked":{"7":{"id":7}}}`,
++		`{"last_id":7,"booked":{"7":{"id":6}}}`,
++		`{"last_id":7,"waiting":{"8":{"id":8}}}`,
++		`{"last_id":7,"booked":{"7":{"id":7}},"waiting":{"7":{"id":7}}}`,
++	} {
++		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := Open(file); err == nil {
++			t.Errorf("accepted %s", text)
++		}
++	}
++}
+diff --git a/internal/web/waiting.go b/internal/web/waiting.go
+new file mode 100644
+--- /dev/null
++++ b/internal/web/waiting.go
+@@ -0,0 +1,20 @@
++package web
 +
 +import (
 +	"net/http"
-+	"strings"
-+	"testing"
 +
-+	"example.com/parcelgate/internal/domain"
++	"example.com/clinicd/internal/practice"
 +)
 +
-+func TestRecentIsNeverNull(t *testing.T) {
-+	w := get(newAPI(t, shelf{}), "Bearer a-token", "/v1/carriers/dhl/recent")
-+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"shipments":[]}` {
-+		t.Errorf("%d %s", w.Code, w.Body)
++func (s *server) joinWaitingList(r *http.Request, who practice.Person) (int, any, error) {
++	var wish struct {
++		Patient, Doctor, From, To string
 +	}
++	if err := decode(r, &wish); err != nil {
++		return 0, nil, err
++	}
++	made, err := s.clinic.Join(who, practice.Wish{
++		Patient: wish.Patient, Doctor: wish.Doctor, From: wish.From, To: wish.To,
++	})
++	return http.StatusCreated, made, err
 +}
-+
-+func TestCityOnly(t *testing.T) {
-+	got := cityOnly([]domain.Shipment{{ID: "shp_0001", To: domain.Address{Name: "Ada Roth", Street: "Am Hof 1", City: "Bonn"}}})
-+	if len(got) != 1 || got[0].ID != "shp_0001" || got[0].To != (domain.Address{City: "Bonn"}) {
-+		t.Errorf("cityOnly = %v", got)
-+	}
-+}
-diff --git a/internal/spool/spool.go b/internal/spool/spool.go
-new file mode 100644
---- /dev/null
-+++ b/internal/spool/spool.go
-@@ -0,0 +1,47 @@
-+// Package spool hands labels to the printer through a folder that it watches.
-+package spool
-+
-+import (
-+	"errors"
-+	"fmt"
-+	"os"
-+	"path/filepath"
-+
-+	"example.com/parcelgate/internal/domain"
-+)
-+
-+// Folder is the folder that the printer watches for *.label files.
-+type Folder struct {
-+	dir string
-+}
-+
-+func NewFolder(dir string) Folder {
-+	return Folder{dir: dir}
-+}
-+
-+// SaveLabel writes the label of a shipment as a new file and returns its path.
-+// A label that is there already stays, and the error is then fs.ErrExist.
-+func (f Folder) SaveLabel(id, text string) (path string, err error) {
-+	if !domain.ValidID(id) {
-+		return "", fmt.Errorf("save label: %q is not a shipment id", id)
-+	}
-+	if text == "" {
-+		return "", fmt.Errorf("save label of %s: it is empty", id)
-+	}
-+	// The printer takes a file as soon as it has its name, so the text is
-+	// complete before the name exists. Unlike a rename, a link never replaces.
-+	draft, err := os.CreateTemp(f.dir, "."+id+"-*")
-+	if err != nil {
-+		return "", fmt.Errorf("save label of %s: %w", id, err)
-+	}
-+	defer func() { err = errors.Join(err, os.Remove(draft.Name())) }()
-+	_, err = draft.WriteString(text)
-+	if err := errors.Join(err, draft.Close()); err != nil {
-+		return "", fmt.Errorf("save label of %s: %w", id, err)
-+	}
-+	path = filepath.Join(f.dir, id+".label")
-+	if err := os.Link(draft.Name(), path); err != nil {
-+		return "", fmt.Errorf("save label of %s: %w", id, err)
-+	}
-+	return path, nil
-+}
-diff --git a/internal/spool/spool_test.go b/internal/spool/spool_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/spool/spool_test.go
-@@ -0,0 +1,42 @@
-+package spool
-+
-+import (
-+	"errors"
-+	"io/fs"
-+	"os"
-+	"path/filepath"
-+	"testing"
-+)
-+
-+func TestSaveLabelNeverReplaces(t *testing.T) {
-+	dir := t.TempDir()
-+	path, err := NewFolder(dir).SaveLabel("shp_0001", "first")
-+	if err != nil || path != filepath.Join(dir, "shp_0001.label") {
-+		t.Fatalf("SaveLabel = %q, %v", path, err)
-+	}
-+	if path, err := NewFolder(dir).SaveLabel("shp_0001", "second"); !errors.Is(err, fs.ErrExist) || path != "" {
-+		t.Errorf("second label: %q, %v", path, err)
-+	}
-+	if text, err := os.ReadFile(path); err != nil || string(text) != "first" {
-+		t.Errorf("the label is %q, %v", text, err)
-+	}
-+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
-+		t.Errorf("the folder holds %v, %v", entries, err)
-+	}
-+}
-+
-+func TestSaveLabelRefuses(t *testing.T) {
-+	dir := t.TempDir()
-+	for _, tc := range []struct{ dir, id, text string }{
-+		{dir, "../shp_0001", "text"},
-+		{dir, "shp_0001", ""},
-+		{filepath.Join(dir, "none"), "shp_0001", "text"},
-+	} {
-+		if _, err := NewFolder(tc.dir).SaveLabel(tc.id, tc.text); err == nil {
-+			t.Errorf("%v was accepted", tc)
-+		}
-+	}
-+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
-+		t.Errorf("left behind: %v, %v", entries, err)
-+	}
-+}
-diff --git a/internal/store/put.go b/internal/store/put.go
-new file mode 100644
---- /dev/null
-+++ b/internal/store/put.go
-@@ -0,0 +1,58 @@
-+package store
-+
-+import (
-+	"context"
-+	"fmt"
-+
-+	"example.com/parcelgate/internal/domain"
-+)
-+
-+// ownerKey is an idempotency key. Two owners may use the same one.
-+type ownerKey struct {
-+	owner, key string
-+}
-+
-+// Put adds a shipment and returns the one that the store holds for the key. That
-+// is an earlier one when its owner has used the key before, also if both calls
-+// run at the same time. An empty key is not remembered.
-+func (s *Store) Put(ctx context.Context, sh domain.Shipment, key string) (domain.Shipment, error) {
-+	if err := ctx.Err(); err != nil {
-+		return domain.Shipment{}, err
-+	}
-+	if !domain.ValidID(sh.ID) || sh.Owner == "" {
-+		return domain.Shipment{}, fmt.Errorf("shipment %q of %q is not valid", sh.ID, sh.Owner)
-+	}
-+	s.mu.Lock()
-+	defer s.mu.Unlock()
-+	if key != "" {
-+		if id, used := s.byKey[ownerKey{sh.Owner, key}]; used {
-+			return s.byID[id], nil
-+		}
-+	}
-+	if _, taken := s.byID[sh.ID]; taken {
-+		return domain.Shipment{}, fmt.Errorf("shipment %s exists already", sh.ID)
-+	}
-+	s.byID[sh.ID] = sh
-+	if key != "" {
-+		s.byKey[ownerKey{sh.Owner, key}] = sh.ID
-+	}
-+	return sh, nil
-+}
-+
-+// FindByKey returns the shipment that owner created with the key, or
-+// domain.ErrNotFound.
-+func (s *Store) FindByKey(ctx context.Context, owner, key string) (domain.Shipment, error) {
-+	if err := ctx.Err(); err != nil {
-+		return domain.Shipment{}, err
-+	}
-+	if key == "" {
-+		return domain.Shipment{}, domain.ErrNotFound
-+	}
-+	s.mu.RLock()
-+	defer s.mu.RUnlock()
-+	id, used := s.byKey[ownerKey{owner, key}]
-+	if !used {
-+		return domain.Shipment{}, domain.ErrNotFound
-+	}
-+	return s.byID[id], nil
-+}
-diff --git a/internal/store/put_test.go b/internal/store/put_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/store/put_test.go
-@@ -0,0 +1,90 @@
-+package store
-+
-+import (
-+	"context"
-+	"errors"
-+	"fmt"
-+	"sync"
-+	"testing"
-+
-+	"example.com/parcelgate/internal/domain"
-+)
-+
-+func empty(t *testing.T) *Store {
-+	t.Helper()
-+	s, err := New()
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	return s
-+}
-+
-+func TestPutKeepsTheFirstOfAKey(t *testing.T) {
-+	s := empty(t)
-+	for _, tc := range []struct{ id, owner, key, want string }{
-+		{"shp_0001", "acme", "k", "shp_0001"},
-+		{"shp_0002", "acme", "k", "shp_0001"},
-+		{"shp_0003", "blue", "k", "shp_0003"},
-+		{"shp_0004", "acme", "", "shp_0004"},
-+		{"shp_0005", "acme", "", "shp_0005"},
-+	} {
-+		got, err := s.Put(t.Context(), domain.Shipment{ID: tc.id, Owner: tc.owner}, tc.key)
-+		if err != nil || got.ID != tc.want || got.Owner != tc.owner {
-+			t.Errorf("Put(%v) = %v, %v", tc, got, err)
-+		}
-+	}
-+	if _, err := s.Get(t.Context(), "shp_0002"); !errors.Is(err, domain.ErrNotFound) {
-+		t.Errorf("the repeated shipment is stored: %v", err)
-+	}
-+	if sh, err := s.FindByKey(t.Context(), "blue", "k"); err != nil || sh.ID != "shp_0003" {
-+		t.Errorf("FindByKey(blue) = %v, %v", sh, err)
-+	}
-+	for _, key := range []string{"", "other"} {
-+		if _, err := s.FindByKey(t.Context(), "acme", key); !errors.Is(err, domain.ErrNotFound) {
-+			t.Errorf("FindByKey(%q): %v", key, err)
-+		}
-+	}
-+}
-+
-+func TestPutRefuses(t *testing.T) {
-+	s := empty(t)
-+	good := domain.Shipment{ID: "shp_0001", Owner: "acme"}
-+	if _, err := s.Put(t.Context(), good, ""); err != nil {
-+		t.Fatal(err)
-+	}
-+	if _, err := s.Put(t.Context(), good, "k"); err == nil {
-+		t.Error("an id was used twice")
-+	}
-+	if _, err := s.FindByKey(t.Context(), "acme", "k"); !errors.Is(err, domain.ErrNotFound) {
-+		t.Errorf("a refused Put left its key: %v", err)
-+	}
-+	if _, err := s.Put(t.Context(), domain.Shipment{ID: "shp_0002"}, ""); err == nil {
-+		t.Error("a shipment without owner was stored")
-+	}
-+	ended, cancel := context.WithCancel(t.Context())
-+	cancel()
-+	if _, err := s.Put(ended, domain.Shipment{ID: "shp_0003", Owner: "acme"}, ""); !errors.Is(err, context.Canceled) {
-+		t.Errorf("ended context: %v", err)
-+	}
-+}
-+
-+func TestPutAtTheSameTime(t *testing.T) {
-+	s := empty(t)
-+	ids := make([]string, 20)
-+	var group sync.WaitGroup
-+	for i := range ids {
-+		group.Go(func() {
-+			sh, err := s.Put(t.Context(), domain.Shipment{ID: fmt.Sprintf("shp_%04d", i), Owner: "acme"}, "k")
-+			if err != nil {
-+				t.Error(err)
-+			}
-+			ids[i] = sh.ID
-+		})
-+	}
-+	group.Wait()
-+	for _, id := range ids {
-+		if id != ids[0] {
-+			t.Fatalf("one key gave several shipments: %v", ids)
-+		}
-+	}
-+}
-diff --git a/internal/store/store.go b/internal/store/store.go
---- a/internal/store/store.go
-+++ b/internal/store/store.go
-@@ -11,8 +11,9 @@ import (
- 
- // Store is safe for concurrent use.
- type Store struct {
--	mu   sync.RWMutex
--	byID map[string]domain.Shipment
-+	mu    sync.RWMutex
-+	byID  map[string]domain.Shipment
-+	byKey map[ownerKey]string // to an id in byID
- }
- 
- // New returns a store that holds the given shipments.
-@@ -27,7 +28,7 @@ func New(open ...domain.Shipment) (*Store, error) {
- 		}
- 		byID[sh.ID] = sh
- 	}
--	return &Store{byID: byID}, nil
-+	return &Store{byID: byID, byKey: make(map[ownerKey]string)}, nil
- }
- 
- // Get returns the shipment or domain.ErrNotFound.

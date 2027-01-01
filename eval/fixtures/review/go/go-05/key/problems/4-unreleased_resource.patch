@@ -1,0 +1,39 @@
+diff --git a/internal/records/records.go b/internal/records/records.go
+--- a/internal/records/records.go
++++ b/internal/records/records.go
+@@ -12,10 +12,14 @@ import (
+ 	"path/filepath"
+ 	"slices"
+ 	"sync"
++	"time"
+ 
+ 	"example.com/clinicd/internal/practice"
+ )
+ 
++// patience is how long a change waits for the others.
++const patience = 3 * time.Second
++
+ // Store is the records of the clinic. It is safe for concurrent use.
+ type Store struct {
+ 	file string
+@@ -61,9 +65,18 @@ func (s *Store) View(read func(practice.Reader) error) error {
+ }
+ 
+ // Update calls change with a copy of the records, which replaces the records
+-// once it is on disk.
++// once it is on disk. It gives up if the records stay busy for too long.
+ func (s *Store) Update(change func(practice.Writer) error) error {
+-	s.mu.Lock()
++	locked := make(chan struct{})
++	go func() {
++		s.mu.Lock()
++		locked <- struct{}{}
++	}()
++	select {
++	case <-locked:
++	case <-time.After(patience):
++		return errors.New("the records are busy")
++	}
+ 	defer s.mu.Unlock()
+ 	next := s.now.clone()
+ 	if err := change(&next); err != nil {

@@ -1,0 +1,78 @@
+package library
+
+import "testing"
+
+func newLibrary(t *testing.T, copies ...int) *Library {
+	t.Helper()
+	l := &Library{}
+	for i, n := range copies {
+		if _, err := l.Add(Piece{Title: string(rune('A' + i)), Composer: "Bach", Copies: n}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return l
+}
+
+func TestAdd(t *testing.T) {
+	l := newLibrary(t, 10)
+	if got := l.Pieces[0].ID; got != "P001" {
+		t.Errorf("first number is %s", got)
+	}
+	if _, err := l.Add(Piece{Title: "a", Composer: "BACH", Copies: 1}); err == nil {
+		t.Errorf("same piece again: %v", err)
+	}
+	for _, n := range []int{-1, 0, MaxCopies + 1} {
+		if _, err := l.Add(Piece{Title: "New", Composer: "Bach", Copies: n}); err == nil {
+			t.Errorf("%d copies accepted", n)
+		}
+	}
+	if len(l.Pieces) != 1 || l.LastNumber != 1 {
+		t.Errorf("refused pieces changed the library: %+v", l)
+	}
+}
+
+func TestLendAndReturn(t *testing.T) {
+	l := newLibrary(t, 5)
+	if err := l.Lend("p001", "Ada", 3, "2026-02-01"); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Lend("P001", "Ben", 3, "2026-02-01"); err == nil {
+		t.Errorf("lent more than the shelf has: %v", err)
+	}
+	if err := l.Lend("P001", "ada", 1, "2026-03-01"); err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Loans) != 1 || l.Loans[0].Copies != 4 || l.Loans[0].Due != "2026-03-01" {
+		t.Errorf("loans: %+v", l.Loans)
+	}
+	if _, err := l.Return("P001", "Ben"); err == nil {
+		t.Error("returned without a loan")
+	}
+	if n, err := l.Return("P001", "Ada"); n != 4 || err != nil || len(l.Loans) != 0 {
+		t.Errorf("return: %d, %v, %+v", n, err, l.Loans)
+	}
+}
+
+func TestOverdue(t *testing.T) {
+	l := newLibrary(t, 5, 5)
+	for _, loan := range []Loan{{"P002", "Ada", 1, "2026-02-02"}, {"P001", "Ben", 1, "2026-02-01"}} {
+		if err := l.Lend(loan.PieceID, loan.Singer, loan.Copies, loan.Due); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := l.LoansOf("", "2026-02-02"); len(got) != 1 || got[0].Singer != "Ben" {
+		t.Errorf("overdue: %+v", got)
+	}
+	if got := l.LoansOf("", "2026-02-03"); len(got) != 2 || got[0].Singer != "Ben" {
+		t.Errorf("overdue: %+v", got)
+	}
+}
+
+func TestDay(t *testing.T) {
+	if got := Day("2028-02-28").AddDays(2); got != "2028-03-01" {
+		t.Errorf("got %s", got)
+	}
+	if _, err := ParseDay("2026-02-30"); err == nil {
+		t.Error("30 February accepted")
+	}
+}

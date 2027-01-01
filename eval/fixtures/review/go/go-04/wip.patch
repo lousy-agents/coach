@@ -1,654 +1,456 @@
-diff --git a/README.md b/README.md
---- a/README.md
-+++ b/README.md
-@@ -2,7 +2,7 @@
- 
- Checks a folder of invoices and prints the problems it finds.
- 
--    ledgerline FOLDER
-+    ledgerline [--save FILE] FOLDER
- 
- An invoice is a text file whose name ends in `.inv`:
- 
-@@ -15,5 +15,7 @@ An invoice is a text file whose name ends in `.inv`:
- An item has a name, a quantity and a price for one. Lines that start with `#`
- are comments. Files with other names are listed as skipped.
- 
-+`--save` also keeps the report in a file and replaces an earlier one.
-+
- Exit status: 0 if no errors were found (there may be warnings), 1 if the work
- could not be done, 2 for a wrong command line, 3 if errors were found.
-diff --git a/cmd/ledgerline/main.go b/cmd/ledgerline/main.go
---- a/cmd/ledgerline/main.go
-+++ b/cmd/ledgerline/main.go
-@@ -32,6 +32,7 @@ func run(args []string, stdout, stderr io.Writer) int {
- 		fmt.Fprintln(stderr, "usage: ledgerline [flags] FOLDER")
- 		flags.PrintDefaults()
- 	}
-+	save := flags.String("save", "", "also keep the report in this `file`")
- 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
- 		return exitClean
- 	} else if err != nil {
-@@ -42,7 +43,7 @@ func run(args []string, stdout, stderr io.Writer) int {
- 		flags.Usage()
- 		return exitUsage
- 	}
--	status, err := audit(flags.Arg(0), stdout)
-+	status, err := audit(flags.Arg(0), *save, stdout)
- 	if err != nil {
- 		fmt.Fprintf(stderr, "ledgerline: %v\n", err)
- 	}
-@@ -50,15 +51,22 @@ func run(args []string, stdout, stderr io.Writer) int {
- }
- 
- // audit checks the folder at path and returns the exit status.
--func audit(path string, stdout io.Writer) (int, error) {
-+func audit(path, save string, stdout io.Writer) (int, error) {
- 	findings, err := app.NewAuditor(folder.Source{}).Audit(path)
- 	if err != nil {
- 		return exitFailed, err
- 	}
--	if err := report.WriteText(stdout, findings); err != nil {
-+	result := domain.Summarise(findings)
-+	write := func(w io.Writer) error { return report.WriteText(w, result) }
-+	if save != "" {
-+		if err := report.SaveReport(save, write); err != nil {
-+			return exitFailed, err
-+		}
-+	}
-+	if err := write(stdout); err != nil {
- 		return exitFailed, fmt.Errorf("write the report: %w", err)
- 	}
--	if findings.Count(domain.SeverityError) > 0 {
-+	if result.Summary.Errors > 0 {
- 		return exitErrors, nil
- 	}
- 	return exitClean, nil
-diff --git a/cmd/ledgerline/main_test.go b/cmd/ledgerline/main_test.go
---- a/cmd/ledgerline/main_test.go
-+++ b/cmd/ledgerline/main_test.go
-@@ -26,18 +26,22 @@ func invoices(t *testing.T, files map[string]string) string {
- 
- func TestReport(t *testing.T) {
- 	dir := invoices(t, map[string]string{"a.inv": wrongTotal, "b.inv": soundInvoice, "notes.txt": ""})
-+	saved := filepath.Join(t.TempDir(), "report.txt")
- 	var stdout, stderr bytes.Buffer
--	if code := run([]string{dir}, &stdout, &stderr); code != 3 {
-+	if code := run([]string{"--save", saved, dir}, &stdout, &stderr); code != 3 {
- 		t.Fatalf("exit %d, want 3: %s", code, stderr.String())
- 	}
--	want := `a.inv: warning: missing: there is no "customer" line
--a.inv:3: error: total: the total is 55.00, but the items add up to 55.20
-+	want := `a.inv:3: error: total: the total is 55.00, but the items add up to 55.20
-+a.inv: warning: missing: there is no "customer" line
- notes.txt: skipped: the name does not end in .inv
- invoices: 2, errors: 1, warnings: 1, skipped: 1
- `
- 	if stdout.String() != want {
- 		t.Errorf("printed:\n%s\nwant:\n%s", stdout.String(), want)
- 	}
-+	if got, err := os.ReadFile(saved); err != nil || string(got) != want {
-+		t.Errorf("saved:\n%s\n%v", got, err)
-+	}
- }
- 
- func TestExitStatus(t *testing.T) {
-@@ -50,6 +54,7 @@ func TestExitStatus(t *testing.T) {
- 		"clean":          {[]string{clean}, 0},
- 		"help":           {[]string{"-h"}, 0},
- 		"no such folder": {[]string{missing}, 1},
-+		"cannot save":    {[]string{"--save", filepath.Join(missing, "r.txt"), clean}, 1},
- 		"no folder":      {nil, 2},
- 		"two folders":    {[]string{clean, clean}, 2},
- 		"unknown flag":   {[]string{"--loud", clean}, 2},
-diff --git a/internal/adapter/report/escape.go b/internal/adapter/report/escape.go
+diff --git a/cmd/kilnbook/load.go b/cmd/kilnbook/load.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/adapter/report/escape.go
-@@ -0,0 +1,34 @@
-+package report
++++ b/cmd/kilnbook/load.go
+@@ -0,0 +1,33 @@
++package main
 +
 +import (
++	"fmt"
++	"strings"
++
++	"example.com/kilnbook/internal/loading"
++	"example.com/kilnbook/internal/pottery"
++)
++
++// formatLoad lists the shelves with their pieces and those that found no room.
++func formatLoad(load loading.Load, shelves []pottery.Size) string {
++	var b strings.Builder
++	for i, pieces := range load.Shelves {
++		content := "empty"
++		if len(pieces) > 0 {
++			content = joinPieces(pieces)
++		}
++		fmt.Fprintf(&b, "shelf %d, %s: %s\n", i+1, shelves[i], content)
++	}
++	if len(load.Left) > 0 {
++		fmt.Fprintf(&b, "no room: %s\n", joinPieces(load.Left))
++	}
++	return b.String()
++}
++
++func joinPieces(pieces []pottery.Piece) string {
++	texts := make([]string, 0, len(pieces))
++	for _, p := range pieces {
++		texts = append(texts, fmt.Sprintf("%d %s (%s)", p.Number, p.Name, p.Owner))
++	}
++	return strings.Join(texts, ", ")
++}
+diff --git a/cmd/kilnbook/load_test.go b/cmd/kilnbook/load_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/kilnbook/load_test.go
+@@ -0,0 +1,18 @@
++package main
++
++import (
++	"testing"
++
++	"example.com/kilnbook/internal/loading"
++	"example.com/kilnbook/internal/pottery"
++)
++
++func TestFormatLoad(t *testing.T) {
++	bowl, cup := pottery.Piece{Number: 1, Name: "bowl", Owner: "ada"}, pottery.Piece{Number: 2, Name: "cup", Owner: "ben"}
++	load := loading.Load{Shelves: [][]pottery.Piece{{bowl, cup}, nil}, Left: []pottery.Piece{bowl}}
++	shelves := []pottery.Size{{Width: 40, Depth: 50, Height: 20}, {Width: 40, Depth: 50, Height: 30}}
++	want := "shelf 1, 40x50x20: 1 bowl (ada), 2 cup (ben)\nshelf 2, 40x50x30: empty\nno room: 1 bowl (ada)\n"
++	if got := formatLoad(load, shelves); got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
+diff --git a/internal/journal/journal.go b/internal/journal/journal.go
+--- a/internal/journal/journal.go
++++ b/internal/journal/journal.go
+@@ -16,6 +16,7 @@ import (
+ 
+ const (
+ 	membersFile = "members.txt"
++	kilnFile    = "kiln.txt"
+ 	eventsFile  = "journal.jsonl"
+ 	lockFile    = "journal.lock"
+ 	patience    = 5 * time.Second
+@@ -40,6 +41,15 @@ func (f *Folder) Members() ([]pottery.Member, error) {
+ 	return pottery.ParseMembers(string(text))
+ }
+ 
++// Kiln reads the shelves of the kiln.
++func (f *Folder) Kiln() ([]pottery.Size, error) {
++	text, err := f.root.ReadFile(kilnFile)
++	if err != nil {
++		return nil, err
++	}
++	return pottery.ParseKiln(string(text))
++}
++
+ // Events reads all events. A studio without a journal has none.
+ func (f *Folder) Events() ([]studio.Event, error) {
+ 	data, err := f.root.ReadFile(eventsFile)
+diff --git a/internal/loading/loading.go b/internal/loading/loading.go
+new file mode 100644
+--- /dev/null
++++ b/internal/loading/loading.go
+@@ -0,0 +1,88 @@
++// Package loading decides which piece goes on which shelf of the kiln.
++package loading
++
++import "example.com/kilnbook/internal/pottery"
++
++// gap is the space between pieces in cm. Glaze runs, and pieces that touch
++// stick together.
++const gap = 1
++
++// Load is a full kiln.
++type Load struct {
++	Shelves [][]pottery.Piece // in the order of the shelves
++	Left    []pottery.Piece   // those that found no room
++}
++
++// Fill puts each piece on the first shelf that has room for it. Earlier pieces
++// choose first.
++func Fill(pieces []pottery.Piece, shelves []pottery.Size) Load {
++	load := Load{Shelves: make([][]pottery.Piece, len(shelves))}
++	trays := make([]tray, len(shelves))
++	for i, room := range shelves {
++		trays[i].room = room
++	}
++next:
++	for _, p := range pieces {
++		for i := range trays {
++			if trays[i].place(p.Size) {
++				load.Shelves[i] = append(load.Shelves[i], p)
++				continue next
++			}
++		}
++		load.Left = append(load.Left, p)
++	}
++	return load
++}
++
++// Numbers returns the numbers of all pieces on the shelves.
++func (l Load) Numbers() []int {
++	var numbers []int
++	for _, shelf := range l.Shelves {
++		for _, p := range shelf {
++			numbers = append(numbers, p.Number)
++		}
++	}
++	return numbers
++}
++
++// tray is a shelf with pieces in rows from the front to the back.
++type tray struct {
++	room     pottery.Size
++	rowStart int // where the last row begins
++	rowDepth int // the depth of the deepest piece in it
++	rowWidth int // how much of its width is taken
++}
++
++// place finds a spot for a piece, turned by a quarter if that helps.
++func (t *tray) place(size pottery.Size) bool {
++	if size.Height > t.room.Height {
++		return false
++	}
++	turned := pottery.Size{Width: size.Depth, Depth: size.Width, Height: size.Height}
++	return t.extendRow(size) || t.extendRow(turned) || t.beginRow(size) || t.beginRow(turned)
++}
++
++func (t *tray) extendRow(size pottery.Size) bool {
++	if t.rowWidth == 0 {
++		return false
++	}
++	width := t.rowWidth + gap + size.Width
++	depth := max(t.rowDepth, size.Depth)
++	if width > t.room.Width || t.rowStart+depth > t.room.Depth {
++		return false
++	}
++	t.rowWidth, t.rowDepth = width, depth
++	return true
++}
++
++func (t *tray) beginRow(size pottery.Size) bool {
++	start := 0
++	if t.rowWidth > 0 {
++		start = t.rowStart + t.rowDepth + gap
++	}
++	if size.Width > t.room.Width || start+size.Depth > t.room.Depth {
++		return false
++	}
++	t.rowStart, t.rowDepth, t.rowWidth = start, size.Depth, size.Width
++	return true
++}
+diff --git a/internal/loading/loading_test.go b/internal/loading/loading_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/loading/loading_test.go
+@@ -0,0 +1,45 @@
++package loading
++
++import (
++	"slices"
++	"testing"
++
++	"example.com/kilnbook/internal/pottery"
++)
++
++func pieces(t *testing.T, sizes ...string) []pottery.Piece {
++	t.Helper()
++	var all []pottery.Piece
++	for i, s := range sizes {
++		size, err := pottery.ParseSize(s)
++		if err != nil {
++			t.Fatal(err)
++		}
++		all = append(all, pottery.Piece{Number: i + 1, Size: size})
++	}
++	return all
++}
++
++func TestFill(t *testing.T) {
++	small, high := pottery.Size{Width: 21, Depth: 21, Height: 10}, pottery.Size{Width: 21, Depth: 21, Height: 30}
++	for name, c := range map[string]struct {
++		sizes []string
++		want  []int // pieces on the small shelf, on the high shelf, left
++	}{
++		"four in two rows":      {[]string{"10x10x5", "10x10x5", "10x10x5", "10x10x5"}, []int{4, 0, 0}},
++		"the fifth goes on top": {[]string{"10x10x5", "10x10x5", "10x10x5", "10x10x5", "1x1x1"}, []int{4, 1, 0}},
++		"no room for the gap":   {[]string{"10x21x5", "11x21x5"}, []int{1, 1, 0}},
++		"turned into the row":   {[]string{"21x10x5", "10x21x5"}, []int{2, 0, 0}},
++		"high, and too high":    {[]string{"5x5x30", "5x5x31"}, []int{0, 1, 1}},
++		"too wide":              {[]string{"22x5x5"}, []int{0, 0, 1}},
++	} {
++		load := Fill(pieces(t, c.sizes...), []pottery.Size{small, high})
++		got := []int{len(load.Shelves[0]), len(load.Shelves[1]), len(load.Left)}
++		if !slices.Equal(got, c.want) {
++			t.Errorf("%s: got %v, want %v", name, got, c.want)
++		}
++		if n := len(load.Numbers()); n != got[0]+got[1] {
++			t.Errorf("%s: %d numbers", name, n)
++		}
++	}
++}
+diff --git a/internal/pottery/kiln.go b/internal/pottery/kiln.go
+new file mode 100644
+--- /dev/null
++++ b/internal/pottery/kiln.go
+@@ -0,0 +1,54 @@
++package pottery
++
++import (
++	"errors"
 +	"fmt"
 +	"strconv"
 +	"strings"
-+	"unicode"
-+	"unicode/utf8"
 +)
 +
-+// escapeControl makes text safe for a terminal. Characters that do not print,
-+// among them the ones that change the direction of text, become Go escapes such
-+// as \x1b or \u202e, and so do bytes that are not UTF-8. The rest stays as it is.
-+func escapeControl(text string) string {
-+	if utf8.ValidString(text) && !strings.ContainsFunc(text, hidden) {
-+		return text
-+	}
-+	var safe strings.Builder
-+	for len(text) > 0 {
-+		char, size := utf8.DecodeRuneInString(text)
-+		switch {
-+		case char == utf8.RuneError && size == 1:
-+			fmt.Fprintf(&safe, `\x%02x`, text[0])
-+		case hidden(char):
-+			safe.WriteString(strings.Trim(strconv.QuoteRune(char), "'"))
-+		default:
-+			safe.WriteString(text[:size])
++const maxShelves = 20
++
++// ParseKiln reads the shelves of a kiln from the bottom up. Each line has the
++// room on a shelf and, if there are several like it, their number: 40x50x20 3.
++func ParseKiln(text string) ([]Size, error) {
++	var shelves []Size
++	number := 0
++	for line := range strings.Lines(text) {
++		number++
++		line, _, _ = strings.Cut(line, "#")
++		if strings.TrimSpace(line) == "" {
++			continue
 +		}
-+		text = text[size:]
-+	}
-+	return safe.String()
-+}
-+
-+func hidden(char rune) bool { return !unicode.IsPrint(char) }
-diff --git a/internal/adapter/report/json.go b/internal/adapter/report/json.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/report/json.go
-@@ -0,0 +1,66 @@
-+package report
-+
-+import (
-+	"bytes"
-+	"encoding/json"
-+	"io"
-+
-+	"example.com/ledgerline/internal/domain"
-+)
-+
-+type jsonReport struct {
-+	Summary  jsonSummary   `json:"summary"`
-+	Problems []jsonProblem `json:"problems"`
-+	Skipped  []jsonSkipped `json:"skipped"`
-+}
-+
-+type jsonSummary struct {
-+	Invoices int `json:"invoices"`
-+	Errors   int `json:"errors"`
-+	Warnings int `json:"warnings"`
-+	Skipped  int `json:"skipped"`
-+}
-+
-+type jsonProblem struct {
-+	Severity string `json:"severity"`
-+	File     string `json:"file"`
-+	Line     int    `json:"line"`
-+	Rule     string `json:"rule"`
-+	Message  string `json:"message"`
-+}
-+
-+type jsonSkipped struct {
-+	File   string `json:"file"`
-+	Reason string `json:"reason"`
-+}
-+
-+// writeJSON writes the report as one JSON object and a line end. Lists without
-+// entries are written as [], and nothing is written if the encoding fails.
-+func writeJSON(w io.Writer, report domain.Report) error {
-+	document := jsonReport{
-+		Summary:  jsonSummary(report.Summary),
-+		Problems: make([]jsonProblem, 0, len(report.Problems)),
-+		Skipped:  make([]jsonSkipped, 0, len(report.Skipped)),
-+	}
-+	for _, problem := range report.Problems {
-+		document.Problems = append(document.Problems, jsonProblem{
-+			Severity: string(problem.Severity),
-+			File:     problem.File,
-+			Line:     problem.Line,
-+			Rule:     problem.Rule,
-+			Message:  problem.Message,
-+		})
-+	}
-+	for _, skipped := range report.Skipped {
-+		document.Skipped = append(document.Skipped, jsonSkipped(skipped))
-+	}
-+	var text bytes.Buffer
-+	encoder := json.NewEncoder(&text)
-+	encoder.SetEscapeHTML(false)
-+	encoder.SetIndent("", "  ")
-+	if err := encoder.Encode(document); err != nil {
-+		return err
-+	}
-+	_, err := w.Write(text.Bytes())
-+	return err
-+}
-diff --git a/internal/adapter/report/report_test.go b/internal/adapter/report/report_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/report/report_test.go
-@@ -0,0 +1,114 @@
-+package report
-+
-+import (
-+	"bytes"
-+	"errors"
-+	"testing"
-+
-+	"example.com/ledgerline/internal/domain"
-+)
-+
-+var sample = domain.Summarise(domain.Findings{
-+	Invoices: 2,
-+	Problems: []domain.Problem{
-+		{Severity: domain.SeverityWarning, File: "a.inv", Rule: "missing", Message: "no <customer>"},
-+		{Severity: domain.SeverityError, File: "b.inv", Line: 4, Rule: "total", Message: "wrong"},
-+	},
-+	Skipped: []domain.Skipped{{File: "x\x1b.txt", Reason: "a folder"}},
-+})
-+
-+func TestWriteText(t *testing.T) {
-+	report := sample
-+	report.Skipped = []domain.Skipped{{File: "x.txt", Reason: "a folder"}}
-+	var out bytes.Buffer
-+	if err := WriteText(&out, report); err != nil {
-+		t.Fatal(err)
-+	}
-+	want := `b.inv:4: error: total: wrong
-+a.inv: warning: missing: no <customer>
-+x.txt: skipped: a folder
-+invoices: 2, errors: 1, warnings: 1, skipped: 1
-+`
-+	if out.String() != want {
-+		t.Fatalf("text:\n%s\nwant:\n%s", out.String(), want)
-+	}
-+}
-+
-+func TestWriteJSON(t *testing.T) {
-+	var out bytes.Buffer
-+	if err := writeJSON(&out, sample); err != nil {
-+		t.Fatal(err)
-+	}
-+	want := `{
-+  "summary": {
-+    "invoices": 2,
-+    "errors": 1,
-+    "warnings": 1,
-+    "skipped": 1
-+  },
-+  "problems": [
-+    {
-+      "severity": "error",
-+      "file": "b.inv",
-+      "line": 4,
-+      "rule": "total",
-+      "message": "wrong"
-+    },
-+    {
-+      "severity": "warning",
-+      "file": "a.inv",
-+      "line": 0,
-+      "rule": "missing",
-+      "message": "no <customer>"
-+    }
-+  ],
-+  "skipped": [
-+    {
-+      "file": "x\u001b.txt",
-+      "reason": "a folder"
-+    }
-+  ]
-+}
-+`
-+	if out.String() != want {
-+		t.Fatalf("JSON:\n%s\nwant:\n%s", out.String(), want)
-+	}
-+}
-+
-+func TestWriteJSONWritesEmptyLists(t *testing.T) {
-+	var out bytes.Buffer
-+	if err := writeJSON(&out, domain.Report{}); err != nil {
-+		t.Fatal(err)
-+	}
-+	for _, want := range []string{`"summary": {`, `"problems": []`, `"skipped": []`} {
-+		if !bytes.Contains(out.Bytes(), []byte(want)) {
-+			t.Errorf("no %s in:\n%s", want, out.String())
-+		}
-+	}
-+}
-+
-+type closedPipe struct{}
-+
-+func (closedPipe) Write([]byte) (int, error) { return 0, errors.New("closed pipe") }
-+
-+func TestWriteTextReturnsWriteErrors(t *testing.T) {
-+	if err := WriteText(closedPipe{}, sample); err == nil {
-+		t.Error("WriteText did not fail")
-+	}
-+}
-+
-+func TestEscapeControl(t *testing.T) {
-+	for text, want := range map[string]string{
-+		"":                  "",
-+		"Bäckerei 1.inv":    "Bäckerei 1.inv",
-+		`a\b'c".inv`:        `a\b'c".inv`,
-+		"a\x1b[31mb.inv":    `a\x1b[31mb.inv`,
-+		"two\nlines\t\x7f":  `two\nlines\t\x7f`,
-+		"not \xff UTF-8 é":  `not \xff UTF-8 é`,
-+		"kept \ufffd as is": "kept \ufffd as is",
-+	} {
-+		if got := escapeControl(text); got != want {
-+			t.Errorf("escapeControl(%q) = %q, want %q", text, got, want)
-+		}
-+	}
-+}
-diff --git a/internal/adapter/report/save.go b/internal/adapter/report/save.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/report/save.go
-@@ -0,0 +1,34 @@
-+package report
-+
-+import (
-+	"errors"
-+	"fmt"
-+	"io"
-+	"os"
-+	"path/filepath"
-+)
-+
-+// SaveReport puts what write produces into the file at path. Readers see the
-+// earlier file or the complete new one. After an error the earlier file is still
-+// there and nothing else is left behind.
-+func SaveReport(path string, write func(io.Writer) error) error {
-+	temp, err := os.CreateTemp(filepath.Dir(path), ".ledgerline-*")
-+	if err != nil {
-+		return fmt.Errorf("save the report: %w", err)
-+	}
-+	err = write(temp)
-+	if err == nil {
-+		err = temp.Chmod(0o644)
-+	}
-+	if err == nil {
-+		err = temp.Sync()
-+	}
-+	err = errors.Join(err, temp.Close())
-+	if err == nil {
-+		err = os.Rename(temp.Name(), path)
-+	}
-+	if err != nil {
-+		return fmt.Errorf("save the report: %w", errors.Join(err, os.Remove(temp.Name())))
-+	}
-+	return nil
-+}
-diff --git a/internal/adapter/report/save_test.go b/internal/adapter/report/save_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/report/save_test.go
-@@ -0,0 +1,54 @@
-+package report
-+
-+import (
-+	"errors"
-+	"io"
-+	"os"
-+	"path/filepath"
-+	"testing"
-+)
-+
-+func writes(text string, err error) func(io.Writer) error {
-+	return func(w io.Writer) error {
-+		_, writeErr := io.WriteString(w, text)
-+		return errors.Join(writeErr, err)
-+	}
-+}
-+
-+func checkOnlyFile(t *testing.T, path, want string) {
-+	t.Helper()
-+	if got, err := os.ReadFile(path); err != nil || string(got) != want {
-+		t.Errorf("saved %q, %v; want %q", got, err, want)
-+	}
-+	if entries, err := os.ReadDir(filepath.Dir(path)); err != nil || len(entries) != 1 {
-+		t.Errorf("files left behind: %v, %v", entries, err)
-+	}
-+}
-+
-+func TestSaveReport(t *testing.T) {
-+	path := filepath.Join(t.TempDir(), "report.txt")
-+	for _, text := range []string{"a long first report\n", "second\n"} {
-+		if err := SaveReport(path, writes(text, nil)); err != nil {
-+			t.Fatal(err)
-+		}
-+		checkOnlyFile(t, path, text)
-+	}
-+	broken := errors.New("broken")
-+	if err := SaveReport(path, writes("half", broken)); !errors.Is(err, broken) {
-+		t.Errorf("SaveReport() = %v, want %v", err, broken)
-+	}
-+	checkOnlyFile(t, path, "second\n")
-+}
-+
-+func TestSaveReportDoesNotReplaceAFolder(t *testing.T) {
-+	dir := t.TempDir()
-+	if err := os.MkdirAll(filepath.Join(dir, "taken", "x"), 0o700); err != nil {
-+		t.Fatal(err)
-+	}
-+	if err := SaveReport(filepath.Join(dir, "taken"), writes("text", nil)); err == nil {
-+		t.Error("a folder was replaced")
-+	}
-+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
-+		t.Errorf("files left behind: %v, %v", entries, err)
-+	}
-+}
-diff --git a/internal/adapter/report/text.go b/internal/adapter/report/text.go
---- a/internal/adapter/report/text.go
-+++ b/internal/adapter/report/text.go
-@@ -1,4 +1,4 @@
--// Package report writes the findings of an audit.
-+// Package report writes the report of an audit.
- package report
- 
- import (
-@@ -11,16 +11,17 @@ import (
- 
- // WriteText writes one line for each problem and skipped file, and a last line
- // with the counts.
--func WriteText(w io.Writer, findings domain.Findings) error {
-+func WriteText(w io.Writer, report domain.Report) error {
- 	var text bytes.Buffer
--	for _, problem := range findings.Problems {
-+	for _, problem := range report.Problems {
- 		fmt.Fprintf(&text, "%s: %s: %s: %s\n", position(problem), problem.Severity, problem.Rule, problem.Message)
- 	}
--	for _, skipped := range findings.Skipped {
-+	for _, skipped := range report.Skipped {
- 		fmt.Fprintf(&text, "%s: skipped: %s\n", skipped.File, skipped.Reason)
- 	}
--	fmt.Fprintf(&text, "invoices: %d, errors: %d, warnings: %d, skipped: %d\n", findings.Invoices,
--		findings.Count(domain.SeverityError), findings.Count(domain.SeverityWarning), len(findings.Skipped))
-+	summary := report.Summary
-+	fmt.Fprintf(&text, "invoices: %d, errors: %d, warnings: %d, skipped: %d\n",
-+		summary.Invoices, summary.Errors, summary.Warnings, summary.Skipped)
- 	_, err := w.Write(text.Bytes())
- 	return err
- }
-diff --git a/internal/app/audit.go b/internal/app/audit.go
---- a/internal/app/audit.go
-+++ b/internal/app/audit.go
-@@ -1,6 +1,7 @@
- package app
- 
- import (
-+	"errors"
- 	"fmt"
- 
- 	"example.com/ledgerline/internal/domain"
-@@ -33,3 +34,23 @@ func (a *Auditor) Audit(folder string) (domain.Findings, error) {
- 	problems = append(problems, domain.CheckNumbers(invoices)...)
- 	return domain.Findings{Invoices: len(invoices), Problems: problems, Skipped: skipped}, nil
- }
-+
-+// AuditAll audits several folders and returns their findings as one, in the
-+// order of the folders.
-+func AuditAll(source InvoiceSource, folders []string) (domain.Findings, error) {
-+	if source == nil {
-+		return domain.Findings{}, errors.New("no source of invoices")
-+	}
-+	auditor := NewAuditor(source)
-+	var all domain.Findings
-+	for _, folder := range folders {
-+		found, err := auditor.Audit(folder)
++		size, count, err := parseShelf(line)
 +		if err != nil {
-+			return domain.Findings{}, fmt.Errorf("%s: %w", folder, err)
++			return nil, fmt.Errorf("kiln, line %d: %w", number, err)
 +		}
-+		all.Invoices += found.Invoices
-+		all.Problems = append(all.Problems, found.Problems...)
-+		all.Skipped = append(all.Skipped, found.Skipped...)
++		for range count {
++			shelves = append(shelves, size)
++		}
++		if len(shelves) > maxShelves {
++			return nil, fmt.Errorf("kiln, line %d: more than %d shelves", number, maxShelves)
++		}
 +	}
-+	return all, nil
++	if len(shelves) == 0 {
++		return nil, errors.New("the kiln has no shelves")
++	}
++	return shelves, nil
 +}
-diff --git a/internal/app/audit_test.go b/internal/app/audit_test.go
++
++func parseShelf(line string) (size Size, count int, err error) {
++	fields := strings.Fields(line)
++	if len(fields) > 2 {
++		return Size{}, 0, fmt.Errorf("%q is more than a size and a number", strings.TrimSpace(line))
++	}
++	size, err = ParseSize(fields[0])
++	if err != nil || len(fields) == 1 {
++		return size, 1, err
++	}
++	count, err = strconv.Atoi(fields[1])
++	if err != nil || count < 1 || count > maxShelves {
++		return Size{}, 0, fmt.Errorf("%q is not a number of shelves", fields[1])
++	}
++	return size, count, nil
++}
+diff --git a/internal/pottery/kiln_test.go b/internal/pottery/kiln_test.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/app/audit_test.go
-@@ -0,0 +1,34 @@
-+package app
++++ b/internal/pottery/kiln_test.go
+@@ -0,0 +1,26 @@
++package pottery
 +
 +import (
-+	"errors"
++	"slices"
++	"strings"
 +	"testing"
-+
-+	"example.com/ledgerline/internal/domain"
 +)
 +
-+type shelf map[string][]domain.Invoice
-+
-+var errNoFolder = errors.New("no such folder")
-+
-+func (s shelf) ReadFolder(path string) ([]domain.Invoice, []domain.Problem, []domain.Skipped, error) {
-+	invoices, known := s[path]
-+	if !known {
-+		return nil, nil, nil, errNoFolder
++func TestParseKiln(t *testing.T) {
++	got, err := ParseKiln("# bottom\n40x50x20 2\n\n40x50x35 # top\n")
++	want := []Size{{40, 50, 20}, {40, 50, 20}, {40, 50, 35}}
++	if err != nil || !slices.Equal(got, want) {
++		t.Errorf("got %v, %v", got, err)
 +	}
-+	return invoices, nil, []domain.Skipped{{File: path + "/notes.txt", Reason: "not an invoice"}}, nil
-+}
-+
-+func TestAuditAllAddsUp(t *testing.T) {
-+	source := shelf{"may": {{File: "may/1.inv"}, {File: "may/2.inv"}}, "june": {{File: "june/1.inv"}}}
-+	found, err := AuditAll(source, []string{"may", "june"})
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	if found.Invoices != 3 || len(found.Skipped) != 2 || found.Skipped[0].File != "may/notes.txt" {
-+		t.Errorf("AuditAll() = %+v", found)
-+	}
-+	if _, err := AuditAll(source, []string{"may", "july"}); !errors.Is(err, errNoFolder) {
-+		t.Errorf("a folder that is not there: %v", err)
++	for text, want := range map[string]string{
++		"# none\n":                   "no shelves",
++		"40x50x20\n40x50\n":          "line 2",
++		"40x50x20 0\n":               "line 1",
++		"40x50x20 2 3\n":             "line 1",
++		"40x50x20 20\n40x50x20 20\n": "line 2",
++	} {
++		if _, err := ParseKiln(text); err == nil || !strings.Contains(err.Error(), want) {
++			t.Errorf("%q: got %v, want %q", text, err, want)
++		}
 +	}
 +}
-diff --git a/internal/domain/report.go b/internal/domain/report.go
+diff --git a/internal/studio/firing.go b/internal/studio/firing.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/domain/report.go
-@@ -0,0 +1,69 @@
-+package domain
++++ b/internal/studio/firing.go
+@@ -0,0 +1,66 @@
++package studio
 +
 +import (
 +	"cmp"
++	"errors"
++	"fmt"
 +	"slices"
++
++	"example.com/kilnbook/internal/pottery"
 +)
 +
-+// Summary counts what a report contains.
-+type Summary struct {
-+	Invoices int
-+	Errors   int
-+	Warnings int
-+	Skipped  int
-+}
-+
-+// Report is what the writers show. Its lists are sorted and never nil.
-+type Report struct {
-+	Summary  Summary
-+	Problems []Problem
-+	Skipped  []Skipped
-+}
-+
-+// Summarise turns findings into a report. The same findings give the same report
-+// in whatever order they were found.
-+func Summarise(findings Findings) Report {
-+	skipped := make([]Skipped, len(findings.Skipped))
-+	copy(skipped, findings.Skipped)
-+	slices.SortFunc(skipped, func(a, b Skipped) int {
-+		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Reason, b.Reason))
-+	})
-+	return Report{
-+		Summary: Summary{
-+			Invoices: findings.Invoices,
-+			Errors:   findings.Count(SeverityError),
-+			Warnings: findings.Count(SeverityWarning),
-+			Skipped:  len(skipped),
-+		},
-+		Problems: sortProblems(findings.Problems),
-+		Skipped:  skipped,
++// Waiting returns the pieces that the next firing brings to a stage, those that
++// wait longest first.
++func (d *Desk) Waiting(to pottery.Stage) ([]pottery.Piece, error) {
++	if err := d.mayFire(to); err != nil {
++		return nil, err
 +	}
-+}
-+
-+// sortProblems returns a sorted copy: errors before warnings, then by file and
-+// line. Rule and message settle the order of problems on the same line.
-+func sortProblems(problems []Problem) []Problem {
-+	sorted := make([]Problem, len(problems))
-+	copy(sorted, problems)
-+	slices.SortFunc(sorted, func(a, b Problem) int {
-+		return cmp.Or(
-+			cmp.Compare(a.Severity.rank(), b.Severity.rank()),
-+			cmp.Compare(a.File, b.File),
-+			cmp.Compare(a.Line, b.Line),
-+			cmp.Compare(a.Rule, b.Rule),
-+			cmp.Compare(a.Message, b.Message),
-+		)
-+	})
-+	return sorted
-+}
-+
-+func (s Severity) rank() int {
-+	switch s {
-+	case SeverityError:
-+		return 0
-+	case SeverityWarning:
-+		return 1
-+	default:
-+		return 2
++	events, err := d.studio.journal.Events()
++	if err != nil {
++		return nil, err
 +	}
++	var waiting []pottery.Piece
++	for _, p := range replay(events) {
++		if next, ok := p.Stage.Next(); ok && next == to {
++			waiting = append(waiting, p)
++		}
++	}
++	slices.SortFunc(waiting, func(a, b pottery.Piece) int {
++		return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.Number, b.Number))
++	})
++	return waiting, nil
 +}
-diff --git a/internal/domain/report_test.go b/internal/domain/report_test.go
++
++// Fire brings several pieces to a stage at once. If one of them doesn't wait
++// for it any more, none is changed.
++func (d *Desk) Fire(numbers []int, to pottery.Stage) error {
++	if err := d.mayFire(to); err != nil {
++		return err
++	}
++	if len(numbers) == 0 {
++		return errors.New("there is nothing to fire")
++	}
++	return d.studio.journal.Append(func(past []Event) (Event, error) {
++		pieces := replay(past)
++		for _, number := range numbers {
++			p, ok := pieces[number]
++			if !ok {
++				return Event{}, fmt.Errorf("%w: %d", ErrUnknownPiece, number)
++			}
++			if next, ok := p.Stage.Next(); !ok || next != to {
++				return Event{}, fmt.Errorf("piece %d is %s and cannot become %s", number, p.Stage, to)
++			}
++		}
++		return Event{At: d.studio.now(), By: d.member.Name, Moved: slices.Clone(numbers), To: to}, nil
++	})
++}
++
++func (d *Desk) mayFire(to pottery.Stage) error {
++	if !d.member.Staff {
++		return fmt.Errorf("%w: only the staff fires pieces", ErrNotAllowed)
++	}
++	if !to.NeedsKiln() {
++		return fmt.Errorf("no firing makes a piece %s", to)
++	}
++	return nil
++}
+diff --git a/internal/studio/firing_test.go b/internal/studio/firing_test.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/domain/report_test.go
-@@ -0,0 +1,39 @@
-+package domain
++++ b/internal/studio/firing_test.go
+@@ -0,0 +1,43 @@
++package studio
 +
 +import (
-+	"slices"
++	"errors"
 +	"testing"
++
++	"example.com/kilnbook/internal/pottery"
 +)
 +
-+func TestSummariseSortsACopy(t *testing.T) {
-+	found := []Problem{
-+		{SeverityWarning, "a.inv", 1, "quantity", "x"},
-+		{SeverityError, "b.inv", 10, "total", "x"},
-+		{SeverityError, "b.inv", 9, "syntax", "y"},
-+		{SeverityError, "b.inv", 9, "syntax", "x"},
-+		{SeverityError, "b.inv", 9, "duplicate", "z"},
-+		{SeverityError, "a.inv", 12, "total", "x"},
++func TestWaitingAndFire(t *testing.T) {
++	sam, ada, ben := desks(t)
++	bowl, cup, jug := add(t, ada, "bowl", pottery.Size{}), add(t, ben, "cup", pottery.Size{}), add(t, ben, "jug", pottery.Size{})
++	if err := sam.Fire([]int{jug}, pottery.Bisqued); err != nil {
++		t.Fatal(err)
 +	}
-+	want := []Problem{found[5], found[4], found[3], found[2], found[1], found[0]}
-+	before := slices.Clone(found)
-+
-+	report := Summarise(Findings{Invoices: 2, Problems: found, Skipped: []Skipped{{"z", "r"}, {"y", "r"}}})
-+	if !slices.Equal(report.Problems, want) {
-+		t.Errorf("problems = %+v\nwant %+v", report.Problems, want)
++	got, err := sam.Waiting(pottery.Bisqued)
++	if err != nil || len(got) != 2 || got[0].Number != bowl || got[1].Number != cup {
++		t.Errorf("got %+v, %v", got, err)
 +	}
-+	if !slices.Equal(found, before) {
-+		t.Errorf("the findings were reordered: %+v", found)
++	if err := sam.Fire([]int{bowl, jug}, pottery.Bisqued); err == nil {
++		t.Error("fired a piece twice")
 +	}
-+	if !slices.Equal(report.Skipped, []Skipped{{"y", "r"}, {"z", "r"}}) {
-+		t.Errorf("skipped = %+v", report.Skipped)
-+	}
-+	if report.Summary != (Summary{Invoices: 2, Errors: 5, Warnings: 1, Skipped: 2}) {
-+		t.Errorf("summary = %+v", report.Summary)
++	if got, err := sam.Waiting(pottery.Bisqued); err != nil || len(got) != 2 {
++		t.Errorf("the refused firing changed something: %+v, %v", got, err)
 +	}
 +}
 +
-+func TestSummariseHasNoNilLists(t *testing.T) {
-+	if report := Summarise(Findings{}); report.Problems == nil || report.Skipped == nil {
-+		t.Fatalf("report = %#v", report)
++func TestWhoFires(t *testing.T) {
++	sam, ada, _ := desks(t)
++	bowl := add(t, ada, "bowl", pottery.Size{})
++	if err := ada.Fire([]int{bowl}, pottery.Bisqued); !errors.Is(err, ErrNotAllowed) {
++		t.Errorf("got %v", err)
++	}
++	if _, err := ada.Waiting(pottery.Bisqued); !errors.Is(err, ErrNotAllowed) {
++		t.Errorf("got %v", err)
++	}
++	if _, err := sam.Waiting(pottery.Glazed); err == nil {
++		t.Error("a firing for glazed pieces")
++	}
++	if err := sam.Fire(nil, pottery.Bisqued); err == nil {
++		t.Error("fired nothing")
 +	}
 +}
+diff --git a/internal/studio/studio.go b/internal/studio/studio.go
+--- a/internal/studio/studio.go
++++ b/internal/studio/studio.go
+@@ -94,8 +94,10 @@ func (d *Desk) Pieces(all bool) ([]pottery.Piece, error) {
+ // Move brings a piece to its next stage.
+ func (d *Desk) Move(number int, to pottery.Stage) error {
+ 	return d.change(number, func(p pottery.Piece) (Event, error) {
+-		if to.NeedsKiln() && !d.member.Staff {
+-			return Event{}, fmt.Errorf("%w: only the staff fires pieces", ErrNotAllowed)
++		if to.NeedsKiln() {
++			if err := d.mayFire(to); err != nil {
++				return Event{}, err
++			}
+ 		}
+ 		if next, ok := p.Stage.Next(); !ok || next != to {
+ 			return Event{}, fmt.Errorf("piece %d is %s and cannot become %s", number, p.Stage, to)

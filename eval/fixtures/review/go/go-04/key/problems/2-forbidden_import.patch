@@ -1,0 +1,59 @@
+diff --git a/internal/loading/loading.go b/internal/loading/loading.go
+--- a/internal/loading/loading.go
++++ b/internal/loading/loading.go
+@@ -1,7 +1,12 @@
+ // Package loading decides which piece goes on which shelf of the kiln.
+ package loading
+ 
+-import "example.com/kilnbook/internal/pottery"
++import (
++	"slices"
++
++	"example.com/kilnbook/internal/pottery"
++	"example.com/kilnbook/internal/studio"
++)
+ 
+ // gap is the space between pieces in cm. Glaze runs, and pieces that touch
+ // stick together.
+@@ -13,8 +18,8 @@ type Load struct {
+ 	Left    []pottery.Piece   // those that found no room
+ }
+ 
+-// Fill puts each piece on the first shelf that has room for it. Earlier pieces
+-// choose first.
++// Fill puts each piece on the first shelf that has room for it. The pieces that
++// wait longest choose first.
+ func Fill(pieces []pottery.Piece, shelves []pottery.Size) Load {
+ 	load := Load{Shelves: make([][]pottery.Piece, len(shelves))}
+ 	trays := make([]tray, len(shelves))
+@@ -22,7 +27,7 @@ func Fill(pieces []pottery.Piece, shelves []pottery.Size) Load {
+ 		trays[i].room = room
+ 	}
+ next:
+-	for _, p := range pieces {
++	for _, p := range slices.SortedStableFunc(slices.Values(pieces), studio.ByAge) {
+ 		for i := range trays {
+ 			if trays[i].place(p.Size) {
+ 				load.Shelves[i] = append(load.Shelves[i], p)
+diff --git a/internal/studio/firing.go b/internal/studio/firing.go
+--- a/internal/studio/firing.go
++++ b/internal/studio/firing.go
+@@ -25,12 +25,15 @@ func (d *Desk) Waiting(to pottery.Stage) ([]pottery.Piece, error) {
+ 			waiting = append(waiting, p)
+ 		}
+ 	}
+-	slices.SortFunc(waiting, func(a, b pottery.Piece) int {
+-		return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.Number, b.Number))
+-	})
++	slices.SortFunc(waiting, ByAge)
+ 	return waiting, nil
+ }
+ 
++// ByAge compares pieces for sorting, those first that wait longest.
++func ByAge(a, b pottery.Piece) int {
++	return cmp.Or(a.Since.Compare(b.Since), cmp.Compare(a.Number, b.Number))
++}
++
+ // Fire brings several pieces to a stage at once. If one of them doesn't wait
+ // for it any more, none is changed.
+ func (d *Desk) Fire(numbers []int, to pottery.Stage) error {

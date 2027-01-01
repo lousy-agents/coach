@@ -1,0 +1,31 @@
+package output
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTable(t *testing.T) {
+	table := NewTable("Name", "Birds")
+	table.Row("Küstenseeschwalbe", 3)
+	table.Row("Smew, drake", 12)
+	var b strings.Builder
+	if err := table.Print(&b); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Name               Birds\nKüstenseeschwalbe  3\nSmew, drake        12\n"; b.String() != want {
+		t.Errorf("got\n%s", b.String())
+	}
+	file := filepath.Join(t.TempDir(), "t.csv")
+	if err := table.SaveCSV(file); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(file); err != nil || !strings.HasSuffix(string(got), "\"Smew, drake\",12\n") {
+		t.Errorf("got %s, %v", got, err)
+	}
+	if err := table.SaveCSV(file); err == nil {
+		t.Error("replaced a file")
+	}
+}

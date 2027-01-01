@@ -1,0 +1,56 @@
+package timing
+
+import (
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+)
+
+func files(changes map[string]string) fstest.MapFS {
+	all := map[string]string{
+		"runners.csv": "bib,name,club,category\n7, Ada  Byron ,Harriers,w40\n",
+		"course.txt":  "0 a.txt Start\n\n10 b.txt The End\n",
+		"a.txt":       "7 09:00:00\n7 09:00:30.5\n7 08:59:00\n",
+		"b.txt":       "7 10:00:30.5\n7 09:50:30.5\n8 09:00:00\n",
+	}
+	m := fstest.MapFS{}
+	for name, text := range all {
+		if other, ok := changes[name]; ok {
+			text = other
+		}
+		m[name] = &fstest.MapFile{Data: []byte(text)}
+	}
+	return m
+}
+
+func TestLoad(t *testing.T) {
+	r, err := Load(files(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := r.Results[0]
+	if len(r.Results) != 1 || got.Time() != 50*time.Minute || got.Runner.Name != "Ada Byron" || got.Runner.Category != "W40" {
+		t.Errorf("got %+v", r.Results)
+	}
+	if r.Course[1].Name != "The End" {
+		t.Errorf("got %+v", r.Course)
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	for _, c := range []struct{ file, text, want string }{
+		{"runners.csv", "", "header"},
+		{"runners.csv", "bib,name,club,category\n7,A,B,W\n7,C,D,M\n", "line 3"},
+		{"runners.csv", "bib,name,club,category\n7,A,B,X\n", "neither W nor M"},
+		{"course.txt", "0 a.txt Start\n", "a start and a finish"},
+		{"course.txt", "5 a.txt Start\n5 b.txt End\n", "line 2"},
+		{"course.txt", "0 a.txt Start\n5 c.txt End\n", "c.txt"},
+		{"b.txt", "7 10:00:00\n7 25:00:00\n", "b.txt: line 2"},
+		{"a.txt", "x 10:00:00\n", "a.txt: line 1"},
+	} {
+		if _, err := Load(files(map[string]string{c.file: c.text})); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s %q: got %v, want %q", c.file, c.text, err, c.want)
+		}
+	}
+}

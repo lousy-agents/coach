@@ -1,61 +1,10 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "superseded_tests": [
-    "internal/domain/plan_test.go"
-  ],
-  "pre_existing": [
-    {
-      "path": "cmd/greenhouse/main.go",
-      "symbol": "run",
-      "rule_id": "errcheck",
-      "start_line": 33,
-      "end_line": 33
-    },
-    {
-      "path": "cmd/greenhouse/main.go",
-      "symbol": "run",
-      "rule_id": "errcheck",
-      "start_line": 43,
-      "end_line": 43
-    },
-    {
-      "path": "cmd/greenhouse/main.go",
-      "symbol": "misused",
-      "rule_id": "errcheck",
-      "start_line": 109,
-      "end_line": 109
-    },
-    {
-      "path": "cmd/greenhouse/main.go",
-      "symbol": "fail",
-      "rule_id": "errcheck",
-      "start_line": 121,
-      "end_line": 121
-    }
-  ],
+  "pre_existing": [],
   "problems": [
     {
       "id": "p1",
-      "class": "parameter_mutation",
-      "group": "inside",
-      "language": "go",
-      "proof": "go_test",
-      "proof_path": "tests/proofs/p1.txt",
-      "sites": [
-        {
-          "kind": "function",
-          "path": "internal/domain/settings.go",
-          "symbol": "ForZone",
-          "start_line": 97,
-          "end_line": 108
-        }
-      ],
-      "patch": "problems/1-parameter_mutation.patch",
-      "proof_command": "sh tests/proof.sh p1 internal/domain"
-    },
-    {
-      "id": "p2",
       "class": "cognitive_complexity",
       "group": "inside",
       "language": "go",
@@ -63,17 +12,38 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/settingsfile/decode.go",
-          "symbol": "decodeStrict",
-          "start_line": 24,
-          "end_line": 56
+          "path": "internal/checklist/season.go",
+          "symbol": "ParseSeason",
+          "start_line": 14,
+          "end_line": 44
         }
       ],
-      "patch": "problems/2-cognitive_complexity.patch"
+      "patch": "problems/1-cognitive_complexity.patch",
+      "modeled_on": "https://github.com/grafana/grafana/commit/a53560aa4e3efe8c2bb880819bf72a7dab34e2e8"
+    },
+    {
+      "id": "p2",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p2.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/tally/trend.go",
+          "symbol": "Tally.otherSites",
+          "start_line": 84,
+          "end_line": 92
+        }
+      ],
+      "patch": "problems/2-parameter_mutation.patch",
+      "proof_command": "sh tests/proof.sh p2 internal/tally",
+      "modeled_on": "https://github.com/traefik/traefik/pull/9241"
     },
     {
       "id": "p3",
-      "class": "missing_validation_or_permission",
+      "class": "shared_state_or_missing_await",
       "group": "outside",
       "language": "go",
       "proof": "go_test",
@@ -81,18 +51,19 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/settingsfile/values.go",
-          "symbol": "parseWindow",
-          "start_line": 77,
-          "end_line": 104
+          "path": "internal/tally/trend.go",
+          "symbol": "Tally.birdsAt",
+          "start_line": 95,
+          "end_line": 109
         }
       ],
-      "patch": "problems/3-missing_validation_or_permission.patch",
-      "proof_command": "sh tests/proof.sh p3 internal/adapter/settingsfile"
+      "patch": "problems/3-shared_state_or_missing_await.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/tally -race",
+      "modeled_on": "https://github.com/go-gitea/gitea/pull/16490"
     },
     {
       "id": "p4",
-      "class": "dropped_error",
+      "class": "unreleased_resource",
       "group": "outside",
       "language": "go",
       "proof": "go_test",
@@ -100,14 +71,15 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/adapter/settingsfile/load.go",
-          "symbol": "readLimited",
-          "start_line": 53,
-          "end_line": 64
+          "path": "internal/output/table.go",
+          "symbol": "Table.SaveCSV",
+          "start_line": 58,
+          "end_line": 71
         }
       ],
-      "patch": "problems/4-dropped_error.patch",
-      "proof_command": "sh tests/proof.sh p4 internal/adapter/settingsfile"
+      "patch": "problems/4-unreleased_resource.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/output",
+      "modeled_on": "https://github.com/go-gitea/gitea/pull/15876"
     }
   ]
 }

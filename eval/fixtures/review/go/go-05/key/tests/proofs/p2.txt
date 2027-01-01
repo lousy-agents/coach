@@ -1,18 +1,86 @@
-package httpapi
+package records
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
+	"syscall"
 	"testing"
-
-	"example.com/parcelgate/internal/domain"
+	"time"
 )
 
-func TestProofTheListKeepsItsAddresses(t *testing.T) {
-	full := domain.Address{Name: "N", Street: "S", City: "C"}
-	list := []domain.Shipment{{ID: "shp_0001", To: full}, {ID: "shp_0002", To: full}}
-	cityOnly(list)
-	for _, sh := range list {
-		if sh.To != full {
-			t.Errorf("%s lost its address: %v", sh.ID, sh.To)
+// The temporary file is a named pipe without free room, so that whoever writes
+// to it waits until the test has put the real file in place.
+func TestProofOpenKeepsAFileThatWasJustMade(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "data.json")
+	pipe := file + ".new"
+	if err := syscall.Mkfifo(pipe, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	held, err := syscall.Open(pipe, syscall.O_RDWR|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(held)
+	block := make([]byte, 4096)
+	for {
+		_, err := syscall.Write(held, block)
+		if errors.Is(err, syscall.EAGAIN) {
+			break
 		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	watch, err := syscall.InotifyInit1(syscall.IN_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(watch)
+	if _, err := syscall.InotifyAddWatch(watch, pipe, syscall.IN_OPEN); err != nil {
+		t.Fatal(err)
+	}
+
+	opened := make(chan error, 1)
+	go func() {
+		_, err := Open(file)
+		opened <- err
+	}()
+	for waiting := false; !waiting; {
+		select {
+		case err := <-opened:
+			if err != nil {
+				t.Fatal(err)
+			}
+			return
+		default:
+			n, _ := syscall.Read(watch, block)
+			waiting = n > 0
+			time.Sleep(time.Millisecond)
+		}
+	}
+
+	const booked = `{"last_id":1,"booked":{"1":{"id":1,"patient":"ada"}}}`
+	if err := os.WriteFile(file+".other", []byte(booked), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(file+".other", file); err != nil {
+		t.Fatal(err)
+	}
+	for done := false; !done; {
+		select {
+		case <-opened:
+			done = true
+		default:
+			syscall.Read(held, block)
+			time.Sleep(time.Millisecond)
+		}
+	}
+	info, err := os.Lstat(file)
+	if err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("the appointments that were saved in between are gone: %v, %v", info, err)
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != booked {
+		t.Errorf("the appointments that were saved in between are gone: %s, %v", got, err)
 	}
 }

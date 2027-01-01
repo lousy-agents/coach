@@ -1,551 +1,450 @@
-diff --git a/internal/adapter/store/client.go b/internal/adapter/store/client.go
---- a/internal/adapter/store/client.go
-+++ b/internal/adapter/store/client.go
-@@ -66,8 +66,8 @@ func (c *Client) Copy(ctx context.Context, bucket, key string, w io.Writer) (n i
- 		return 0, err
- 	}
- 	defer func() { err = errors.Join(err, resp.Body.Close()) }()
--	if resp.StatusCode != http.StatusOK {
--		return 0, fmt.Errorf("server answered %s", resp.Status)
-+	if err := statusError(resp); err != nil {
-+		return 0, err
- 	}
- 	n, err = io.Copy(w, resp.Body)
- 	if err != nil {
-diff --git a/internal/adapter/store/page.go b/internal/adapter/store/page.go
+diff --git a/internal/library/stocktake.go b/internal/library/stocktake.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/adapter/store/page.go
-@@ -0,0 +1,66 @@
-+package store
++++ b/internal/library/stocktake.go
+@@ -0,0 +1,89 @@
++package library
 +
-+import (
-+	"context"
-+	"encoding/json"
-+	"errors"
-+	"fmt"
-+	"io"
-+	"net/url"
++import "fmt"
 +
-+	"example.com/stockroom/internal/domain"
-+)
-+
-+const maxPageBytes = 8 << 20
-+
-+type pageBody struct {
-+	Objects []struct {
-+		Key  string `json:"key"`
-+		Size int64  `json:"size"`
-+	} `json:"objects"`
-+	Next string `json:"next"`
++// Count is the number of copies that somebody found in one place.
++type Count struct {
++	PieceID string
++	Copies  int
 +}
 +
-+// Page fetches the part of a bucket's listing that cursor points at. An empty
-+// cursor asks for the first part.
-+func (c *Client) Page(ctx context.Context, bucket, cursor string) (page domain.Page, err error) {
-+	u := c.objectsURL(bucket, "")
-+	if cursor != "" {
-+		u.RawQuery = url.Values{"cursor": {cursor}}.Encode()
-+	}
-+	resp, err := c.get(ctx, u)
++// Difference is a piece of which the shelf has more or fewer copies than it
++// should.
++type Difference struct {
++	Piece             Piece
++	Expected, Counted int
++}
++
++// Stocktake compares the library with the shelf.
++type Stocktake struct {
++	Counted     int // pieces
++	Differences []Difference
++	NotCounted  []Piece
++}
++
++// Compare checks what was counted against what should be on the shelf. Copies
++// of a piece that were counted in several places are added up.
++func (l *Library) Compare(counts []Count) (Stocktake, error) {
++	sums, err := l.sumCounts(counts)
 +	if err != nil {
-+		return domain.Page{}, err
++		return Stocktake{}, err
 +	}
-+	defer func() { err = errors.Join(err, resp.Body.Close()) }()
-+
-+	if err := statusError(resp); err != nil {
-+		return domain.Page{}, err
++	s := Stocktake{Counted: len(sums)}
++	for _, p := range l.Pieces {
++		counted, ok := sums[p.ID]
++		if !ok {
++			s.NotCounted = append(s.NotCounted, p)
++			continue
++		}
++		if expected := p.Copies - l.Lent(p.ID); counted != expected {
++			s.Differences = append(s.Differences, Difference{Piece: p, Expected: expected, Counted: counted})
++		}
 +	}
-+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes+1))
-+	if err != nil {
-+		return domain.Page{}, fmt.Errorf("read page: %w", err)
-+	}
-+	if len(raw) > maxPageBytes {
-+		return domain.Page{}, fmt.Errorf("page is over %d bytes", maxPageBytes)
-+	}
-+	var body pageBody
-+	if err := json.Unmarshal(raw, &body); err != nil {
-+		return domain.Page{}, fmt.Errorf("decode page: %w", err)
-+	}
-+	return body.page()
++	return s, nil
 +}
 +
-+func (b pageBody) page() (domain.Page, error) {
-+	objects := make([]domain.Object, 0, len(b.Objects))
-+	for _, o := range b.Objects {
-+		if err := domain.CheckKey(o.Key); err != nil {
-+			return domain.Page{}, fmt.Errorf("page entry: %w", err)
++func (l *Library) sumCounts(counts []Count) (map[string]int, error) {
++	sums := make(map[string]int, len(counts))
++	for _, c := range counts {
++		p, err := l.Piece(c.PieceID)
++		if err != nil {
++			return nil, err
 +		}
-+		if o.Size < 0 {
-+			return domain.Page{}, fmt.Errorf("page entry %q: size %d", o.Key, o.Size)
-+		}
-+		objects = append(objects, domain.Object{Key: o.Key, Size: o.Size})
++		sums[p.ID] += c.Copies
 +	}
-+	return domain.Page{Objects: objects, Next: b.Next}, nil
++	return sums, nil
 +}
-diff --git a/internal/adapter/store/page_test.go b/internal/adapter/store/page_test.go
++
++// Totals returns how many copies are missing and how many are too many.
++func (s Stocktake) Totals() (missing, extra int) {
++	for _, d := range s.Differences {
++		if d.Counted < d.Expected {
++			missing += d.Expected - d.Counted
++		} else {
++			extra += d.Counted - d.Expected
++		}
++	}
++	return missing, extra
++}
++
++// Correct sets the copies of each piece that differs to those on the shelf plus
++// those that are lent. It changes either all of them or none.
++func (l *Library) Correct(s Stocktake) error {
++	copies := make(map[int]int, len(s.Differences))
++	for _, d := range s.Differences {
++		i := l.index(d.Piece.ID)
++		if i < 0 {
++			return fmt.Errorf("%w: %s", ErrUnknownPiece, d.Piece.ID)
++		}
++		n := d.Counted + l.Lent(d.Piece.ID)
++		if n > MaxCopies {
++			return fmt.Errorf("%s would have %d copies, more than %d", d.Piece.ID, n, MaxCopies)
++		}
++		copies[i] = n
++	}
++	for i, n := range copies {
++		l.Pieces[i].Copies = n
++	}
++	return nil
++}
+diff --git a/internal/library/stocktake_test.go b/internal/library/stocktake_test.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/adapter/store/page_test.go
-@@ -0,0 +1,109 @@
-+package store
++++ b/internal/library/stocktake_test.go
+@@ -0,0 +1,49 @@
++package library
 +
 +import (
 +	"errors"
-+	"io"
-+	"net/http"
-+	"slices"
-+	"strings"
 +	"testing"
-+
-+	"example.com/stockroom/internal/domain"
 +)
 +
-+func TestPageSendsTheCursorAndDecodes(t *testing.T) {
-+	c := newClient(t, func(w http.ResponseWriter, r *http.Request) {
-+		if r.URL.Path != "/b/photos/o" || r.URL.Query().Get("cursor") != "a&b=1" {
-+			t.Errorf("request %s", r.URL)
-+		}
-+		io.WriteString(w, `{"objects":[{"key":"x/y.txt","size":4},{"key":"z","size":0}],"next":"more"}`)
-+	})
-+	page, err := c.Page(t.Context(), "photos", "a&b=1")
++func TestCompareAndCorrect(t *testing.T) {
++	l := newLibrary(t, 10, 5, 7, 2)
++	if err := l.Lend("P001", "Ada", 4, "2026-02-01"); err != nil {
++		t.Fatal(err)
++	}
++	s, err := l.Compare([]Count{{"p001", 3}, {"P002", 5}, {"P001", 2}, {"P003", 9}})
 +	if err != nil {
 +		t.Fatal(err)
 +	}
-+	want := []domain.Object{{Key: "x/y.txt", Size: 4}, {Key: "z"}}
-+	if !slices.Equal(page.Objects, want) || page.Next != "more" {
-+		t.Errorf("page %+v", page)
++	if s.Counted != 3 || len(s.Differences) != 2 || len(s.NotCounted) != 1 || s.NotCounted[0].ID != "P004" {
++		t.Fatalf("got %+v", s)
++	}
++	if d := s.Differences[0]; d.Piece.ID != "P001" || d.Expected != 6 || d.Counted != 5 {
++		t.Errorf("got %+v", d)
++	}
++	if missing, extra := s.Totals(); missing != 1 || extra != 2 {
++		t.Errorf("missing %d, extra %d", missing, extra)
++	}
++	if err := l.Correct(s); err != nil {
++		t.Fatal(err)
++	}
++	if l.Pieces[0].Copies != 9 || l.Pieces[2].Copies != 9 {
++		t.Errorf("pieces: %+v", l.Pieces)
 +	}
 +}
 +
-+func TestPageOmitsAnEmptyCursor(t *testing.T) {
-+	c := newClient(t, func(w http.ResponseWriter, r *http.Request) {
-+		if r.URL.RawQuery != "" {
-+			t.Errorf("query %q", r.URL.RawQuery)
++func TestCompareUnknownPiece(t *testing.T) {
++	if _, err := newLibrary(t, 1).Compare([]Count{{"P009", 1}}); !errors.Is(err, ErrUnknownPiece) {
++		t.Errorf("got %v", err)
++	}
++}
++
++func TestCorrectAllOrNothing(t *testing.T) {
++	l := newLibrary(t, 10, 10)
++	s, err := l.Compare([]Count{{"P001", 9}, {"P002", MaxCopies}, {"P002", 1}})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := l.Correct(s); err == nil || l.Pieces[0].Copies != 10 {
++		t.Errorf("got %v, %+v", err, l.Pieces)
++	}
++}
+diff --git a/internal/report/stocktake.go b/internal/report/stocktake.go
+new file mode 100644
+--- /dev/null
++++ b/internal/report/stocktake.go
+@@ -0,0 +1,33 @@
++package report
++
++import (
++	"fmt"
++	"strings"
++
++	"example.com/choirlib/internal/library"
++)
++
++// Stocktake lists the pieces that differ, the totals and what nobody counted.
++func Stocktake(s library.Stocktake) string {
++	var b strings.Builder
++	if len(s.Differences) > 0 {
++		rows := [][]string{{"No", "Title", "Expected", "Counted", "Difference"}}
++		for _, d := range s.Differences {
++			rows = append(rows, []string{
++				d.Piece.ID, d.Piece.Title, fmt.Sprint(d.Expected), fmt.Sprint(d.Counted),
++				fmt.Sprintf("%+d", d.Counted-d.Expected),
++			})
 +		}
-+		io.WriteString(w, `{"objects":[]}`)
-+	})
-+	if page, err := c.Page(t.Context(), "photos", ""); err != nil || len(page.Objects) != 0 || page.Next != "" {
-+		t.Errorf("Page = %+v, %v", page, err)
++		b.WriteString(columns(rows))
 +	}
-+}
-+
-+func TestPageRejectsBadAnswers(t *testing.T) {
-+	for name, body := range map[string]string{
-+		"not JSON":      `<html>`,
-+		"cut off":       `{"objects":[{"key":"a"`,
-+		"empty key":     `{"objects":[{"key":"","size":1}]}`,
-+		"negative size": `{"objects":[{"key":"a","size":-1}]}`,
-+		"too long":      `{"next":"` + strings.Repeat("x", maxPageBytes) + `"}`,
-+	} {
-+		t.Run(name, func(t *testing.T) {
-+			c := newClient(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, body) })
-+			if page, err := c.Page(t.Context(), "photos", ""); err == nil {
-+				t.Errorf("got %d objects", len(page.Objects))
-+			}
-+		})
-+	}
-+}
-+
-+func TestStatusError(t *testing.T) {
-+	for code, want := range map[int]error{
-+		200: nil, 401: domain.ErrAuth, 403: domain.ErrAuth, 404: domain.ErrNotFound,
-+	} {
-+		if err := statusError(&http.Response{StatusCode: code, Body: http.NoBody}); !errors.Is(err, want) {
-+			t.Errorf("status %d: %v", code, err)
++	missing, extra := s.Totals()
++	fmt.Fprintf(&b, "pieces counted: %d, copies missing: %d, extra: %d\n", s.Counted, missing, extra)
++	if len(s.NotCounted) > 0 {
++		b.WriteString("not counted:")
++		for _, p := range s.NotCounted {
++			b.WriteString(" " + p.ID)
 +		}
++		b.WriteByte('\n')
 +	}
-+	err := statusError(&http.Response{
-+		StatusCode: 503, Status: "503 Service Unavailable",
-+		Body: io.NopCloser(strings.NewReader("try later\n" + strings.Repeat(" ", 2*maxErrorText))),
-+	})
-+	if err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), "try later") {
-+		t.Errorf("status 503: %v", err)
++	return b.String()
++}
+diff --git a/internal/report/stocktake_test.go b/internal/report/stocktake_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/report/stocktake_test.go
+@@ -0,0 +1,22 @@
++package report
++
++import (
++	"testing"
++
++	"example.com/choirlib/internal/library"
++)
++
++func TestStocktake(t *testing.T) {
++	s := library.Stocktake{
++		Counted:     4,
++		Differences: []library.Difference{{Piece: library.Piece{ID: "P002", Title: "Høst"}, Expected: 9, Counted: 11}},
++		NotCounted:  []library.Piece{{ID: "P001"}, {ID: "P005"}},
 +	}
-+	if errors.Is(err, domain.ErrAuth) || errors.Is(err, domain.ErrNotFound) {
-+		t.Errorf("status 503 has a specific cause: %v", err)
++	want := "No    Title  Expected  Counted  Difference\n" +
++		"P002  Høst   9         11       +2\n" +
++		"pieces counted: 4, copies missing: 0, extra: 2\n" +
++		"not counted: P001 P005\n"
++	if got := Stocktake(s); got != want {
++		t.Errorf("got\n%s", got)
 +	}
 +}
+diff --git a/internal/sheet/counts.go b/internal/sheet/counts.go
+new file mode 100644
+--- /dev/null
++++ b/internal/sheet/counts.go
+@@ -0,0 +1,77 @@
++// Package sheet reads the CSV files that people prepare in a spreadsheet.
++package sheet
 +
-+type trackedBody struct {
-+	io.ReadCloser
-+	closed *int
-+}
++import (
++	"encoding/csv"
++	"errors"
++	"fmt"
++	"io"
++	"strconv"
++	"strings"
 +
-+func (b trackedBody) Close() error { *b.closed++; return b.ReadCloser.Close() }
++	"example.com/choirlib/internal/library"
++)
 +
-+type trackingTransport struct{ opened, closed int }
-+
-+func (tr *trackingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-+	resp, err := http.DefaultTransport.RoundTrip(r)
++// Counts reads how many copies somebody found on the shelf. The first row names
++// the columns; piece and counted must be among them.
++func Counts(r io.Reader) ([]library.Count, error) {
++	in := csv.NewReader(r)
++	header, err := in.Read()
++	if errors.Is(err, io.EOF) {
++		return nil, errors.New("the file is empty")
++	}
 +	if err != nil {
 +		return nil, err
 +	}
-+	tr.opened++
-+	resp.Body = trackedBody{resp.Body, &tr.closed}
-+	return resp, nil
-+}
-+
-+func TestPageClosesTheBody(t *testing.T) {
-+	c := newClient(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, `{}`) })
-+	transport := &trackingTransport{}
-+	c.http = &http.Client{Transport: transport}
-+	if _, err := c.Page(t.Context(), "photos", ""); err != nil {
-+		t.Fatal(err)
-+	}
-+	if transport.opened != 1 || transport.closed != 1 {
-+		t.Errorf("opened %d, closed %d", transport.opened, transport.closed)
-+	}
-+}
-diff --git a/internal/adapter/store/status.go b/internal/adapter/store/status.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/store/status.go
-@@ -0,0 +1,33 @@
-+package store
-+
-+import (
-+	"fmt"
-+	"io"
-+	"net/http"
-+	"strings"
-+
-+	"example.com/stockroom/internal/domain"
-+)
-+
-+const maxErrorText = 256
-+
-+// statusError turns an answer other than 200 into an error. The caller still
-+// owns the body.
-+func statusError(resp *http.Response) error {
-+	switch resp.StatusCode {
-+	case http.StatusOK:
-+		return nil
-+	case http.StatusUnauthorized, http.StatusForbidden:
-+		return fmt.Errorf("%w: server answered %s", domain.ErrAuth, resp.Status)
-+	case http.StatusNotFound:
-+		return fmt.Errorf("%w: server answered %s", domain.ErrNotFound, resp.Status)
-+	}
-+	text, err := io.ReadAll(io.LimitReader(resp.Body, maxErrorText))
++	at, err := findColumns(header, "piece", "counted")
 +	if err != nil {
-+		return fmt.Errorf("server answered %s, and its message was cut off: %w", resp.Status, err)
++		return nil, err
 +	}
-+	if message := strings.TrimSpace(string(text)); message != "" {
-+		return fmt.Errorf("server answered %s: %q", resp.Status, message)
++	var counts []library.Count
++	for {
++		record, err := in.Read()
++		if errors.Is(err, io.EOF) {
++			return counts, nil
++		}
++		if err != nil {
++			return nil, err
++		}
++		c, err := parseCount(record[at[0]], record[at[1]])
++		if err != nil {
++			line, _ := in.FieldPos(at[0])
++			return nil, fmt.Errorf("line %d: %w", line, err)
++		}
++		counts = append(counts, c)
 +	}
-+	return fmt.Errorf("server answered %s", resp.Status)
 +}
-diff --git a/internal/app/merge.go b/internal/app/merge.go
++
++// findColumns returns the position of each name in the header.
++func findColumns(header []string, names ...string) ([]int, error) {
++	position := map[string]int{}
++	for i, cell := range header {
++		// Spreadsheets like to start a file with a byte order mark.
++		cell = strings.TrimPrefix(cell, "\ufeff")
++		position[strings.ToLower(strings.TrimSpace(cell))] = i
++	}
++	var at []int
++	for _, name := range names {
++		i, ok := position[name]
++		if !ok {
++			return nil, fmt.Errorf("the first row has no column %q", name)
++		}
++		at = append(at, i)
++	}
++	return at, nil
++}
++
++func parseCount(piece, counted string) (library.Count, error) {
++	piece, counted = strings.TrimSpace(piece), strings.TrimSpace(counted)
++	if piece == "" {
++		return library.Count{}, errors.New("the number of the piece is missing")
++	}
++	n, err := strconv.Atoi(counted)
++	if err != nil || n < 0 || n > library.MaxCopies {
++		return library.Count{}, fmt.Errorf("%q is not a number of copies", counted)
++	}
++	return library.Count{PieceID: piece, Copies: n}, nil
++}
+diff --git a/internal/sheet/counts_test.go b/internal/sheet/counts_test.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/app/merge.go
++++ b/internal/sheet/counts_test.go
 @@ -0,0 +1,31 @@
-+package app
++package sheet
 +
 +import (
-+	"fmt"
 +	"slices"
 +	"strings"
-+
-+	"example.com/stockroom/internal/domain"
-+)
-+
-+// mergePages returns the objects of all pages sorted by key. A key that comes
-+// twice means that the pages overlap, and then no total would be right.
-+func mergePages(pages [][]domain.Object) ([]domain.Object, error) {
-+	size := 0
-+	for _, page := range pages {
-+		size += len(page)
-+	}
-+	merged := make([]domain.Object, 0, size)
-+	for _, page := range pages {
-+		merged = append(merged, page...)
-+	}
-+	slices.SortFunc(merged, func(a, b domain.Object) int {
-+		return strings.Compare(a.Key, b.Key)
-+	})
-+	for i := 1; i < len(merged); i++ {
-+		if merged[i].Key == merged[i-1].Key {
-+			return nil, fmt.Errorf("object %q is listed twice", merged[i].Key)
-+		}
-+	}
-+	return merged, nil
-+}
-diff --git a/internal/app/merge_test.go b/internal/app/merge_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/app/merge_test.go
-@@ -0,0 +1,31 @@
-+package app
-+
-+import (
-+	"slices"
 +	"testing"
 +
-+	"example.com/stockroom/internal/domain"
++	"example.com/choirlib/internal/library"
 +)
 +
-+func TestMergePagesSortsAcrossPages(t *testing.T) {
-+	pages := [][]domain.Object{{{Key: "c", Size: 1}, {Key: "a", Size: 2}}, nil, {{Key: "b", Size: 3}}}
-+	got, err := mergePages(pages)
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	if want := []domain.Object{{Key: "a", Size: 2}, {Key: "b", Size: 3}, {Key: "c", Size: 1}}; !slices.Equal(got, want) {
-+		t.Errorf("merged %v", got)
++func TestCounts(t *testing.T) {
++	got, err := Counts(strings.NewReader("\ufeffCounted,Shelf,Piece\n12,A, P001\n0,B,p002\n"))
++	want := []library.Count{{PieceID: "P001", Copies: 12}, {PieceID: "p002", Copies: 0}}
++	if err != nil || !slices.Equal(got, want) {
++		t.Errorf("got %+v, %v", got, err)
 +	}
 +}
 +
-+func TestMergePagesOfNothing(t *testing.T) {
-+	if got, err := mergePages(nil); err != nil || len(got) != 0 {
-+		t.Errorf("mergePages(nil) = %v, %v", got, err)
-+	}
-+}
-+
-+func TestMergePagesRefusesARepeatedKey(t *testing.T) {
-+	if got, err := mergePages([][]domain.Object{{{Key: "a"}, {Key: "b"}}, {{Key: "a"}}}); err == nil {
-+		t.Errorf("merged %v", got)
-+	}
-+}
-diff --git a/internal/domain/budget.go b/internal/domain/budget.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/budget.go
-@@ -0,0 +1,48 @@
-+package domain
-+
-+import (
-+	"fmt"
-+	"math"
-+)
-+
-+// Budget bounds how much a listing may hold and counts what it holds so far.
-+// A limit of zero means no limit.
-+type Budget struct {
-+	maxFiles int
-+	maxBytes int64
-+	files    int
-+	bytes    int64
-+}
-+
-+func NewBudget(maxFiles int, maxBytes int64) (Budget, error) {
-+	if maxFiles < 0 {
-+		return Budget{}, fmt.Errorf("file limit %d is negative", maxFiles)
-+	}
-+	if maxBytes < 0 {
-+		return Budget{}, fmt.Errorf("byte limit %d is negative", maxBytes)
-+	}
-+	return Budget{maxFiles: maxFiles, maxBytes: maxBytes}, nil
-+}
-+
-+// Add returns the budget with o counted in. When o does not fit, it returns the
-+// budget as it was and ErrTooLarge.
-+func (b Budget) Add(o Object) (Budget, error) {
-+	if o.Size < 0 {
-+		return b, fmt.Errorf("object %q has a negative size %d", o.Key, o.Size)
-+	}
-+	if b.maxFiles > 0 && b.files >= b.maxFiles {
-+		return b, fmt.Errorf("%w: more than %d objects", ErrTooLarge, b.maxFiles)
-+	}
-+	limit := b.maxBytes
-+	if limit == 0 {
-+		limit = math.MaxInt64
-+	}
-+	// Compared by subtraction, because the sum of two sizes can overflow.
-+	if o.Size > limit-b.bytes {
-+		return b, fmt.Errorf("%w: more than %d bytes", ErrTooLarge, limit)
-+	}
-+	next := b
-+	next.files++
-+	next.bytes += o.Size
-+	return next, nil
-+}
-diff --git a/internal/domain/errors.go b/internal/domain/errors.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/errors.go
-@@ -0,0 +1,10 @@
-+package domain
-+
-+import "errors"
-+
-+// Reasons for which a store or a limit ends an operation.
-+var (
-+	ErrAuth     = errors.New("access denied")
-+	ErrNotFound = errors.New("not found")
-+	ErrTooLarge = errors.New("listing too large")
-+)
-diff --git a/internal/domain/extfilter.go b/internal/domain/extfilter.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/extfilter.go
-@@ -0,0 +1,48 @@
-+package domain
-+
-+import (
-+	"fmt"
-+	"path"
-+	"strings"
-+)
-+
-+// ExtFilter selects keys by extension. The zero value selects every key.
-+type ExtFilter struct {
-+	suffixes []string
-+}
-+
-+// ParseExtFilter reads a comma-separated list such as "go,.md,tar.gz". An empty
-+// list selects every key.
-+func ParseExtFilter(list string) (ExtFilter, error) {
-+	if strings.TrimSpace(list) == "" {
-+		return ExtFilter{}, nil
-+	}
-+	var f ExtFilter
-+	for item := range strings.SplitSeq(list, ",") {
-+		ext := strings.TrimPrefix(strings.TrimSpace(item), ".")
-+		if ext == "" || strings.HasPrefix(ext, ".") || strings.Contains(ext, "/") {
-+			return ExtFilter{}, fmt.Errorf("invalid extension %q in %q", item, list)
-+		}
-+		f.suffixes = append(f.suffixes, "."+strings.ToLower(ext))
-+	}
-+	return f, nil
-+}
-+
-+// Match reports whether the last segment of key ends in one of the extensions.
-+// The dot that starts a hidden file's name does not start an extension, so
-+// "env" does not select ".env".
-+func (f ExtFilter) Match(key string) bool {
-+	if len(f.suffixes) == 0 {
-+		return true
-+	}
-+	if strings.HasSuffix(key, "/") {
-+		return false
-+	}
-+	name := strings.ToLower(strings.TrimLeft(path.Base(key), "."))
-+	for _, suffix := range f.suffixes {
-+		if len(name) > len(suffix) && strings.HasSuffix(name, suffix) {
-+			return true
++func TestCountsErrors(t *testing.T) {
++	for in, want := range map[string]string{
++		"":                               "empty",
++		"piece,shelf\n":                  `no column "counted"`,
++		"piece,counted\nP001,1\nP2,-1\n": `line 3: "-1"`,
++		"piece,counted\n,1\n":            "line 2",
++		"piece,counted\nP001\n":          "line 2",
++	} {
++		if _, err := Counts(strings.NewReader(in)); err == nil || !strings.Contains(err.Error(), want) {
++			t.Errorf("%q: got %v, want %q", in, err, want)
 +		}
 +	}
-+	return false
 +}
-diff --git a/internal/domain/listing_test.go b/internal/domain/listing_test.go
+diff --git a/internal/storage/backup.go b/internal/storage/backup.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/domain/listing_test.go
-@@ -0,0 +1,103 @@
-+package domain
++++ b/internal/storage/backup.go
+@@ -0,0 +1,62 @@
++package storage
 +
 +import (
 +	"errors"
-+	"math"
++	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"strings"
++
++	"example.com/choirlib/internal/library"
++)
++
++const maxBackupsPerDay = 99
++
++// Backup copies the library file to a new file beside it that has the day in
++// its name, and returns that name.
++func (f *File) Backup(day library.Day) (string, error) {
++	data, err := os.ReadFile(f.path)
++	if err != nil {
++		return "", err
++	}
++	for n := 1; n <= maxBackupsPerDay; n++ {
++		name := f.backupName(day, n)
++		err := createFile(name, data)
++		if err == nil {
++			return name, nil
++		}
++		if !errors.Is(err, fs.ErrExist) {
++			return "", fmt.Errorf("backup: %w", err)
++		}
++	}
++	return "", fmt.Errorf("there are too many backups of %s already", day)
++}
++
++// backupName returns the name for the nth backup of a day.
++func (f *File) backupName(day library.Day, n int) string {
++	ext := filepath.Ext(f.path)
++	base := fmt.Sprintf("%s-%s", strings.TrimSuffix(f.path, ext), day)
++	if n == 1 {
++		return base + ext
++	}
++	return fmt.Sprintf("%s-%d%s", base, n, ext)
++}
++
++// createFile writes a new file. It fails if the file exists, and leaves no file
++// behind if it can't write all of it.
++func createFile(name string, data []byte) (err error) {
++	file, err := os.OpenFile(filepath.Clean(name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	if err != nil {
++		return err
++	}
++	defer func() {
++		if err = errors.Join(err, file.Close()); err != nil {
++			err = errors.Join(err, os.Remove(name))
++		}
++	}()
++	if _, err := file.Write(data); err != nil {
++		return err
++	}
++	return file.Sync()
++}
+diff --git a/internal/storage/backup_test.go b/internal/storage/backup_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/storage/backup_test.go
+@@ -0,0 +1,47 @@
++package storage
++
++import (
++	"os"
++	"path/filepath"
 +	"testing"
 +)
 +
-+func newBudget(t *testing.T, files int, bytes int64) Budget {
-+	t.Helper()
-+	b, err := NewBudget(files, bytes)
-+	if err != nil {
++func TestBackup(t *testing.T) {
++	dir := t.TempDir()
++	f := Open(filepath.Join(dir, "lib.json"), 0)
++	if _, err := f.Backup("2026-01-10"); err == nil {
++		t.Error("backed up a file that does not exist")
++	}
++	for i, want := range []string{"lib-2026-01-10.json", "lib-2026-01-10-2.json", "lib-2026-01-10-3.json"} {
++		content := []byte{byte('a' + i)}
++		if err := os.WriteFile(filepath.Join(dir, "lib.json"), content, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		name, err := f.Backup("2026-01-10")
++		if err != nil || filepath.Base(name) != want {
++			t.Fatalf("got %s, %v, want %s", name, err, want)
++		}
++		if got, err := os.ReadFile(name); err != nil || string(got) != string(content) {
++			t.Errorf("%s contains %q, %v", name, got, err)
++		}
++	}
++}
++
++func TestBackupsOfOneDay(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "lib.json")
++	if err := os.WriteFile(path, []byte("new"), 0o600); err != nil {
 +		t.Fatal(err)
 +	}
-+	return b
-+}
-+
-+func TestBudgetAdd(t *testing.T) {
-+	for name, tc := range map[string]struct {
-+		files  int
-+		bytes  int64
-+		sizes  []int64
-+		tooBig bool
-+	}{
-+		"exactly the file limit":   {2, 0, []int64{1, 1}, false},
-+		"exactly the byte limit":   {0, 10, []int64{4, 6}, false},
-+		"one byte over":            {0, 10, []int64{4, 7}, true},
-+		"empty object at capacity": {0, 10, []int64{10, 0}, false},
-+		"no limits":                {0, 0, []int64{1 << 40, 1 << 40}, false},
-+		"total overflows":          {0, 0, []int64{math.MaxInt64, 1}, true},
-+	} {
-+		t.Run(name, func(t *testing.T) {
-+			b := newBudget(t, tc.files, tc.bytes)
-+			var err error
-+			for i, size := range tc.sizes {
-+				if err != nil {
-+					t.Fatalf("object %d refused: %v", i-1, err)
-+				}
-+				b, err = b.Add(Object{Key: "k", Size: size})
-+			}
-+			if errors.Is(err, ErrTooLarge) != tc.tooBig || !tc.tooBig && err != nil {
-+				t.Errorf("last Add: %v, want too large %t", err, tc.tooBig)
-+			}
-+		})
-+	}
-+}
-+
-+func TestBudgetAddLeavesTheReceiverAlone(t *testing.T) {
-+	b := newBudget(t, 1, 0)
-+	for range 2 {
-+		if _, err := b.Add(Object{Key: "k"}); err != nil {
-+			t.Fatal(err)
++	f := Open(path, 0)
++	for n := 1; n <= 99; n++ {
++		if _, err := f.Backup("2026-01-10"); err != nil {
++			t.Fatalf("backup %d: %v", n, err)
 +		}
 +	}
-+}
-+
-+func TestBudgetRejectsNegatives(t *testing.T) {
-+	if _, err := NewBudget(-1, 0); err == nil {
-+		t.Error("negative file limit accepted")
++	if name, err := f.Backup("2026-01-10"); err == nil {
++		t.Errorf("backup 100 is %s", name)
 +	}
-+	if _, err := NewBudget(0, -1); err == nil {
-+		t.Error("negative byte limit accepted")
++	if _, err := f.Backup("2026-01-11"); err != nil {
++		t.Error(err)
 +	}
-+	if _, err := newBudget(t, 0, 0).Add(Object{Key: "k", Size: -1}); err == nil || errors.Is(err, ErrTooLarge) {
-+		t.Errorf("negative size: %v", err)
-+	}
-+}
-+
-+func TestExtFilterMatch(t *testing.T) {
-+	for _, tc := range []struct {
-+		list, key string
-+		want      bool
-+	}{
-+		{"", "anything", true},
-+		{"go,md", "a/b.go", true},
-+		{"go, .MD", "a/README.md", true},
-+		{"go", "a/B.GO", true},
-+		{"go", "a.go/b.txt", false},
-+		{"go", "a.go/", false},
-+		{"go", "cargo", false},
-+		{"env", "conf/.env", false},
-+		{"env", "conf/prod.env", true},
-+		{"gz", "x.tar.gz", true},
-+		{"tar.gz", "x.tar.gz", true},
-+		{"tar.gz", "x.gz", false},
-+	} {
-+		f, err := ParseExtFilter(tc.list)
-+		if err != nil {
-+			t.Fatal(err)
-+		}
-+		if got := f.Match(tc.key); got != tc.want {
-+			t.Errorf("filter %q, key %q: %t", tc.list, tc.key, got)
-+		}
-+	}
-+}
-+
-+func TestParseExtFilterRejects(t *testing.T) {
-+	for _, list := range []string{",", "go,", ".", "..go", "a/b"} {
-+		if _, err := ParseExtFilter(list); err == nil {
-+			t.Errorf("ParseExtFilter(%q) succeeded", list)
-+		}
-+	}
-+}
-diff --git a/internal/domain/page.go b/internal/domain/page.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/page.go
-@@ -0,0 +1,8 @@
-+package domain
-+
-+// Page is one answer of a listing. Next is the cursor of the page that
-+// follows, or empty on the last page.
-+type Page struct {
-+	Objects []Object
-+	Next    string
 +}

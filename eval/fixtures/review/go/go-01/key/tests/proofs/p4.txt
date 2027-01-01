@@ -1,40 +1,22 @@
-package store
+package sheet
 
 import (
-	"io"
-	"net/http"
 	"strings"
 	"testing"
 )
 
-type proofBody struct {
-	io.Reader
-	closed bool
-}
-
-func (b *proofBody) Close() error { b.closed = true; return nil }
-
-type proofTransport struct {
-	code int
-	body *proofBody
-}
-
-func (p proofTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	return &http.Response{StatusCode: p.code, Status: http.StatusText(p.code), Body: p.body, Header: http.Header{}, Request: r}, nil
-}
-
-func TestProofThePageReleasesEveryAnswer(t *testing.T) {
-	for _, code := range []int{200, 401, 404, 500} {
-		body := &proofBody{Reader: strings.NewReader(`{"objects":[]}`)}
-		client, err := New("http://store.invalid", "", &http.Client{Transport: proofTransport{code, body}})
+// A cell without a number is no count. Refusing the row and leaving the piece
+// out are both fine.
+func TestProofBlankCellIsNoCount(t *testing.T) {
+	for _, in := range []string{"piece,counted\nP001,\n", "piece,counted\nP002,3\nP001,  \n"} {
+		counts, err := Counts(strings.NewReader(in))
 		if err != nil {
-			t.Fatal(err)
+			continue
 		}
-		if _, err := client.Page(t.Context(), "photos", ""); (err == nil) != (code == 200) {
-			t.Errorf("status %d: %v", code, err)
-		}
-		if !body.closed {
-			t.Errorf("status %d: the body stays open", code)
+		for _, c := range counts {
+			if c.PieceID == "P001" {
+				t.Errorf("%q: a blank cell became a count of %d", in, c.Copies)
+			}
 		}
 	}
 }

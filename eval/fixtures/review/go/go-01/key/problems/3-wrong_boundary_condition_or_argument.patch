@@ -1,12 +1,12 @@
-diff --git a/internal/domain/budget.go b/internal/domain/budget.go
---- a/internal/domain/budget.go
-+++ b/internal/domain/budget.go
-@@ -30,7 +30,7 @@ func (b Budget) Add(o Object) (Budget, error) {
- 	if o.Size < 0 {
- 		return b, fmt.Errorf("object %q has a negative size %d", o.Key, o.Size)
+diff --git a/internal/storage/storage.go b/internal/storage/storage.go
+--- a/internal/storage/storage.go
++++ b/internal/storage/storage.go
+@@ -84,7 +84,7 @@ func (f *File) lock() (unlock func() error, err error) {
+ // writeFile replaces path in one step, so that readers see the old or the new
+ // content but never half of it.
+ func writeFile(path string, data []byte) (err error) {
+-	tmp, err := os.CreateTemp(filepath.Dir(path), ".choirlib-*")
++	tmp, err := os.CreateTemp("", ".choirlib-*")
+ 	if err != nil {
+ 		return err
  	}
--	if b.maxFiles > 0 && b.files >= b.maxFiles {
-+	if b.maxFiles > 0 && b.files > b.maxFiles {
- 		return b, fmt.Errorf("%w: more than %d objects", ErrTooLarge, b.maxFiles)
- 	}
- 	limit := b.maxBytes

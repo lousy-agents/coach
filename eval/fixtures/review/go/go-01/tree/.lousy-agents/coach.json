@@ -8,52 +8,57 @@
     {
       "name": "command",
       "prefixes": [
-        "cmd"
+        "internal/command"
       ]
     },
     {
-      "name": "adapter",
+      "name": "files",
       "prefixes": [
-        "internal/adapter"
+        "internal/storage",
+        "internal/sheet"
       ]
     },
     {
-      "name": "app",
+      "name": "report",
       "prefixes": [
-        "internal/app"
+        "internal/report"
       ]
     },
     {
-      "name": "domain",
+      "name": "library",
       "prefixes": [
-        "internal/domain"
+        "internal/library"
       ]
     }
   ],
   "forbidden_imports": [
     {
-      "from": "adapter",
+      "from": "files",
       "to": "command"
     },
     {
-      "from": "app",
+      "from": "files",
+      "to": "report"
+    },
+    {
+      "from": "report",
       "to": "command"
     },
     {
-      "from": "app",
-      "to": "adapter"
+      "from": "report",
+      "to": "files"
     },
     {
-      "from": "domain",
+      "from": "library",
       "to": "command"
     },
     {
-      "from": "domain",
-      "to": "adapter"
+      "from": "library",
+      "to": "files"
     },
     {
-      "from": "domain",
-      "to": "app"
+      "from": "library",
+      "to": "report"
     }
   ]
 }

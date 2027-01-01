@@ -1,17 +1,28 @@
-diff --git a/internal/adapter/statefile/store.go b/internal/adapter/statefile/store.go
---- a/internal/adapter/statefile/store.go
-+++ b/internal/adapter/statefile/store.go
-@@ -80,11 +80,11 @@ func (s *Store) Save(snap domain.Snapshot) error {
- 	if err != nil {
- 		return fmt.Errorf("encode state: %w", err)
+diff --git a/internal/timing/load.go b/internal/timing/load.go
+--- a/internal/timing/load.go
++++ b/internal/timing/load.go
+@@ -27,6 +27,7 @@ func Load(files fs.FS) (*race.Race, error) {
  	}
--	s.mu.Lock()
--	defer s.mu.Unlock()
- 	if snap.Revision < s.saved {
- 		return nil
+ 	reads := make([]map[int]time.Duration, len(course))
+ 	errs := make([]error, len(course))
++	failed := 0
+ 	var wg sync.WaitGroup
+ 	for i, gate := range course {
+ 		keep := earliest
+@@ -37,11 +38,14 @@ func Load(files fs.FS) (*race.Race, error) {
+ 			reads[i], errs[i] = readFile(files, gate.File, func(r io.Reader) (map[int]time.Duration, error) {
+ 				return parseReads(r, keep)
+ 			})
++			if errs[i] != nil {
++				failed++
++			}
+ 		})
  	}
-+	s.mu.Lock()
-+	defer s.mu.Unlock()
- 	if err := s.replace(append(data, '\n')); err != nil {
- 		return fmt.Errorf("save state: %w", err)
+ 	wg.Wait()
+-	if err := errors.Join(errs...); err != nil {
+-		return nil, err
++	if failed > 0 {
++		return nil, fmt.Errorf("%d of %d gates: %w", failed, len(course), errors.Join(errs...))
  	}
+ 	return race.New(course, runners, reads), nil
+ }

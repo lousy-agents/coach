@@ -1,8 +1,8 @@
-# stockroom
+# choirlib
 
-A command that reports what a storage bucket holds.
+A command that keeps the sheet music library of a choir.
 
-Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code.
+Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code. [README.md](README.md) says what the program does.
 
 - Run the tests with `go test ./...`, and check the code with `go vet ./...`.
 - The program uses Go's standard library only. Add no dependency.

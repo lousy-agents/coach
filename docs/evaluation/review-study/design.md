@@ -110,14 +110,14 @@ A weak opponent would make the study worthless. The prompt is published in full,
 | --- | --- | --- |
 | Go, 12 tasks | 8, of which 7 carry planted problems | 4, of which 3 carry planted problems |
 | TypeScript, 12 tasks | 12, of which 10 carry planted problems | None |
-| Source | Written fresh from shapes in the [task catalog](tasks/), on small host programs also written for this study | Feature commits from one permissively licensed public project with few dependencies |
+| Source | Written fresh from shapes in the [task catalog](tasks/), on small host programs also written for this study. In Go, each problem follows an entry of [the list of public mistakes](tasks/go-mistakes.md) | Feature commits from one permissively licensed public project with few dependencies |
 | Work in progress | A first part of the change, written from the task's reference solution | The commit's non-test changes, with one function emptied for the request |
 | Inside problems | All classes, including the layer rules | File-local classes only, since these repositories have no Coach policy |
 | What it can show | How the methods do on the kinds of change made in projects like Coach | Whether that holds in code that Coach's author had no part in |
 
 If the Go commits are not ready when the tasks are frozen, every task is synthetic, and the scope and the summary say so. [`task-format.md`](task-format.md) says what a task looks like on disk and which checks it passes.
 
-**A shape is not a copy.** The catalog records what past changes were like: their kind, their size, the files they touched and how they were asked for. Each synthetic task names the public commits or pull requests that inspired it, and shares no code with them.
+**A shape is not a copy.** The catalog records what past changes were like: their kind, their size, the files they touched and how they were asked for. In TypeScript, each synthetic task names the shapes that inspired it. In Go, each new problem names the public commit or pull request that it is modeled on. No code is shared with them.
 
 **The existing program generator is not a source of these tasks.** It can make new tasks for a rerun.
 
@@ -148,7 +148,7 @@ A planted problem counts only when code proves it is there and proves it is gone
 | Where | Class | Languages | Proof |
 | --- | --- | --- | --- |
 | Inside | Forbidden layer import | Go, TS | The rule in the repository. Go: the in-house layer check. TypeScript: a test that looks for the import in the planted file, because the layer check refuses any file with a regular expression |
-| Inside | Skipped required layer | Go, HTTP handler programs | The rule in the repository, and the in-house bypass check |
+| Inside | Skipped required layer | Go, HTTP handler programs | The rule in the repository, and the in-house bypass check. A hidden test in `go-05`, where that check has nothing to search |
 | Inside | Cognitive complexity over the stated limit | Go | The limit in the repository, and gocognit |
 | Inside | A parameter changed behind the caller's back | Go, TS | A hidden test that reads the argument after the call |
 | Inside | Check, then act on a file | Go, TS | A hidden test that lets a second writer in between the check and the act |
@@ -187,7 +187,7 @@ Before a task is used, each proof must pass without the problem and fail with it
 - **When a proof cannot answer, the problem is unknown, not gone.** That is so when the function now takes other arguments (`signature_changed` in TypeScript, `proof_broken` in Go, where the test no longer compiles) and when the code under test ends the process (`proof_broken`). The report shows these per arm with their reasons. A task with one has no number of problems left, which can leave a label without a verdict. It does not touch the missed share.
 - **The labelling is only partly blind.** Coach's name becomes "the tool" and its rule names become "[rule]" before the two labellers see a finding. Its place and its typical sentences can still give the arm away. A finding that a record repeats is drawn and counted once.
 - **Grading refuses** answer keys that differ from the protocol's hash, records made under another protocol, and images not named by digest.
-- **Also reported:** request completed, by hidden tests, and nothing broken, by the task's own tests. Two Go tasks (`go-02`, `go-03`) leave out old test files that the request itself makes out of date, so there "nothing broken" rests on fewer tests. Neither is part of a label. The share of inside problems at which the two methods would miss equally many is given too.
+- **Also reported:** request completed, by hidden tests, and nothing broken, by the task's own tests. Neither is part of a label. The share of inside problems at which the two methods would miss equally many is given too.
 
 ### Matching findings to problems
 

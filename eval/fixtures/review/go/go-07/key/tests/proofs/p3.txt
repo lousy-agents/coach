@@ -1,42 +1,27 @@
-package folder
+package plan
 
 import (
-	"os"
-	"path/filepath"
-	"runtime/debug"
-	"strings"
 	"testing"
+	"time"
+
+	"example.com/canteen/internal/food"
+	"example.com/canteen/internal/pantry"
 )
 
-func TestProofARefusedFileIsClosed(t *testing.T) {
-	// The collector would close forgotten files.
-	defer debug.SetGCPercent(debug.SetGCPercent(-1))
-	dir := t.TempDir()
-	for name, text := range map[string]string{"large": strings.Repeat("x", 50), "small": "x"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
-			t.Fatal(err)
+func TestProofFirstNeededComesFirst(t *testing.T) {
+	day := time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
+	meal := func(n int, item string) Meal {
+		return Meal{Day: day.AddDate(0, 0, n), Portions: 1, Recipe: food.Recipe{Serves: 1, Ingredients: []food.Ingredient{
+			{Name: item, Amount: food.Amount{Kind: food.Weight, Milli: 1000}},
+		}}}
+	}
+	got := Shopping([]Meal{meal(0, "yams"), meal(1, "milk"), meal(2, "apples")}, pantry.NewStock(nil), pantry.Packs{})
+	if len(got) != 3 {
+		t.Fatalf("got %+v", got)
+	}
+	for i, want := range []string{"yams", "milk", "apples"} {
+		if got[i].Item.Name != want {
+			t.Errorf("place %d is for %s, needed on %s, want %s", i+1, got[i].Item.Name, got[i].By.Format(time.DateOnly), want)
 		}
-	}
-	reader, err := Open(dir, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reader.Close()
-	opened := func() int {
-		entries, err := os.ReadDir("/proc/self/fd")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return len(entries)
-	}
-	_, _ = reader.load("small")
-	before := opened()
-	for range 40 {
-		for _, name := range []string{"large", "small", ".", "none"} {
-			_, _ = reader.load(name)
-		}
-	}
-	if after := opened(); after > before+5 {
-		t.Errorf("%d files were open before and %d after", before, after)
 	}
 }

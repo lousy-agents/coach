@@ -1,653 +1,150 @@
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -15,8 +15,16 @@ A settings file:
-       ]
-     }
+@@ -6,8 +6,15 @@ file for each visit to a site; birdcount reads a folder with all of them.
+     birdcount species [-site SITE] DIR   species with their highest counts
+     birdcount sites DIR                  sites with their visits
+     birdcount export DIR FILE            all counts as CSV
++    birdcount compare [-least N] [-csv FILE] DIR WINTER WINTER
++                                         how species did between two winters
  
-+`quiet_hours` names the part of the day in which nothing is watered, such as
-+`"22:00-06:00"`. It includes its start and not its end, and may cross midnight.
-+Set it next to `site` for every zone, or in a zone to replace the value of the
-+site there. A run that would water during quiet hours is left out of the plan.
+-`export` never replaces a file that exists.
++A winter is written as `2025/26` and lasts from October to March. `compare` uses
++only sites that were visited in both winters. A change of a quarter or more is
++an increase or a decline, but species with fewer than 10 birds (or `-least`) in
++both winters get no verdict. `-csv` also saves the table.
 +
-+`greenhouse check` prints one line for every key that cannot be used.
-+
- `pump_litres_per_minute` may be left out; the plan then does not compare the
--flow with the pump. Every other key is required.
-+flow with the pump. Every key but
-+these two is required.
++`export` never replaces a file that exists, and neither does `-csv`.
  
- Exit status: 0 on success, 1 when the work could not be done, 2 for a wrong
- command line.
-diff --git a/cmd/greenhouse/main.go b/cmd/greenhouse/main.go
---- a/cmd/greenhouse/main.go
-+++ b/cmd/greenhouse/main.go
-@@ -78,11 +78,17 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
- 	if err := checkUsage(flags.Args(), *path); err != nil {
- 		return misused(stderr, "check", err)
- 	}
--	zones, err := app.NewChecker(settingsfile.Files{}).Check(*path)
-+	result, err := app.NewChecker(settingsfile.Files{}).Check(*path)
- 	if err != nil {
- 		return fail(stderr, err)
- 	}
--	if _, err := fmt.Fprintf(stdout, "%s is in order, zones: %d\n", *path, zones); err != nil {
-+	if len(result.Faults) > 0 {
-+		if err := textout.Faults(stdout, result.Faults); err != nil {
-+			return fail(stderr, err)
-+		}
-+		return exitFailed
-+	}
-+	if _, err := fmt.Fprintf(stdout, "%s is in order, zones: %d\n", *path, result.Zones); err != nil {
- 		return fail(stderr, err)
- 	}
- 	return exitOK
-diff --git a/cmd/greenhouse/main_test.go b/cmd/greenhouse/main_test.go
---- a/cmd/greenhouse/main_test.go
-+++ b/cmd/greenhouse/main_test.go
-@@ -78,6 +78,17 @@ func TestExitStatus(t *testing.T) {
- 	}
- }
+ A list is a file that ends in `.txt`, at any depth below DIR:
  
-+func TestCheckPrintsEveryBadKey(t *testing.T) {
-+	text := strings.Replace(site, `"zones"`, `"quiet_hours": "", "zones"`, 1)
-+	text = strings.Replace(text, `"minutes": 10`, `"minutes": 0`, 1)
-+	var stdout, stderr bytes.Buffer
-+	code := run([]string{"check", "--settings", settingsFile(t, text)}, &stdout, &stderr)
-+	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
-+	if code != 1 || len(lines) != 2 || !strings.HasPrefix(lines[0], "quiet_hours: ") || !strings.HasPrefix(lines[1], "zones[1].minutes: ") {
-+		t.Fatalf("exit %d, output:\n%s%s", code, stdout.String(), stderr.String())
-+	}
-+}
-+
- type brokenWriter struct{}
- 
- func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("disk full") }
-diff --git a/internal/adapter/settingsfile/inspect.go b/internal/adapter/settingsfile/inspect.go
+diff --git a/cmd/birdcount/compare.go b/cmd/birdcount/compare.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/adapter/settingsfile/inspect.go
-@@ -0,0 +1,128 @@
-+package settingsfile
++++ b/cmd/birdcount/compare.go
+@@ -0,0 +1,72 @@
++package main
++
++import (
++	"context"
++	"errors"
++	"flag"
++	"fmt"
++	"io"
++	"strings"
++
++	"example.com/birdcount/internal/checklist"
++	"example.com/birdcount/internal/output"
++	"example.com/birdcount/internal/tally"
++)
++
++func compare(ctx context.Context, args []string, out io.Writer) error {
++	flags := flag.NewFlagSet("compare", flag.ContinueOnError)
++	least := flags.Int("least", 10, "birds that a species needs in one of the winters for a verdict")
++	file := flags.String("csv", "", "also save the table as CSV")
++	if err := parseArgs(flags, args, 3); err != nil {
++		return err
++	}
++	older, newer, err := parseWinters(flags.Arg(1), flags.Arg(2))
++	if err != nil {
++		return fmt.Errorf("compare: %w; %w", err, errUsage)
++	}
++	before, after := tally.New(), tally.New()
++	err = scan(ctx, flags.Arg(0), func(l checklist.List) error {
++		switch {
++		case older.Contains(l.Date):
++			before.Add(l)
++		case newer.Contains(l.Date):
++			after.Add(l)
++		}
++		return nil
++	})
++	if err != nil {
++		return err
++	}
++	c := tally.Compare(before, after, *least)
++	if c.Sites == 0 {
++		return fmt.Errorf("no site was visited in both %s and %s", older, newer)
++	}
++	table := output.Trends(older.String(), newer.String(), c.Trends)
++	if *file != "" {
++		if err := table.SaveCSV(*file); err != nil {
++			return fmt.Errorf("compare: %w", err)
++		}
++	}
++	if err := table.Print(out); err != nil {
++		return err
++	}
++	text := fmt.Sprintf("%s\nsites visited in both winters: %d\n", output.Summary(c.Trends), c.Sites)
++	if len(c.LeftOut) > 0 {
++		text += "left out: " + strings.Join(c.LeftOut, ", ") + "\n"
++	}
++	_, err = io.WriteString(out, text)
++	return err
++}
++
++func parseWinters(first, second string) (older, newer checklist.Season, err error) {
++	if older, err = checklist.ParseSeason(first); err != nil {
++		return older, newer, err
++	}
++	if newer, err = checklist.ParseSeason(second); err != nil {
++		return older, newer, err
++	}
++	if !older.Before(newer) {
++		return older, newer, errors.New("the earlier winter comes first")
++	}
++	return older, newer, nil
++}
+diff --git a/cmd/birdcount/compare_test.go b/cmd/birdcount/compare_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/birdcount/compare_test.go
+@@ -0,0 +1,27 @@
++package main
 +
 +import (
 +	"bytes"
-+	"encoding/json"
 +	"errors"
-+	"fmt"
-+	"slices"
-+	"strings"
-+
-+	"example.com/greenhouse/internal/domain"
-+)
-+
-+// Inspect reads the settings file at path to its end and lists every key that
-+// Load would refuse. The settings are only complete if there are no faults. An
-+// error means that the file cannot be read as JSON at all.
-+func (Files) Inspect(path string) (domain.Settings, []domain.KeyError, error) {
-+	data, err := readLimited(path)
-+	if err != nil {
-+		return domain.Settings{}, nil, err
-+	}
-+	var whole json.RawMessage
-+	if err := json.Unmarshal(data, &whole); err != nil {
-+		return domain.Settings{}, nil, fmt.Errorf("read JSON: %w", err)
-+	}
-+	fields, errs := scanObject(whole, "", siteKeys)
-+	if fields == nil {
-+		return domain.Settings{}, nil, errors.Join(errs...)
-+	}
-+	settings, siteErrs := siteValues(fields)
-+	zones, zoneErrs := scanZones(fields)
-+	settings.Zones = zones
-+
-+	faults, err := keyErrors(slices.Concat(errs, siteErrs, zoneErrs))
-+	if err != nil {
-+		return domain.Settings{}, nil, err
-+	}
-+	return settings, withRuleFaults(faults, settings.Faults()), nil
-+}
-+
-+// scanZones returns a zone for every entry, so that the zones keep their place
-+// in the list. One that could not be read lacks the values with an error.
-+func scanZones(fields object) ([]domain.Zone, []error) {
-+	entries, err := listValue(fields, "", "zones")
-+	if err != nil {
-+		return nil, []error{err}
-+	}
-+	zones := make([]domain.Zone, len(entries))
-+	var errs []error
-+	for i, entry := range entries {
-+		at := fmt.Sprintf("zones[%d]", i)
-+		values, keyErrs := scanObject(entry, at, zoneKeys)
-+		errs = append(errs, keyErrs...)
-+		if values == nil {
-+			continue
-+		}
-+		zone, valueErrs := zoneValues(values, at)
-+		zones[i] = zone
-+		errs = append(errs, valueErrs...)
-+	}
-+	return zones, errs
-+}
-+
-+// scanObject does what decodeStrict does, but goes on after a key that is
-+// unknown or given twice. The object is nil if data does not hold one.
-+func scanObject(data json.RawMessage, at string, known []string) (object, []error) {
-+	decoder := json.NewDecoder(bytes.NewReader(data))
-+	opening, err := decoder.Token()
-+	if err != nil {
-+		return nil, []error{fmt.Errorf("read JSON: %w", err)}
-+	}
-+	if opening != json.Delim('{') {
-+		return nil, []error{&domain.KeyError{Key: place(at), Reason: "must be a JSON object"}}
-+	}
-+	fields := make(object, len(known))
-+	var errs []error
-+	for decoder.More() {
-+		key, value, err := nextField(decoder)
-+		if err != nil {
-+			return nil, []error{fmt.Errorf("read JSON: %w", err)}
-+		}
-+		_, twice := fields[key]
-+		switch {
-+		case !slices.Contains(known, key):
-+			errs = append(errs, &domain.KeyError{Key: join(at, key), Reason: "is not a key that can be set here"})
-+		case twice:
-+			errs = append(errs, &domain.KeyError{Key: join(at, key), Reason: "is given twice"})
-+		default:
-+			fields[key] = value
-+		}
-+	}
-+	return fields, errs
-+}
-+
-+// keyErrors keeps the first error of each key. It fails on an error that is not
-+// about a key.
-+func keyErrors(errs []error) ([]domain.KeyError, error) {
-+	faults := make([]domain.KeyError, 0, len(errs))
-+	seen := make(map[string]bool, len(errs))
-+	for _, err := range errs {
-+		var fault *domain.KeyError
-+		if !errors.As(err, &fault) {
-+			return nil, err
-+		}
-+		if !seen[fault.Key] {
-+			seen[fault.Key] = true
-+			faults = append(faults, *fault)
-+		}
-+	}
-+	return faults, nil
-+}
-+
-+// withRuleFaults adds the rules that are broken by values that could be read. A
-+// value that could not be read is zero and says nothing about the rules.
-+func withRuleFaults(unread, broken []domain.KeyError) []domain.KeyError {
-+	reported := make(map[string]bool, len(unread))
-+	for _, fault := range unread {
-+		reported[fault.Key] = true
-+	}
-+	all := slices.Clone(unread)
-+	for _, fault := range broken {
-+		parent, _, _ := strings.Cut(fault.Key, ".")
-+		if !reported[fault.Key] && !reported[parent] {
-+			all = append(all, fault)
-+		}
-+	}
-+	return all
-+}
-diff --git a/internal/adapter/settingsfile/inspect_test.go b/internal/adapter/settingsfile/inspect_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/settingsfile/inspect_test.go
-@@ -0,0 +1,53 @@
-+package settingsfile
-+
-+import (
-+	"slices"
 +	"testing"
 +)
 +
-+func TestInspectListsEveryKeyOnce(t *testing.T) {
-+	path := writeSettings(t, `{
-+  "site": "", "colour": "red", "quiet_hours": null,
-+  "zones": [
-+    {"name": "a", "litres_per_minute": 0, "minutes": "x", "first": "5am", "every_hours": 30, "quiet_hours": ""},
-+    7,
-+    {"name": "a", "name": "b", "nmae": 1, "minutes": 90, "litres_per_minute": 1, "first": "05:00", "every_hours": 1},
-+    {"name": "a", "litres_per_minute": 1, "minutes": 5, "first": "05:00", "every_hours": 1}
-+  ]
-+}`)
-+	_, faults, err := Files{}.Inspect(path)
-+	if err != nil {
++func TestCompare(t *testing.T) {
++	dir := folder(t, map[string]string{
++		"a.txt": "site: Weir\ndate: 2024-10-05\nMallard 12\n",
++		"b.txt": "site: Weir\ndate: 2025-12-06\nMallard 3\n",
++		"c.txt": "site: Weir\ndate: 2025-07-06\nMallard 300\n",
++	})
++	var out bytes.Buffer
++	if err := run(t.Context(), []string{"compare", dir, "2024/25", "2025/26"}, &out); err != nil {
 +		t.Fatal(err)
 +	}
-+	var got []string
-+	for _, fault := range faults {
-+		got = append(got, fault.Key)
++	want := "Species  2024/25  2025/26  Change  Trend\nMallard  12       3        -75%    decline\n" +
++		"1 species: 1 decline\nsites visited in both winters: 1\n"
++	if out.String() != want {
++		t.Errorf("got\n%s", out.String())
 +	}
-+	want := []string{
-+		"colour", "quiet_hours", "site",
-+		"zones[0].every_hours", "zones[0].first", "zones[0].litres_per_minute", "zones[0].minutes", "zones[0].quiet_hours",
-+		"zones[1]",
-+		"zones[2].minutes", "zones[2].name", "zones[2].nmae",
-+		"zones[3].name",
-+	}
-+	slices.Sort(got)
-+	if !slices.Equal(got, want) {
-+		t.Fatalf("keys = %q\nwant   %q", got, want)
++	if err := run(t.Context(), []string{"compare", dir, "2025/26", "2024/25"}, &out); !errors.Is(err, errUsage) {
++		t.Errorf("got %v", err)
 +	}
 +}
-+
-+func TestInspectAgreesWithLoadOnAGoodFile(t *testing.T) {
-+	path := writeSettings(t, goodFile)
-+	settings, faults, err := Files{}.Inspect(path)
-+	if err != nil || len(faults) != 0 || len(settings.Zones) != 1 {
-+		t.Fatalf("Inspect() = %+v, %v, %v", settings, faults, err)
-+	}
-+}
-+
-+func TestInspectFailsOnBrokenJSON(t *testing.T) {
-+	for _, text := range []string{``, `[]`, `{"site": `, goodFile + `{}`} {
-+		if _, _, err := (Files{}).Inspect(writeSettings(t, text)); err == nil {
-+			t.Errorf("Inspect(%s) did not fail", text)
-+		}
-+	}
-+}
-diff --git a/internal/adapter/settingsfile/load.go b/internal/adapter/settingsfile/load.go
---- a/internal/adapter/settingsfile/load.go
-+++ b/internal/adapter/settingsfile/load.go
-@@ -65,48 +65,3 @@ func readLimited(path string) ([]byte, error) {
+diff --git a/cmd/birdcount/main.go b/cmd/birdcount/main.go
+--- a/cmd/birdcount/main.go
++++ b/cmd/birdcount/main.go
+@@ -14,7 +14,7 @@ import (
+ 	"example.com/birdcount/internal/checklist"
+ )
+ 
+-var errUsage = errors.New("usage: birdcount species|sites|export [OPTIONS] DIR [FILE]")
++var errUsage = errors.New("usage: birdcount species|sites|export|compare [OPTIONS] DIR [ARGUMENTS]")
+ 
+ func main() {
+ 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+@@ -41,6 +41,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
+ 		return listSites(ctx, args[1:], out)
+ 	case "export":
+ 		return export(ctx, args[1:])
++	case "compare":
++		return compare(ctx, args[1:], out)
  	}
- 	return data, nil
+ 	return fmt.Errorf("unknown command %q; %w", args[0], errUsage)
  }
--
--// readSite reads the keys of the site itself, without its zones.
--func readSite(fields object) (domain.Settings, error) {
--	var settings domain.Settings
--	var err error
--	if settings.Site, err = textValue(fields, "", "site"); err != nil {
--		return domain.Settings{}, err
--	}
--	if _, present := fields["pump_litres_per_minute"]; present {
--		if settings.PumpLimit, err = wholeValue(fields, "", "pump_litres_per_minute"); err != nil {
--			return domain.Settings{}, err
--		}
--	}
--	if settings.QuietHours, err = windowValue(fields, "", "quiet_hours"); err != nil {
--		return domain.Settings{}, err
--	}
--	return settings, nil
--}
--
--func readZone(data []byte, at string) (domain.Zone, error) {
--	fields, err := decodeStrict(data, at, zoneKeys)
--	if err != nil {
--		return domain.Zone{}, err
--	}
--	var zone domain.Zone
--	if zone.Name, err = textValue(fields, at, "name"); err != nil {
--		return domain.Zone{}, err
--	}
--	if zone.LitresPerMinute, err = wholeValue(fields, at, "litres_per_minute"); err != nil {
--		return domain.Zone{}, err
--	}
--	if zone.Minutes, err = wholeValue(fields, at, "minutes"); err != nil {
--		return domain.Zone{}, err
--	}
--	if zone.First, err = clockValue(fields, at, "first"); err != nil {
--		return domain.Zone{}, err
--	}
--	if zone.EveryHours, err = wholeValue(fields, at, "every_hours"); err != nil {
--		return domain.Zone{}, err
--	}
--	if zone.QuietHours, err = windowValue(fields, at, "quiet_hours"); err != nil {
--		return domain.Zone{}, err
--	}
--	return zone, nil
--}
-diff --git a/internal/adapter/settingsfile/read.go b/internal/adapter/settingsfile/read.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/settingsfile/read.go
-@@ -0,0 +1,70 @@
-+package settingsfile
-+
-+import (
-+	"encoding/json"
-+
-+	"example.com/greenhouse/internal/domain"
-+)
-+
-+func readSite(fields object) (domain.Settings, error) {
-+	settings, errs := siteValues(fields)
-+	if len(errs) > 0 {
-+		return domain.Settings{}, errs[0]
-+	}
-+	return settings, nil
-+}
-+
-+func readZone(data json.RawMessage, at string) (domain.Zone, error) {
-+	fields, err := decodeStrict(data, at, zoneKeys)
-+	if err != nil {
-+		return domain.Zone{}, err
-+	}
-+	zone, errs := zoneValues(fields, at)
-+	if len(errs) > 0 {
-+		return domain.Zone{}, errs[0]
-+	}
-+	return zone, nil
-+}
-+
-+// siteValues reads the keys of the site itself, without its zones. It returns
-+// one error for each value that it could not read.
-+func siteValues(fields object) (domain.Settings, []error) {
-+	site, siteErr := textValue(fields, "", "site")
-+	quiet, quietErr := windowValue(fields, "", "quiet_hours")
-+	var limit int
-+	var limitErr error
-+	if _, present := fields["pump_litres_per_minute"]; present {
-+		limit, limitErr = wholeValue(fields, "", "pump_litres_per_minute")
-+	}
-+	return domain.Settings{Site: site, PumpLimit: limit, QuietHours: quiet}, failures(siteErr, limitErr, quietErr)
-+}
-+
-+// zoneValues reads the keys of one zone and returns one error for each value
-+// that it could not read.
-+func zoneValues(fields object, at string) (domain.Zone, []error) {
-+	name, nameErr := textValue(fields, at, "name")
-+	flow, flowErr := wholeValue(fields, at, "litres_per_minute")
-+	minutes, minutesErr := wholeValue(fields, at, "minutes")
-+	first, firstErr := clockValue(fields, at, "first")
-+	gap, gapErr := wholeValue(fields, at, "every_hours")
-+	quiet, quietErr := windowValue(fields, at, "quiet_hours")
-+	zone := domain.Zone{
-+		Name:            name,
-+		LitresPerMinute: flow,
-+		Minutes:         minutes,
-+		First:           first,
-+		EveryHours:      gap,
-+		QuietHours:      quiet,
-+	}
-+	return zone, failures(nameErr, flowErr, minutesErr, firstErr, gapErr, quietErr)
-+}
-+
-+func failures(results ...error) []error {
-+	var errs []error
-+	for _, err := range results {
-+		if err != nil {
-+			errs = append(errs, err)
-+		}
-+	}
-+	return errs
-+}
-diff --git a/internal/adapter/textout/faults.go b/internal/adapter/textout/faults.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/textout/faults.go
-@@ -0,0 +1,18 @@
-+package textout
-+
-+import (
-+	"fmt"
-+	"io"
-+
-+	"example.com/greenhouse/internal/domain"
-+)
-+
-+// Faults prints one line for each key that cannot be used.
-+func Faults(w io.Writer, faults []domain.KeyError) error {
-+	for i := range faults {
-+		if _, err := fmt.Fprintln(w, faults[i].Error()); err != nil {
-+			return err
-+		}
-+	}
-+	return nil
-+}
-diff --git a/internal/app/checker.go b/internal/app/checker.go
---- a/internal/app/checker.go
-+++ b/internal/app/checker.go
-@@ -1,21 +1,37 @@
- package app
- 
--import "fmt"
-+import (
-+	"fmt"
-+
-+	"example.com/greenhouse/internal/domain"
-+)
-+
-+// SettingsInspector reads the settings under a path and lists every key in them
-+// that cannot be used. An error means that the settings could not be read.
-+type SettingsInspector interface {
-+	Inspect(path string) (domain.Settings, []domain.KeyError, error)
-+}
-+
-+// CheckResult is what a check found.
-+type CheckResult struct {
-+	Zones  int
-+	Faults []domain.KeyError
-+}
- 
- // Checker tells whether a settings file can be used.
- type Checker struct {
--	settings SettingsSource
-+	settings SettingsInspector
- }
- 
--func NewChecker(settings SettingsSource) *Checker {
-+func NewChecker(settings SettingsInspector) *Checker {
- 	return &Checker{settings: settings}
- }
- 
--// Check returns the number of zones in a settings file that is in order.
--func (c *Checker) Check(path string) (int, error) {
--	settings, err := c.settings.Load(path)
-+// Check looks at the whole settings file and does not stop at the first fault.
-+func (c *Checker) Check(path string) (CheckResult, error) {
-+	settings, faults, err := c.settings.Inspect(path)
- 	if err != nil {
--		return 0, fmt.Errorf("check %s: %w", path, err)
-+		return CheckResult{}, fmt.Errorf("check %s: %w", path, err)
- 	}
--	return len(settings.Zones), nil
-+	return CheckResult{Zones: len(settings.Zones), Faults: faults}, nil
- }
-diff --git a/internal/app/planner.go b/internal/app/planner.go
---- a/internal/app/planner.go
-+++ b/internal/app/planner.go
-@@ -46,7 +46,10 @@ func (p *Planner) Plan(path, zone string) (DayPlan, error) {
- 			return DayPlan{}, err
- 		}
- 	}
--	runs := domain.PlanDay(settings)
-+	runs, err := domain.PlanDay(settings)
-+	if err != nil {
-+		return DayPlan{}, fmt.Errorf("plan the day: %w", err)
-+	}
- 	return DayPlan{
- 		Site:      settings.Site,
- 		Runs:      runs,
-diff --git a/internal/domain/plan.go b/internal/domain/plan.go
---- a/internal/domain/plan.go
-+++ b/internal/domain/plan.go
-@@ -22,22 +22,41 @@ type Peak struct {
- 	LitresPerMinute int
- }
- 
--// PlanDay lists the runs that start on one day, in the order they start.
--func PlanDay(s Settings) []Run {
-+// touches reports whether the valve is open at any moment of the window.
-+func (r Run) touches(w Window) bool {
-+	for minute := range r.Minutes {
-+		if w.Contains(r.Start + Clock(minute)) {
-+			return true
-+		}
-+	}
-+	return false
-+}
-+
-+// PlanDay lists the runs that start on one day, in the order they start. A run
-+// that would water during the quiet hours of its zone is left out.
-+func PlanDay(s Settings) ([]Run, error) {
- 	var runs []Run
--	for _, zone := range s.Zones {
--		for start := zone.First; start < DayMinutes; start += Clock(zone.EveryHours * 60) {
--			runs = append(runs, Run{
--				Zone:            zone.Name,
--				Start:           start,
--				Minutes:         zone.Minutes,
--				LitresPerMinute: zone.LitresPerMinute,
--			})
-+	for _, listed := range s.Zones {
-+		zone, err := ForZone(&s, listed.Name)
-+		if err != nil {
-+			return nil, err
- 		}
-+		runs = append(runs, zone.dayRuns()...)
- 	}
- 	slices.SortFunc(runs, func(a, b Run) int {
- 		return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.Zone, b.Zone))
- 	})
-+	return runs, nil
-+}
-+
-+func (z Zone) dayRuns() []Run {
-+	var runs []Run
-+	for start := z.First; start < DayMinutes; start += Clock(z.EveryHours * 60) {
-+		run := Run{Zone: z.Name, Start: start, Minutes: z.Minutes, LitresPerMinute: z.LitresPerMinute}
-+		if z.QuietHours == nil || !run.touches(*z.QuietHours) {
-+			runs = append(runs, run)
-+		}
-+	}
- 	return runs
- }
- 
-diff --git a/internal/domain/plan_test.go b/internal/domain/plan_test.go
---- a/internal/domain/plan_test.go
-+++ b/internal/domain/plan_test.go
-@@ -10,11 +10,42 @@ func TestPlanDayOrdersRunsByStartThenZone(t *testing.T) {
- 		{Name: "tomatoes", LitresPerMinute: 4, Minutes: 20, First: 6 * 60, EveryHours: 12},
- 		{Name: "basil", LitresPerMinute: 2, Minutes: 10, First: 6 * 60, EveryHours: 24},
- 	}}
-+	checkRuns(t, settings, "06:00 basil", "06:00 tomatoes", "18:00 tomatoes")
-+}
-+
-+func TestPlanDayLeavesOutRunsInQuietHours(t *testing.T) {
-+	settings := Settings{
-+		Site:       "north",
-+		QuietHours: &Window{Start: 22 * 60, End: 6 * 60},
-+		Zones: []Zone{
-+			// The run at 21:50 ends when the quiet hours of the site begin.
-+			{Name: "basil", LitresPerMinute: 2, Minutes: 10, First: 9*60 + 50, EveryHours: 12},
-+			// The run at 21:51 is still going then.
-+			{Name: "chard", LitresPerMinute: 2, Minutes: 10, First: 9*60 + 51, EveryHours: 12},
-+			{Name: "ferns", LitresPerMinute: 2, Minutes: 10, First: 0, EveryHours: 6,
-+				QuietHours: &Window{Start: 12 * 60, End: 13 * 60}},
-+		},
-+	}
-+	checkRuns(t, settings, "00:00 ferns", "06:00 ferns", "09:50 basil", "09:51 chard", "18:00 ferns", "21:50 basil")
-+}
-+
-+func TestPlanDayFollowsARunPastMidnight(t *testing.T) {
-+	settings := Settings{Site: "north", QuietHours: &Window{Start: 0, End: 60}, Zones: []Zone{
-+		{Name: "late", LitresPerMinute: 1, Minutes: 20, First: 23*60 + 50, EveryHours: 24},
-+	}}
-+	checkRuns(t, settings)
-+}
-+
-+func checkRuns(t *testing.T, settings Settings, want ...string) {
-+	t.Helper()
-+	runs, err := PlanDay(settings)
-+	if err != nil {
-+		t.Fatal(err)
-+	}
- 	var got []string
--	for _, run := range PlanDay(settings) {
-+	for _, run := range runs {
- 		got = append(got, run.Start.String()+" "+run.Zone)
- 	}
--	want := []string{"06:00 basil", "06:00 tomatoes", "18:00 tomatoes"}
- 	if !slices.Equal(got, want) {
- 		t.Fatalf("runs = %v, want %v", got, want)
- 	}
-diff --git a/internal/domain/settings.go b/internal/domain/settings.go
---- a/internal/domain/settings.go
-+++ b/internal/domain/settings.go
-@@ -42,43 +42,56 @@ func (e *KeyError) Error() string { return e.Key + ": " + e.Reason }
- 
- // Validate returns the first rule that the settings break.
- func (s Settings) Validate() error {
-+	if faults := s.Faults(); len(faults) > 0 {
-+		return &faults[0]
-+	}
-+	return nil
-+}
-+
-+// Faults returns every rule that the settings break, in the order of the file.
-+func (s Settings) Faults() []KeyError {
-+	var faults []KeyError
- 	if !printable(s.Site) {
--		return &KeyError{Key: "site", Reason: "must be a name in printable characters"}
-+		faults = append(faults, KeyError{Key: "site", Reason: "must be a name in printable characters"})
- 	}
- 	if s.PumpLimit < 0 {
--		return &KeyError{Key: "pump_litres_per_minute", Reason: "must not be negative"}
-+		faults = append(faults, KeyError{Key: "pump_litres_per_minute", Reason: "must not be negative"})
- 	}
- 	if len(s.Zones) == 0 {
--		return &KeyError{Key: "zones", Reason: "must list at least one zone"}
-+		faults = append(faults, KeyError{Key: "zones", Reason: "must list at least one zone"})
- 	}
- 	firstUse := make(map[string]int, len(s.Zones))
- 	for i, zone := range s.Zones {
- 		at := fmt.Sprintf("zones[%d]", i)
--		if err := zone.validate(at); err != nil {
--			return err
--		}
-+		faults = append(faults, zone.faults(at)...)
- 		if earlier, used := firstUse[zone.Name]; used {
--			return &KeyError{Key: at + ".name", Reason: fmt.Sprintf("%q is already the name of zones[%d]", zone.Name, earlier)}
-+			faults = append(faults, KeyError{Key: at + ".name", Reason: fmt.Sprintf("%q is already the name of zones[%d]", zone.Name, earlier)})
-+		} else if printable(zone.Name) {
-+			firstUse[zone.Name] = i
- 		}
--		firstUse[zone.Name] = i
- 	}
--	return nil
-+	return faults
- }
- 
--func (z Zone) validate(at string) error {
-+func (z Zone) faults(at string) []KeyError {
-+	var faults []KeyError
-+	if !printable(z.Name) {
-+		faults = append(faults, KeyError{Key: at + ".name", Reason: "must be a name in printable characters"})
-+	}
-+	if z.LitresPerMinute < 1 {
-+		faults = append(faults, KeyError{Key: at + ".litres_per_minute", Reason: "must be at least 1"})
-+	}
-+	knownGap := z.EveryHours >= 1 && z.EveryHours <= 24
- 	switch {
--	case !printable(z.Name):
--		return &KeyError{Key: at + ".name", Reason: "must be a name in printable characters"}
--	case z.LitresPerMinute < 1:
--		return &KeyError{Key: at + ".litres_per_minute", Reason: "must be at least 1"}
- 	case z.Minutes < 1 || z.Minutes > maxRunMinutes:
--		return &KeyError{Key: at + ".minutes", Reason: fmt.Sprintf("must be from 1 to %d", maxRunMinutes)}
--	case z.EveryHours < 1 || z.EveryHours > 24:
--		return &KeyError{Key: at + ".every_hours", Reason: "must be from 1 to 24"}
--	case z.Minutes >= z.EveryHours*60:
--		return &KeyError{Key: at + ".minutes", Reason: "must be shorter than the time between two runs"}
-+		faults = append(faults, KeyError{Key: at + ".minutes", Reason: fmt.Sprintf("must be from 1 to %d", maxRunMinutes)})
-+	case knownGap && z.Minutes >= z.EveryHours*60:
-+		faults = append(faults, KeyError{Key: at + ".minutes", Reason: "must be shorter than the time between two runs"})
- 	}
--	return nil
-+	if !knownGap {
-+		faults = append(faults, KeyError{Key: at + ".every_hours", Reason: "must be from 1 to 24"})
-+	}
-+	return faults
- }
- 
- // Only narrows the settings to one zone and keeps what the site says.

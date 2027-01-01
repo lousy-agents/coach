@@ -1,13 +1,25 @@
-Add `--fail-on <level>` so that CI can stop on a bad change: exit 3 when a change of that level or above is in the *new* timetable. Problems that exist only in the old one are printed and never change the exit status. Also add `--help` and `--version`. The comparison and the levels are done.
+# Finish the breaks for sponsors
 
-Details:
+The station has its first sponsors, who pay for some plays of a spot each day.
+airlog should put the spots into its plans and show whether everybody got what
+they paid for. Written so far: reading campaigns, choosing the spots of an hour,
+weaving breaks into the songs, counting the spots in the log, and the lines of the
+overview. Nobody calls them.
 
-- The levels are `info`, `minor`, `major` and `cancelled`, from the least to the most serious, written in lower case.
-- A sailing that runs in the old timetable and is withdrawn in the new one counts as a `major` change of the new timetable.
-- An unknown or empty level is a wrong command line: exit 2 before any file is read, with a message on standard error that names the bad level and the four that exist.
-- A timetable that cannot be read, or a history that cannot be kept, exits 1, never 0 or 3.
-- The output, on standard output and standard error, is the same with and without `--fail-on`. Without the flag a comparison exits 0 as before.
-- `--history` works together with `--fail-on`: the comparison is also kept when the exit status is 3.
-- `--help` prints the usage with all four flags (`--fail-on`, `--history`, `--help`, `--version`) on standard output and exits 0.
-- `--version` prints one line, `ferrytimes <version>`, on standard output and exits 0. The version is `dev` unless the build sets another one.
-- `--help` and `--version` need no files. Flags come before the two files, as today.
+- If the folder has a `spots.csv`, `plan` and `record` also show the spots, with
+  the id of the campaign after `ad:`, in the same form as songs:
+
+      14:00:00 20:00  S1       Blue Sky, Larks
+      14:20:00  0:30  ad:bakery Fresh rolls
+
+- The songs get the time of the hour that the spots leave. Everything together
+  still ends before the next hour begins.
+- `record` writes the spots to the log, and later plans of the day count them.
+  `played` still lists only songs.
+- The new command `airlog DIR spots DATE` prints a line for each campaign that
+  runs on that day, as `  1 of  2  bakery   Fresh rolls, 1 missing`. The last part
+  is left out when nothing is missing. It counts the whole day.
+- Without a `spots.csv`, plans are as before and `spots` prints nothing, with exit
+  code 0. A mistake in the file is exit code 1 for `plan`, `record` and `spots`,
+  and the message has the name of the file and the line. `record` writes nothing.
+- A wrong date for `spots` is exit code 2. Describe all this in the README.

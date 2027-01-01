@@ -1,6 +1,6 @@
 # Engineering rules
 
-1. `internal/app` does not import `internal/adapter`.
+1. `internal/render` does not import `internal/cli`. `internal/almanac` does not import `internal/cli` or `internal/render`. `internal/tide` does not import `internal/cli`, `internal/render` or `internal/almanac`.
 2. A function's cognitive complexity stays at 15 or below.
 3. A function does not change its arguments, unless its name or comment says so.
 4. A file is not checked first and used later. Open it and handle the error.

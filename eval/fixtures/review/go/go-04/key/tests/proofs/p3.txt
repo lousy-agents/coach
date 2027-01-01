@@ -1,11 +1,11 @@
-package report
+package pottery
 
 import "testing"
 
-func TestProofTextThatTurnsTheLineAroundIsEscaped(t *testing.T) {
-	for text, want := range map[string]string{"a\x1bb": `a\x1bb`, "a\u202eb": `a\u202eb`, "a\u2066b": `a\u2066b`} {
-		if shown := escapeControl(text); shown != want {
-			t.Errorf("%+q is shown as %+q, want %q", text, shown, want)
+func TestProofNumberOfShelvesThatIsNoNumber(t *testing.T) {
+	for _, text := range []string{"40x50x20 x3\n", "40x50x20 three\n"} {
+		if shelves, err := ParseKiln(text); err == nil {
+			t.Errorf("%q: no error, and a kiln with %d shelves", text, len(shelves))
 		}
 	}
 }

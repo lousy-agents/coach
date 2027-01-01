@@ -1,24 +1,24 @@
-A job whose program never exits hangs the whole run, and one that prints without end fills memory. Give every job a time limit and an output limit. When either is reached, stop the program at once, record which limit it was, and go on with the next job. The process runner and the limit types are in the tree; connect them to the job loop and add `--timeout` and `--max-output`.
+# Finish the passage planner
 
-Flags of `nightshift run`, given before the jobs file:
+Skippers ask us when they can leave for another harbour. Many harbours have a
+sill at the entrance, so a boat gets out and in only around high water. What is
+written: tables with a line `sill: 1.2`, the times at which a harbour is open for
+a draught, comparing such times, and the text of the answer. The command that
+puts it together is missing.
 
-- `--timeout DURATION`: time limit of each job, such as `90s`. Default `10m`.
-- `--max-output BYTES`: output limit of each job, standard output and standard error together. Default 1048576. Output of exactly the limit is accepted; one byte more is over it. A program over the limit is killed right away, not when its time is up.
-- `--journal FILE`: append the end of each job to FILE with the journal that is in the tree. Without the flag, no journal is written.
+Add `tidebook passage FROM TO DATE DURATION DRAUGHT`, for example
+`tidebook passage haliguen palais 2026-03-01 3h30m 1.8`.
 
-A limit that is zero, negative or not a number is a mistake in the command line: exit code 2, and no job runs.
-
-How a job ended is one line on stdout, in the order of the jobs, and the `outcome` in its journal line:
-
-| end of the job | stdout | `outcome` |
-| --- | --- | --- |
-| success | `name: ok` | `ok` |
-| the program exits with another code | `name: failed (exit 3)` | `failed` |
-| stopped at the time limit | `name: timeout` | `timeout` |
-| stopped at the output limit | `name: overrun` | `overrun` |
-| the program cannot start | `name: not-started (reason)` | `not-started` |
-| the run is cancelled during the job | `name: cancelled` | `cancelled` |
-
-When the run is cancelled (SIGINT or SIGTERM), stop the job that is running at once, record it as cancelled and not as a timeout, and start no other job.
-
-The exit codes stay as they are: 0 when every job succeeded, 1 when a job did not, 2 for a wrong command line or jobs file, 3 when the run was interrupted.
+- It lists when the boat can leave FROM on that day so that it can also get into
+  TO when it arrives, DURATION later. Arrival may be on a later day.
+- The first line names the passage, as in
+  `Port Haliguen to Le Palais, 2026-03-01, 3h30m under way, draught 1.80 m`.
+- Each following line is one stretch of time, such as
+  `leave 03:00 to 07:00, arrive 05:00 to 09:00`. Times after the day itself get
+  the number of days: a stretch to the end of the day is `22:00 to 00:00+1`.
+- If there is none, the second line is `no time to leave on this day`, exit code 0.
+- A harbour without a sill is always open and needs no table for these days.
+- Nothing on standard output and exit code 2 if DURATION isn't a whole number of
+  minutes from 1m to 168h or DRAUGHT isn't a number above 0 and up to 20, and
+  exit code 1 if a harbour is unknown or a table with a sill doesn't cover the time.
+- Describe the command and the line `sill` in the README.

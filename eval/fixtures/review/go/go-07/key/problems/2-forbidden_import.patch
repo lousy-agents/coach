@@ -1,30 +1,52 @@
-diff --git a/internal/app/limit.go b/internal/app/limit.go
---- a/internal/app/limit.go
-+++ b/internal/app/limit.go
-@@ -1,12 +1,13 @@
- package app
+diff --git a/internal/files/pantry.go b/internal/files/pantry.go
+--- a/internal/files/pantry.go
++++ b/internal/files/pantry.go
+@@ -7,6 +7,7 @@ import (
+ 	"strings"
+ 	"time"
  
--import "fmt"
-+import (
-+	"fmt"
- 
--const (
--	defaultLimit = 1 << 20
--	highestLimit = 1 << 30
-+	"example.com/readingroom/internal/adapter/folder"
++	"example.com/canteen/internal/food"
+ 	"example.com/canteen/internal/pantry"
  )
  
-+const highestLimit = 1 << 30
+@@ -46,6 +47,17 @@ func parseBatch(line string) (pantry.Batch, error) {
+ 	return b, nil
+ }
+ 
++// BatchLine is a batch in the form of its line in pantry.txt.
++type BatchLine pantry.Batch
 +
- // ReadLimit returns the size of the largest file to read, in bytes, for a
- // number that someone wrote in the settings. Zero stands for the usual size.
- func ReadLimit(asked int64) (int64, error) {
-@@ -14,7 +15,7 @@ func ReadLimit(asked int64) (int64, error) {
- 		return 0, fmt.Errorf("a size limit of %d bytes is not from 1 to %d", asked, highestLimit)
++func (l BatchLine) String() string {
++	line := fmt.Sprintf("%s %s", food.Amount{Kind: l.Item.Kind, Milli: l.Milli}, l.Item.Name)
++	if !l.Until.IsZero() {
++		line += " until " + l.Until.Format(time.DateOnly)
++	}
++	return line
++}
++
+ // Packs reads the packs that the shops sell, such as "5 kg carrots". Without the
+ // file, everything is sold in any amount.
+ func Packs(kitchen fs.FS) (pantry.Packs, error) {
+diff --git a/internal/output/shopping.go b/internal/output/shopping.go
+--- a/internal/output/shopping.go
++++ b/internal/output/shopping.go
+@@ -3,8 +3,8 @@ package output
+ import (
+ 	"fmt"
+ 	"strings"
+-	"time"
+ 
++	"example.com/canteen/internal/files"
+ 	"example.com/canteen/internal/food"
+ 	"example.com/canteen/internal/pantry"
+ )
+@@ -30,8 +30,7 @@ func Purchases(purchases []pantry.Purchase) string {
+ func Waste(batches []pantry.Batch) string {
+ 	var b strings.Builder
+ 	for _, batch := range batches {
+-		amount := food.Amount{Kind: batch.Item.Kind, Milli: batch.Milli}
+-		fmt.Fprintf(&b, "not used: %s %s until %s\n", amount, batch.Item.Name, batch.Until.Format(time.DateOnly))
++		fmt.Fprintf(&b, "not used: %s\n", files.BatchLine(batch))
  	}
- 	if asked == 0 {
--		return defaultLimit, nil
-+		return folder.DefaultLimit, nil
- 	}
- 	return asked, nil
+ 	return b.String()
  }

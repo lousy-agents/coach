@@ -1,7 +1,7 @@
 # Engineering rules
 
-1. `internal/app` does not import `internal/httpapi`.
-2. A request handler reaches `internal/archive` only through `internal/app`.
+1. `internal/records` does not import `internal/web`. `internal/practice` does not import `internal/web` or `internal/records`.
+2. A request handler reaches `internal/records` only through `internal/practice`.
 3. A function's cognitive complexity stays at 15 or below.
 4. A function does not change its arguments, unless its name or comment says so.
 5. A file is not checked first and used later. Open it and handle the error.

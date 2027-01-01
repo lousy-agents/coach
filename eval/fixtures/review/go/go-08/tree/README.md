@@ -1,18 +1,24 @@
-# ferrytimes
+# airlog
 
-Compares two ferry timetables and prints what changed.
+airlog fills the hours of a small radio station with music and remembers what was
+on the air.
 
-    ferrytimes summer.csv autumn.csv
-    ferrytimes --history changes/ summer.csv autumn.csv
+    airlog DIR songs [WORD...]     songs that contain all words
+    airlog DIR plan DATE HOUR      a plan for an hour, such as 2026-05-04 14
+    airlog DIR record DATE HOUR    the same plan, which then counts as played
+    airlog DIR played FROM TO      how often each song was played on some days
 
-A timetable is a CSV file with this header, one sailing per line:
+DIR is the folder of the station. Its `songs.csv` has the columns id, title,
+artist and length, with lengths such as `3:45`. What was played is in `log/`, with
+a folder for each day and a file for each hour.
 
-    route,sailing,departs,arrives,status
-    Oban-Craignure,101,07:30,08:16,running
+A plan takes the songs that were not on the air for the longest time. It keeps to
+these rules:
 
-The status is `running` or `cancelled`. An arrival before the departure is on
-the next day. With `--history`, each comparison is also kept as a file in that
-folder.
+- no song again within four hours,
+- no artist again within the hour before,
+- nothing that is still playing when the next hour begins.
 
-Exit status: 0 when the timetables were compared, 1 when that failed, 2 for a
-wrong command line.
+An hour can be recorded only once. To plan it again, delete its file in `log/`.
+
+The exit code is 0 on success, 1 on failure and 2 if the command line is wrong.

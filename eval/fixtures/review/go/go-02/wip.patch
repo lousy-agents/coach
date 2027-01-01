@@ -1,720 +1,412 @@
-diff --git a/internal/adapter/journal/journal.go b/internal/adapter/journal/journal.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/journal/journal.go
-@@ -0,0 +1,67 @@
-+// Package journal keeps a record of finished jobs.
-+package journal
+diff --git a/internal/almanac/almanac.go b/internal/almanac/almanac.go
+--- a/internal/almanac/almanac.go
++++ b/internal/almanac/almanac.go
+@@ -22,6 +22,9 @@ type Harbour struct {
+ 	Key  string // the file name without its ending, in lower case
+ 	Name string
+ 	Tide tide.Series
 +
-+import (
-+	"encoding/json"
-+	"errors"
-+	"fmt"
-+	"os"
-+	"sync"
++	Sill    float64 // height of the sill in metres above chart datum
++	HasSill bool
+ }
+ 
+ // Almanac is all harbours that have a table.
+diff --git a/internal/almanac/almanac_test.go b/internal/almanac/almanac_test.go
+--- a/internal/almanac/almanac_test.go
++++ b/internal/almanac/almanac_test.go
+@@ -4,6 +4,7 @@ import (
+ 	"strings"
+ 	"testing"
+ 	"testing/fstest"
 +	"time"
+ )
+ 
+ const brest = "# yearbook\nname: Brest\n\n2026-03-01 04:12 H 5.10\n2026-03-01 10:20 L 1.02\n"
+@@ -53,3 +54,28 @@ func TestLoadDuplicateAndEmpty(t *testing.T) {
+ 		t.Error("empty folder accepted")
+ 	}
+ }
 +
-+	"example.com/nightshift/internal/domain"
-+)
-+
-+// Journal appends to a file with one JSON object per line.
-+type Journal struct {
-+	path string
-+	mu   sync.Mutex
-+}
-+
-+func New(path string) *Journal {
-+	return &Journal{path: path}
-+}
-+
-+type line struct {
-+	Job         string         `json:"job"`
-+	Outcome     domain.Outcome `json:"outcome"`
-+	ExitCode    int            `json:"exit_code"`
-+	Detail      string         `json:"detail,omitempty"`
-+	OutputBytes int            `json:"output_bytes"`
-+	Started     time.Time      `json:"started"`
-+	ElapsedMS   int64          `json:"elapsed_ms"`
-+}
-+
-+// Append writes one entry and returns after it is on the disk. The file is
-+// opened each time, so that it can be rotated during a run.
-+func (j *Journal) Append(entry domain.Entry) (err error) {
-+	if entry.Job == "" {
-+		return errors.New("journal entry without a job")
-+	}
-+	if !entry.Finish.Outcome.Known() {
-+		return fmt.Errorf("journal entry of %s: unknown outcome %q", entry.Job, entry.Finish.Outcome)
-+	}
-+	record, err := json.Marshal(line{
-+		Job:         entry.Job,
-+		Outcome:     entry.Finish.Outcome,
-+		ExitCode:    entry.Finish.ExitCode,
-+		Detail:      entry.Finish.Detail,
-+		OutputBytes: len(entry.Finish.Output),
-+		Started:     entry.Started.UTC(),
-+		ElapsedMS:   entry.Elapsed.Milliseconds(),
++func TestPassable(t *testing.T) {
++	a, err := Load(fstest.MapFS{
++		"sill.tide": {Data: []byte("Sill: 0.7\n2026-03-01 00:00 L 1\n2026-03-01 06:00 H 5\n")},
++		"open.tide": {Data: []byte(brest)},
 +	})
 +	if err != nil {
-+		return fmt.Errorf("journal entry of %s: %w", entry.Job, err)
++		t.Fatal(err)
 +	}
-+	j.mu.Lock()
-+	defer j.mu.Unlock()
-+	f, err := os.OpenFile(j.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-+	if err != nil {
-+		return err
-+	}
-+	defer func() { err = errors.Join(err, f.Close()) }()
-+	if _, err := f.Write(append(record, '\n')); err != nil {
-+		return err
-+	}
-+	return f.Sync()
-+}
-diff --git a/internal/adapter/journal/journal_test.go b/internal/adapter/journal/journal_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/journal/journal_test.go
-@@ -0,0 +1,87 @@
-+package journal
-+
-+import (
-+	"encoding/json"
-+	"os"
-+	"path/filepath"
-+	"strings"
-+	"sync"
-+	"testing"
-+	"time"
-+
-+	"example.com/nightshift/internal/domain"
-+)
-+
-+func TestAppendWritesOneLinePerEntry(t *testing.T) {
-+	path := filepath.Join(t.TempDir(), "journal")
-+	started := time.Date(2026, 3, 1, 2, 0, 0, 0, time.FixedZone("CET", 3600))
-+	j := New(path)
-+	for _, f := range []domain.Finish{
-+		{Outcome: domain.Succeeded, Output: []byte("done\n")},
-+		{Outcome: domain.TimedOut, ExitCode: -1, Detail: "signal:\nkilled"},
-+	} {
-+		if err := j.Append(domain.Entry{Job: "a", Started: started, Elapsed: 1500 * time.Millisecond, Finish: f}); err != nil {
++	from := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
++	to := from.Add(6 * time.Hour)
++	for key, opens := range map[string]time.Time{"sill": from.Add(3 * time.Hour), "open": from} {
++		h, err := a.Harbour(key)
++		if err != nil {
 +			t.Fatal(err)
 +		}
++		got, err := h.Passable(2, from, to)
++		if err != nil || len(got) != 1 || !got[0].From.Equal(opens) || !got[0].To.Equal(to) {
++			t.Errorf("%s: got %v, %v", key, got, err)
++		}
 +	}
-+	content, err := os.ReadFile(path)
++	if _, err := Load(fstest.MapFS{"a.tide": {Data: []byte("sill: deep\n" + brest)}}); err == nil {
++		t.Error("accepted a sill that is not a number")
++	}
++}
+diff --git a/internal/almanac/parse.go b/internal/almanac/parse.go
+--- a/internal/almanac/parse.go
++++ b/internal/almanac/parse.go
+@@ -44,13 +44,36 @@ func parseHarbour(text string) (Harbour, error) {
+ 
+ func parseHeader(h *Harbour, line string) error {
+ 	key, value, ok := strings.Cut(line, ":")
+-	if !ok || strings.ToLower(strings.TrimSpace(key)) != "name" {
++	if !ok {
++		return fmt.Errorf("unknown line %q", line)
++	}
++	value = strings.TrimSpace(value)
++	switch strings.ToLower(strings.TrimSpace(key)) {
++	case "name":
++		h.Name = value
++	case "sill":
++		sill, err := parseHeight(value)
++		if err != nil {
++			return err
++		}
++		h.Sill, h.HasSill = sill, true
++	default:
+ 		return fmt.Errorf("unknown line %q", line)
+ 	}
+-	h.Name = strings.TrimSpace(value)
+ 	return nil
+ }
+ 
++func parseHeight(s string) (float64, error) {
++	height, err := strconv.ParseFloat(s, 64)
 +	if err != nil {
-+		t.Fatal(err)
++		return 0, fmt.Errorf("%q is not a height in metres", s)
 +	}
-+	want := `{"job":"a","outcome":"ok","exit_code":0,"output_bytes":5,"started":"2026-03-01T01:00:00Z","elapsed_ms":1500}
-+{"job":"a","outcome":"timeout","exit_code":-1,"detail":"signal:\nkilled","output_bytes":0,"started":"2026-03-01T01:00:00Z","elapsed_ms":1500}
-+`
-+	if string(content) != want {
-+		t.Errorf("journal\n%s", content)
++	if math.IsNaN(height) || math.Abs(height) > maxHeight {
++		return 0, fmt.Errorf("a height of %s m is not possible", s)
 +	}
++	return height, nil
 +}
 +
-+func TestAppendFromManyGoroutines(t *testing.T) {
-+	path := filepath.Join(t.TempDir(), "journal")
-+	j := New(path)
-+	var wg sync.WaitGroup
-+	for range 20 {
-+		wg.Go(func() {
-+			if err := j.Append(domain.Entry{Job: "a", Finish: domain.Finish{Outcome: domain.Succeeded}}); err != nil {
-+				t.Error(err)
-+			}
-+		})
-+	}
-+	wg.Wait()
-+	content, err := os.ReadFile(path)
+ func parseExtreme(line string) (tide.Extreme, error) {
+ 	fields := strings.Fields(line)
+ 	if len(fields) != 4 {
+@@ -64,9 +87,9 @@ func parseExtreme(line string) (tide.Extreme, error) {
+ 	if !ok {
+ 		return tide.Extreme{}, fmt.Errorf("%q is neither H nor L", fields[2])
+ 	}
+-	height, err := strconv.ParseFloat(fields[3], 64)
+-	if err != nil || math.IsNaN(height) || math.Abs(height) > maxHeight {
+-		return tide.Extreme{}, fmt.Errorf("%q is not a height in metres", fields[3])
++	height, err := parseHeight(fields[3])
 +	if err != nil {
-+		t.Fatal(err)
-+	}
-+	n := 0
-+	for l := range strings.Lines(string(content)) {
-+		n++
-+		if !json.Valid([]byte(l)) {
-+			t.Errorf("line %q", l)
-+		}
-+	}
-+	if n != 20 {
-+		t.Errorf("%d lines", n)
-+	}
-+}
-+
-+func TestAppendRejectsBeforeItWrites(t *testing.T) {
-+	path := filepath.Join(t.TempDir(), "journal")
-+	for _, entry := range []domain.Entry{
-+		{Finish: domain.Finish{Outcome: domain.Succeeded}},
-+		{Job: "a", Finish: domain.Finish{Outcome: "sleepy"}},
-+	} {
-+		if err := New(path).Append(entry); err == nil {
-+			t.Errorf("accepted %+v", entry)
-+		}
-+	}
-+	if _, err := os.Stat(path); !os.IsNotExist(err) {
-+		t.Errorf("the journal exists: %v", err)
-+	}
-+}
-+
-+func TestAppendReportsAnUnusablePath(t *testing.T) {
-+	entry := domain.Entry{Job: "a", Finish: domain.Finish{Outcome: domain.Succeeded}}
-+	if err := New(filepath.Join(t.TempDir(), "none", "journal")).Append(entry); err == nil {
-+		t.Error("no error")
-+	}
-+}
-diff --git a/internal/adapter/process/buffer.go b/internal/adapter/process/buffer.go
++		return tide.Extreme{}, err
+ 	}
+ 	return tide.Extreme{Time: at, Kind: kind, Height: height}, nil
+ }
+diff --git a/internal/almanac/passable.go b/internal/almanac/passable.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/adapter/process/buffer.go
-@@ -0,0 +1,44 @@
-+package process
-+
-+import (
-+	"bytes"
-+	"sync"
-+)
-+
-+// cappedBuffer keeps the first limit bytes that are written to it and calls
-+// onOverrun once, on the first byte after them.
-+type cappedBuffer struct {
-+	limit     int64
-+	onOverrun func()
-+
-+	mu      sync.Mutex
-+	kept    bytes.Buffer
-+	overran bool
-+}
-+
-+// Write accepts everything, so that the program sees no broken pipe while it is
-+// being stopped, but does not keep what is over the limit.
-+func (b *cappedBuffer) Write(p []byte) (int, error) {
-+	b.mu.Lock()
-+	defer b.mu.Unlock()
-+
-+	room := b.limit - int64(b.kept.Len())
-+	if int64(len(p)) <= room {
-+		return b.kept.Write(p)
-+	}
-+	if n, err := b.kept.Write(p[:room]); err != nil {
-+		return n, err
-+	}
-+	if !b.overran {
-+		b.overran = true
-+		b.onOverrun()
-+	}
-+	return len(p), nil
-+}
-+
-+// Bytes returns a copy of what was kept.
-+func (b *cappedBuffer) Bytes() []byte {
-+	b.mu.Lock()
-+	defer b.mu.Unlock()
-+	return bytes.Clone(b.kept.Bytes())
-+}
-diff --git a/internal/adapter/process/exec.go b/internal/adapter/process/exec.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/process/exec.go
-@@ -0,0 +1,82 @@
-+package process
-+
-+import (
-+	"context"
-+	"errors"
-+	"os/exec"
-+	"time"
-+
-+	"example.com/nightshift/internal/domain"
-+)
-+
-+// drainDelay is how long to wait for the output pipe to close after the program
-+// itself is gone. A process that it left in the background can hold it open.
-+const drainDelay = 500 * time.Millisecond
-+
-+var (
-+	errTimeLimit   = errors.New("time limit reached")
-+	errOutputLimit = errors.New("output limit reached")
-+)
-+
-+// Exec runs programs under limits.
-+type Exec struct{}
-+
-+// Run starts the job's program and returns when it has ended or was stopped.
-+// The error is for a job or limits that cannot be used; everything that happens
-+// to the program is in the Finish.
-+func (Exec) Run(ctx context.Context, job domain.Job, limits domain.Limits) (domain.Finish, error) {
-+	if err := errors.Join(job.Validate(), limits.Validate()); err != nil {
-+		return domain.Finish{}, err
-+	}
-+	stoppable, stop := context.WithCancelCause(ctx)
-+	defer stop(nil)
-+	limited, release := context.WithTimeoutCause(stoppable, limits.Timeout, errTimeLimit)
-+	defer release()
-+
-+	output := &cappedBuffer{limit: limits.MaxOutput, onOverrun: func() { stop(errOutputLimit) }}
-+	cmd := exec.CommandContext(limited, job.Command[0], job.Command[1:]...)
-+	cmd.Stdout, cmd.Stderr = output, output
-+	cmd.WaitDelay = drainDelay
-+	ownGroup(cmd)
-+
-+	err := cmd.Start()
-+	started := err == nil
-+	if started {
-+		err = cmd.Wait()
-+	}
-+	finish := domain.Finish{
-+		Outcome:  outcome(started, context.Cause(limited), err),
-+		ExitCode: cmd.ProcessState.ExitCode(),
-+		Output:   output.Bytes(),
-+	}
-+	if started && (limited.Err() != nil || errors.Is(err, exec.ErrWaitDelay)) {
-+		err = errors.Join(err, killGroup(cmd))
-+	}
-+	if err != nil {
-+		finish.Detail = err.Error()
-+	}
-+	return finish, nil
-+}
-+
-+// outcome names the end of a program from whether it started, the cause that
-+// ended its context, if any, and the error of Start or Wait.
-+func outcome(started bool, cause, err error) domain.Outcome {
-+	var exit *exec.ExitError
-+	switch {
-+	case errors.Is(cause, errOutputLimit):
-+		// Even a program that ended well by itself has printed too much.
-+		return domain.Overran
-+	case started && (err == nil || errors.Is(err, exec.ErrWaitDelay)):
-+		return domain.Succeeded
-+	case errors.As(err, &exit) && exit.Exited():
-+		// It got to its own exit before the kill did.
-+		return domain.Failed
-+	case errors.Is(cause, errTimeLimit):
-+		return domain.TimedOut
-+	case cause != nil:
-+		return domain.Cancelled
-+	case !started:
-+		return domain.NotStarted
-+	}
-+	return domain.Failed
-+}
-diff --git a/internal/adapter/process/exec_test.go b/internal/adapter/process/exec_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/process/exec_test.go
-@@ -0,0 +1,152 @@
-+package process
-+
-+import (
-+	"context"
-+	"errors"
-+	"os"
-+	"os/exec"
-+	"path/filepath"
-+	"testing"
-+	"time"
-+
-+	"example.com/nightshift/internal/domain"
-+)
-+
-+func execute(t *testing.T, ctx context.Context, script string, limits domain.Limits) domain.Finish {
-+	t.Helper()
-+	begin := time.Now()
-+	finish, err := Exec{}.Run(ctx, shell(script), limits)
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	if took := time.Since(begin); took > 5*time.Second {
-+		t.Errorf("took %s", took)
-+	}
-+	return finish
-+}
-+
-+func TestRunOutcomes(t *testing.T) {
-+	for name, tc := range map[string]struct {
-+		script  string
-+		timeout time.Duration
-+		output  int64
-+		want    domain.Outcome
-+		code    int
-+	}{
-+		"success":                {"echo hi", time.Minute, 100, domain.Succeeded, 0},
-+		"own exit code":          {"exit 9", time.Minute, 100, domain.Failed, 9},
-+		"own signal":             {"kill -TERM $$", time.Minute, 100, domain.Failed, -1},
-+		"time limit":             {"sleep 60; true", 100 * time.Millisecond, 100, domain.TimedOut, -1},
-+		"exactly the output":     {"printf 12345; printf 67890 >&2", time.Minute, 10, domain.Succeeded, 0},
-+		"one byte more":          {"printf 12345; printf 678901 >&2", time.Minute, 10, domain.Overran, 0},
-+		"endless output":         {"while :; do echo spam; done", time.Minute, 1000, domain.Overran, -1},
-+		"background holds pipes": {"sleep 60 & exit 0", time.Minute, 100, domain.Succeeded, 0},
-+	} {
-+		t.Run(name, func(t *testing.T) {
-+			got := execute(t, t.Context(), tc.script, domain.Limits{Timeout: tc.timeout, MaxOutput: tc.output})
-+			if got.Outcome != tc.want {
-+				t.Errorf("outcome %s (%s), want %s", got.Outcome, got.Detail, tc.want)
-+			}
-+			// The kill and the program's own exit race after the last byte.
-+			if got.ExitCode != tc.code && name != "one byte more" {
-+				t.Errorf("exit code %d, want %d", got.ExitCode, tc.code)
-+			}
-+			if int64(len(got.Output)) > tc.output {
-+				t.Errorf("kept %d bytes", len(got.Output))
-+			}
-+		})
-+	}
-+}
-+
-+func TestRunStopsWhatTheProgramStarted(t *testing.T) {
-+	marker := filepath.Join(t.TempDir(), "marker")
-+	got := execute(t, t.Context(), "(sleep 1; touch '"+marker+"') & wait", domain.Limits{Timeout: 100 * time.Millisecond, MaxOutput: 1})
-+	if got.Outcome != domain.TimedOut {
-+		t.Errorf("outcome %s", got.Outcome)
-+	}
-+	time.Sleep(1200 * time.Millisecond)
-+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
-+		t.Errorf("the child went on: %v", err)
-+	}
-+}
-+
-+func TestRunCancelledIsNotATimeout(t *testing.T) {
-+	limits := domain.Limits{Timeout: time.Minute, MaxOutput: 100}
-+	ctx, cancel := context.WithCancel(t.Context())
-+	time.AfterFunc(100*time.Millisecond, cancel)
-+	if got := execute(t, ctx, "sleep 60; true", limits); got.Outcome != domain.Cancelled {
-+		t.Errorf("during the job: %s", got.Outcome)
-+	}
-+	if got := execute(t, ctx, "true", limits); got.Outcome != domain.Cancelled {
-+		t.Errorf("before the job: %s", got.Outcome)
-+	}
-+	late, release := context.WithTimeout(t.Context(), 100*time.Millisecond)
-+	defer release()
-+	if got := execute(t, late, "sleep 60; true", limits); got.Outcome != domain.Cancelled {
-+		t.Errorf("the caller's deadline: %s", got.Outcome)
-+	}
-+}
-+
-+func TestRunOfAProgramThatCannotStart(t *testing.T) {
-+	limits := domain.Limits{Timeout: time.Minute, MaxOutput: 100}
-+	plain := filepath.Join(t.TempDir(), "plain")
-+	if err := os.WriteFile(plain, []byte("text"), 0o600); err != nil {
-+		t.Fatal(err)
-+	}
-+	for _, program := range []string{plain, plain + "-none", "nightshift-no-such-program"} {
-+		got, err := Exec{}.Run(t.Context(), domain.Job{Name: "a", Command: []string{program}}, limits)
-+		if err != nil || got.Outcome != domain.NotStarted || got.ExitCode != -1 || got.Detail == "" {
-+			t.Errorf("%s: %+v, %v", program, got, err)
-+		}
-+	}
-+}
-+
-+func TestRunRejectsBadInput(t *testing.T) {
-+	if _, err := (Exec{}).Run(t.Context(), shell("true"), domain.Limits{}); err == nil {
-+		t.Error("no limits: no error")
-+	}
-+	if _, err := (Exec{}).Run(t.Context(), domain.Job{Name: "a"}, domain.Limits{Timeout: 1, MaxOutput: 1}); err == nil {
-+		t.Error("no program: no error")
-+	}
-+}
-+
-+func TestOutcomeOfCoincidences(t *testing.T) {
-+	exited := exec.Command("/bin/sh", "-c", "exit 2").Run()
-+	for name, tc := range map[string]struct {
-+		started    bool
-+		cause, err error
-+		want       domain.Outcome
-+	}{
-+		"success as the time ran out": {true, errTimeLimit, nil, domain.Succeeded},
-+		"exit as the time ran out":    {true, errTimeLimit, exited, domain.Failed},
-+		"success after an overrun":    {true, errOutputLimit, nil, domain.Overran},
-+		"time ran out before start":   {false, errTimeLimit, context.DeadlineExceeded, domain.TimedOut},
-+		"cancelled before start":      {false, context.Canceled, context.Canceled, domain.Cancelled},
-+	} {
-+		if got := outcome(tc.started, tc.cause, tc.err); got != tc.want {
-+			t.Errorf("%s: %s, want %s", name, got, tc.want)
-+		}
-+	}
-+}
-+
-+func TestCappedBuffer(t *testing.T) {
-+	calls := 0
-+	b := &cappedBuffer{limit: 5, onOverrun: func() { calls++ }}
-+	for _, step := range []struct {
-+		write, kept string
-+		calls       int
-+	}{
-+		{"abc", "abc", 0}, {"de", "abcde", 0}, {"", "abcde", 0}, {"f", "abcde", 1}, {"ghi", "abcde", 1},
-+	} {
-+		if n, err := b.Write([]byte(step.write)); n != len(step.write) || err != nil {
-+			t.Errorf("Write(%q) = %d, %v", step.write, n, err)
-+		}
-+		if string(b.Bytes()) != step.kept || calls != step.calls {
-+			t.Errorf("after %q: kept %q, %d calls", step.write, b.Bytes(), calls)
-+		}
-+	}
-+	split := &cappedBuffer{limit: 5, onOverrun: func() { calls++ }}
-+	if n, err := split.Write([]byte("abcdefgh")); n != 8 || err != nil || string(split.Bytes()) != "abcde" || calls != 2 {
-+		t.Errorf("one long write: %d, %v, kept %q, %d calls", n, err, split.Bytes(), calls)
-+	}
-+}
-diff --git a/internal/adapter/process/group_other.go b/internal/adapter/process/group_other.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/process/group_other.go
-@@ -0,0 +1,11 @@
-+//go:build !unix
-+
-+package process
-+
-+import "os/exec"
-+
-+// Without process groups, only the program itself is stopped, which is what
-+// exec.CommandContext does by default.
-+func ownGroup(*exec.Cmd) {}
-+
-+func killGroup(*exec.Cmd) error { return nil }
-diff --git a/internal/adapter/process/group_unix.go b/internal/adapter/process/group_unix.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/process/group_unix.go
-@@ -0,0 +1,27 @@
-+//go:build unix
-+
-+package process
-+
-+import (
-+	"errors"
-+	"os"
-+	"os/exec"
-+	"syscall"
-+)
-+
-+// ownGroup puts the program in a process group of its own, so that stopping it
-+// also stops the processes it started.
-+func ownGroup(cmd *exec.Cmd) {
-+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-+	cmd.Cancel = func() error { return killGroup(cmd) }
-+}
-+
-+// killGroup kills what is left of the program's group. An empty group is not an
-+// error.
-+func killGroup(cmd *exec.Cmd) error {
-+	err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-+	if err == nil || errors.Is(err, syscall.ESRCH) {
-+		return nil
-+	}
-+	return os.NewSyscallError("kill", err)
-+}
-diff --git a/internal/adapter/process/tail.go b/internal/adapter/process/tail.go
-new file mode 100644
---- /dev/null
-+++ b/internal/adapter/process/tail.go
-@@ -0,0 +1,8 @@
-+package process
-+
-+import "example.com/nightshift/internal/domain"
-+
-+// Tail returns at most n lines from the end of what a program printed.
-+func Tail(output []byte, n int) []string {
-+	return domain.LastLines(output, n)
-+}
-diff --git a/internal/app/headline.go b/internal/app/headline.go
-new file mode 100644
---- /dev/null
-+++ b/internal/app/headline.go
-@@ -0,0 +1,23 @@
-+package app
-+
-+import (
-+	"strings"
-+
-+	"example.com/nightshift/internal/domain"
-+)
-+
-+const headlineWidth = 72
-+
-+// Headline is the last thing that a job said, on one line that fits a mail's
-+// subject. It is empty for a job that printed nothing.
-+func Headline(finish domain.Finish) string {
-+	lines := domain.LastLines(finish.Output, 1)
-+	if len(lines) == 0 {
-+		return ""
-+	}
-+	words := strings.Join(strings.Fields(lines[0]), " ")
-+	if runes := []rune(words); len(runes) > headlineWidth {
-+		return string(runes[:headlineWidth-1]) + "…"
-+	}
-+	return words
-+}
-diff --git a/internal/app/headline_test.go b/internal/app/headline_test.go
-new file mode 100644
---- /dev/null
-+++ b/internal/app/headline_test.go
-@@ -0,0 +1,21 @@
-+package app
-+
-+import (
-+	"strings"
-+	"testing"
-+
-+	"example.com/nightshift/internal/domain"
-+)
-+
-+func TestHeadline(t *testing.T) {
-+	for output, want := range map[string]string{
-+		"":                        "",
-+		"one\n\ttwo   words \r\n": "two words",
-+		strings.Repeat("ä", 72):   strings.Repeat("ä", 72),
-+		strings.Repeat("ä", 73):   strings.Repeat("ä", 71) + "…",
-+	} {
-+		if got := Headline(domain.Finish{Output: []byte(output)}); got != want {
-+			t.Errorf("Headline(%q) = %q, want %q", output, got, want)
-+		}
-+	}
-+}
-diff --git a/internal/domain/finish.go b/internal/domain/finish.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/finish.go
-@@ -0,0 +1,54 @@
-+package domain
++++ b/internal/almanac/passable.go
+@@ -0,0 +1,24 @@
++package almanac
 +
 +import (
 +	"fmt"
 +	"time"
++
++	"example.com/tidebook/internal/tide"
 +)
 +
-+// Outcome says why a job is over.
-+type Outcome string
++// Margin is the water that a boat needs below its keel, in metres.
++const Margin = 0.3
 +
-+const (
-+	Succeeded  Outcome = "ok"
-+	Failed     Outcome = "failed"      // the program ended by itself, without success
-+	TimedOut   Outcome = "timeout"     // stopped at the time limit
-+	Overran    Outcome = "overrun"     // stopped at the output limit
-+	NotStarted Outcome = "not-started" // there was no program to stop
-+	Cancelled  Outcome = "cancelled"   // stopped because the whole run was
-+)
-+
-+// Known reports whether o is one of the outcomes above.
-+func (o Outcome) Known() bool {
-+	switch o {
-+	case Succeeded, Failed, TimedOut, Overran, NotStarted, Cancelled:
-+		return true
++// Passable returns when a boat can enter or leave the harbour between two
++// moments. Without a sill that is always.
++func (h Harbour) Passable(draught float64, from, to time.Time) ([]tide.Window, error) {
++	if !h.HasSill {
++		return []tide.Window{{From: from, To: to}}, nil
 +	}
-+	return false
-+}
-+
-+// Finish is the end of one job. ExitCode is -1 when the program did not exit by
-+// itself; Detail is then the reason in words.
-+type Finish struct {
-+	Outcome  Outcome
-+	ExitCode int
-+	Detail   string
-+	Output   []byte
-+}
-+
-+func (f Finish) Describe() string {
-+	switch {
-+	case f.Outcome == Failed && f.ExitCode >= 0:
-+		return fmt.Sprintf("%s (exit %d)", f.Outcome, f.ExitCode)
-+	case f.Outcome == Failed || f.Outcome == NotStarted:
-+		return fmt.Sprintf("%s (%s)", f.Outcome, f.Detail)
++	windows, err := h.Tide.Above(h.Sill+draught+Margin, from, to)
++	if err != nil {
++		return nil, fmt.Errorf("%s: %w", h.Name, err)
 +	}
-+	return string(f.Outcome)
++	return windows, nil
 +}
-+
-+// Entry is the journal's record of one job.
-+type Entry struct {
-+	Job     string
-+	Started time.Time
-+	Elapsed time.Duration
-+	Finish  Finish
-+}
-diff --git a/internal/domain/limits.go b/internal/domain/limits.go
-new file mode 100644
---- /dev/null
-+++ b/internal/domain/limits.go
-@@ -0,0 +1,32 @@
-+package domain
-+
-+import (
+diff --git a/internal/cli/cli.go b/internal/cli/cli.go
+--- a/internal/cli/cli.go
++++ b/internal/cli/cli.go
+@@ -2,6 +2,7 @@
+ package cli
+ 
+ import (
 +	"errors"
-+	"fmt"
-+	"time"
-+)
-+
-+// MaxOutputCeiling is the largest output limit, because output is held in memory.
-+const MaxOutputCeiling = 1 << 30
-+
-+// Limits bound one job.
-+type Limits struct {
-+	Timeout   time.Duration
-+	MaxOutput int64 // bytes, both streams together
-+}
-+
-+// Validate reports every limit that is out of range. There is no value for "no
-+// limit": a job without one could hold up the jobs after it.
-+func (l Limits) Validate() error {
-+	var problems []error
-+	if l.Timeout <= 0 {
-+		problems = append(problems, fmt.Errorf("time limit %s is not positive", l.Timeout))
+ 	"flag"
+ 	"fmt"
+ 	"io"
+@@ -10,6 +11,7 @@ import (
+ 
+ 	"example.com/tidebook/internal/almanac"
+ 	"example.com/tidebook/internal/render"
++	"example.com/tidebook/internal/tide"
+ )
+ 
+ // UsageError says what is wrong with the command line.
+@@ -63,6 +65,9 @@ func Run(args []string, out io.Writer) error {
+ 		return err
+ 	}
+ 	text, err := c.run(book, rest)
++	if errors.Is(err, tide.ErrNotCovered) {
++		return fmt.Errorf("%w; put a table for these days into %s", err, *tables)
 +	}
-+	switch {
-+	case l.MaxOutput <= 0:
-+		problems = append(problems, fmt.Errorf("output limit %d is not positive", l.MaxOutput))
-+	case l.MaxOutput > MaxOutputCeiling:
-+		problems = append(problems, fmt.Errorf("output limit %d is over %d bytes", l.MaxOutput, MaxOutputCeiling))
-+	}
-+	return errors.Join(problems...)
-+}
-diff --git a/internal/domain/limits_test.go b/internal/domain/limits_test.go
+ 	if err != nil {
+ 		return err
+ 	}
+diff --git a/internal/render/passage.go b/internal/render/passage.go
 new file mode 100644
 --- /dev/null
-+++ b/internal/domain/limits_test.go
++++ b/internal/render/passage.go
 @@ -0,0 +1,47 @@
-+package domain
++package render
 +
 +import (
++	"fmt"
 +	"strings"
++	"time"
++
++	"example.com/tidebook/internal/tide"
++)
++
++// Departures lists when a boat can leave on a day, and when it then arrives.
++func Departures(windows []tide.Window, day time.Time, underWay time.Duration) string {
++	if len(windows) == 0 {
++		return "no time to leave on this day\n"
++	}
++	var b strings.Builder
++	for _, w := range windows {
++		fmt.Fprintf(&b, "leave %s to %s, arrive %s to %s\n",
++			clock(w.From, day), clock(w.To, day),
++			clock(w.From.Add(underWay), day), clock(w.To.Add(underWay), day))
++	}
++	return b.String()
++}
++
++// clock writes a time, with the number of days if it is on a later day, such as
++// 02:10+1.
++func clock(t, day time.Time) string {
++	days := 0
++	for !t.Before(day.AddDate(0, 0, days+1)) {
++		days++
++	}
++	if days == 0 {
++		return t.Format("15:04")
++	}
++	return fmt.Sprintf("%s+%d", t.Format("15:04"), days)
++}
++
++// Duration writes a time under way in hours and minutes, such as 3h05m.
++func Duration(d time.Duration) string {
++	d = d.Round(time.Minute)
++	hours := int(d / time.Hour)
++	minutes := int(d % time.Hour / time.Minute)
++	if hours == 0 {
++		return fmt.Sprintf("%dm", minutes)
++	}
++	return fmt.Sprintf("%dh%02dm", hours, minutes)
++}
+diff --git a/internal/render/passage_test.go b/internal/render/passage_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/render/passage_test.go
+@@ -0,0 +1,29 @@
++package render
++
++import (
++	"testing"
++	"time"
++
++	"example.com/tidebook/internal/tide"
++)
++
++func TestDepartures(t *testing.T) {
++	day := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
++	windows := []tide.Window{
++		{From: day.Add(4 * time.Hour), To: day.Add(8*time.Hour + 5*time.Minute)},
++		{From: day.Add(21 * time.Hour), To: day.Add(24 * time.Hour)},
++	}
++	want := "leave 04:00 to 08:05, arrive 07:30 to 11:35\n" +
++		"leave 21:00 to 00:00+1, arrive 00:30+1 to 03:30+1\n"
++	if got := Departures(windows, day, 210*time.Minute); got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
++
++func TestDuration(t *testing.T) {
++	for want, d := range map[string]time.Duration{"45m": 45 * time.Minute, "3h05m": 185 * time.Minute, "26h00m": 26 * time.Hour} {
++		if got := Duration(d); got != want {
++			t.Errorf("got %s, want %s", got, want)
++		}
++	}
++}
+diff --git a/internal/tide/windows.go b/internal/tide/windows.go
+new file mode 100644
+--- /dev/null
++++ b/internal/tide/windows.go
+@@ -0,0 +1,104 @@
++package tide
++
++import (
++	"fmt"
++	"math"
++	"time"
++)
++
++// Window is a stretch of time.
++type Window struct {
++	From, To time.Time
++}
++
++// Above returns when the water stands above a level between two moments. The
++// windows are in order and begin and end at whole minutes.
++func (s Series) Above(level float64, from, to time.Time) ([]Window, error) {
++	first, last := s.Span()
++	if from.Before(first) || to.After(last) {
++		return nil, fmt.Errorf("%w all of %s to %s", ErrNotCovered,
++			from.Format("2006-01-02 15:04"), to.Format("2006-01-02 15:04"))
++	}
++	var found []Window
++	for i, b := range s.extremes[1:] {
++		w, ok := aboveBetween(s.extremes[i], b, level)
++		if !ok {
++			continue
++		}
++		if n := len(found); n > 0 && found[n-1].To.Equal(w.From) {
++			found[n-1].To = w.To
++			continue
++		}
++		found = append(found, w)
++	}
++	return wholeMinutes(Intersect(found, []Window{{From: from, To: to}})), nil
++}
++
++// aboveBetween returns the part above the level between two extremes that
++// follow each other.
++func aboveBetween(a, b Extreme, level float64) (Window, bool) {
++	w := Window{From: a.Time, To: b.Time}
++	if max(a.Height, b.Height) <= level {
++		return Window{}, false
++	}
++	if min(a.Height, b.Height) >= level {
++		return w, true
++	}
++	part := math.Acos(1-2*(level-a.Height)/(b.Height-a.Height)) / math.Pi
++	crossing := a.Time.Add(time.Duration(part * float64(b.Time.Sub(a.Time))).Round(time.Second))
++	if b.Kind == High {
++		w.From = crossing
++	} else {
++		w.To = crossing
++	}
++	return w, true
++}
++
++// wholeMinutes shrinks windows to whole minutes and drops those that become
++// empty.
++func wholeMinutes(windows []Window) []Window {
++	var kept []Window
++	for _, w := range windows {
++		from, to := w.From.Truncate(time.Minute), w.To.Truncate(time.Minute)
++		if from.Before(w.From) {
++			from = from.Add(time.Minute)
++		}
++		if from.Before(to) {
++			kept = append(kept, Window{From: from, To: to})
++		}
++	}
++	return kept
++}
++
++// Intersect returns the time that is in a window of both lists. Each list must
++// be in order and without overlaps.
++func Intersect(a, b []Window) []Window {
++	var both []Window
++	for len(a) > 0 && len(b) > 0 {
++		w := a[0]
++		if b[0].From.After(w.From) {
++			w.From = b[0].From
++		}
++		if b[0].To.Before(w.To) {
++			w.To = b[0].To
++		}
++		if w.From.Before(w.To) {
++			both = append(both, w)
++		}
++		if a[0].To.Before(b[0].To) {
++			a = a[1:]
++		} else {
++			b = b[1:]
++		}
++	}
++	return both
++}
++
++// Shift moves all windows by the same time.
++func Shift(windows []Window, by time.Duration) []Window {
++	moved := make([]Window, 0, len(windows))
++	for _, w := range windows {
++		moved = append(moved, Window{From: w.From.Add(by), To: w.To.Add(by)})
++	}
++	return moved
++}
+diff --git a/internal/tide/windows_test.go b/internal/tide/windows_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/tide/windows_test.go
+@@ -0,0 +1,46 @@
++package tide
++
++import (
++	"errors"
++	"slices"
 +	"testing"
 +	"time"
 +)
 +
-+func TestLimitsValidate(t *testing.T) {
-+	for name, tc := range map[string]struct {
-+		limits Limits
-+		want   []string
++func TestAbove(t *testing.T) {
++	s := sample(t)
++	for _, c := range []struct {
++		name     string
++		level    float64
++		from, to time.Time
++		want     []Window
 +	}{
-+		"smallest":       {Limits{1, 1}, nil},
-+		"largest output": {Limits{time.Hour, MaxOutputCeiling}, nil},
-+		"no time":        {Limits{0, 1}, []string{"time limit"}},
-+		"negative time":  {Limits{-time.Second, 1}, []string{"time limit"}},
-+		"no output":      {Limits{time.Second, 0}, []string{"output limit"}},
-+		"both":           {Limits{}, []string{"time limit", "output limit"}},
++		{"two tides", 4, at(0, 0), at(24, 0), []Window{{at(4, 0), at(8, 21)}, {at(15, 0), at(20, 21)}}},
++		{"never dry", 1, at(1, 0), at(14, 0), []Window{{at(1, 0), at(14, 0)}}},
++		{"cut off", 3, at(4, 0), at(8, 0), []Window{{at(4, 0), at(8, 0)}}},
++		{"never deep enough", 6, at(0, 0), at(24, 0), nil},
 +	} {
-+		t.Run(name, func(t *testing.T) {
-+			err := tc.limits.Validate()
-+			if (err == nil) != (tc.want == nil) {
-+				t.Fatalf("Validate: %v", err)
-+			}
-+			for _, part := range tc.want {
-+				if !strings.Contains(err.Error(), part) {
-+					t.Errorf("%q is not in %q", part, err)
-+				}
-+			}
-+		})
++		got, err := s.Above(c.level, c.from, c.to)
++		if err != nil || !slices.Equal(got, c.want) {
++			t.Errorf("%s: got %v, %v", c.name, got, err)
++		}
++	}
++	if _, err := s.Above(1, at(0, 0), at(24, 1)); !errors.Is(err, ErrNotCovered) {
++		t.Errorf("got %v", err)
 +	}
 +}
 +
-+func TestFinishDescribe(t *testing.T) {
-+	for want, f := range map[string]Finish{
-+		"ok":                      {Outcome: Succeeded},
-+		"failed (exit 3)":         {Outcome: Failed, ExitCode: 3},
-+		"failed (signal: killed)": {Outcome: Failed, ExitCode: -1, Detail: "signal: killed"},
-+		"not-started (no file)":   {Outcome: NotStarted, ExitCode: -1, Detail: "no file"},
-+		"timeout":                 {Outcome: TimedOut, ExitCode: -1, Detail: "signal: killed"},
-+	} {
-+		if got := f.Describe(); got != want {
-+			t.Errorf("Describe = %q, want %q", got, want)
-+		}
++func TestIntersectAndShift(t *testing.T) {
++	a := []Window{{at(0, 0), at(4, 0)}, {at(6, 0), at(10, 0)}}
++	b := []Window{{at(1, 0), at(2, 0)}, {at(3, 0), at(7, 0)}, {at(10, 0), at(11, 0)}}
++	want := []Window{{at(1, 0), at(2, 0)}, {at(3, 0), at(4, 0)}, {at(6, 0), at(7, 0)}}
++	if got := Intersect(a, b); !slices.Equal(got, want) {
++		t.Errorf("got %v", got)
++	}
++	if got := Intersect(b, a); !slices.Equal(got, want) {
++		t.Errorf("the other way round: %v", got)
++	}
++	if got := Shift(a[:1], -time.Hour); !slices.Equal(got, []Window{{at(-1, 0), at(3, 0)}}) || !a[0].From.Equal(at(0, 0)) {
++		t.Errorf("got %v from %v", got, a)
 +	}
 +}
