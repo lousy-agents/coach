@@ -12,8 +12,15 @@ import (
 )
 
 // runIn runs one of a task's commands in a tree, with the hidden tests beside it, and returns its exit status.
+// The exit status alone does not count, because code under test can end the program: a test has to be named too.
 func (t reviewTask) runIn(root, command string) (status int, output string) {
 	GinkgoHelper()
+	defer func() {
+		GinkgoHelper()
+		if named, counts := map[int]string{0: `{"Action":"pass","Test":"Test`, 1: `{"Action":"fail","Test":"Test`}[status]; counts {
+			Expect(output).To(ContainSubstring(named))
+		}
+	}()
 	hidden := filepath.Join(root, "tests")
 	Expect(os.RemoveAll(hidden)).To(Succeed())
 	Expect(os.CopyFS(hidden, os.DirFS(filepath.Join(t.Directory, "key", "tests")))).To(Succeed())
