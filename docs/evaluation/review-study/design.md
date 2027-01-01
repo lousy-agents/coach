@@ -23,7 +23,7 @@ Words used:
 
 - **Task**: a repository at a commit, uncommitted work in progress, and one request to finish it.
 - **Planted problem**: a real problem in the work in progress that the harness put there and can prove. The agent and the reviewers are not told that any exist.
-- **Inside** Coach's rules: the problem matches a shape that `docs/cli-codesignal.md` publishes for a rule at the pinned version. **Outside**: every other planted problem.
+- **Inside** Coach's rules: Coach has a rule for that kind of problem at the pinned version, in `docs/cli-codesignal.md`. A problem can still have a shape that the rule is documented not to match. **Outside**: every other planted problem.
 - **Gap**: a planted problem that a review does not report. **Gap rate**: gaps ÷ planted problems.
 - **Added cost**: the time and tokens that a review and the response to it add to a session.
 - **Run**: one `claude -p` process.
@@ -120,7 +120,7 @@ Coach was built on its own repository and tuned against it, and the catalog's pr
 - The synthetic Go tasks all follow shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
 - Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards. The plan was to have code do it in functions drawn by a seed. For lack of time they were written by hand, in functions chosen by hand, by an author who knew the problem classes.
 - Strength was to be drawn by a seed too, and was not. A problem keeps its class and stays in the count whether or not Coach would report it.
-- No one runs Coach on a study task until every trial is finished, and no task is dropped because of what a reviewer said about it.
+- No one runs Coach on a study task until every trial is finished (two departures are in the protocol's `deviations`), and no task is dropped because of what a reviewer said about it.
 
 **Four planted problems per task:** two inside and two outside, of different classes, never two in one function. A task with too few separate functions carries one of each, and the report counts those. A task without problems gets the same places written correctly, so that a new function does not mark the others. That gives up to 40 problems per language.
 

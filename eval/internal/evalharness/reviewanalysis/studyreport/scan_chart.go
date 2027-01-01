@@ -8,8 +8,10 @@ import (
 	"strings"
 )
 
+type className struct{ id, name string }
+
 // classNames are in the order of the chart's rows. Those coach has rules for come first.
-var classNames = []struct{ id, name string }{
+var classNames = []className{
 	{"forbidden_import", "Import that breaks a layer rule"}, {"skipped_layer", "Handler that skips a layer"},
 	{"cognitive_complexity", "Function that is too complex"}, {"parameter_mutation", "Function that changes its input"},
 	{"check_then_act", "File checked, then used"}, {"wrong_boundary_condition_or_argument", "Wrong limit, condition or argument"},
@@ -57,15 +59,19 @@ func (s scanResult) chart() string {
 }
 
 func panelOf(svg *strings.Builder, x int, language string, tasks []scannedTask) int {
-	planted, flags := 0, 0
+	planted, flags, excused := 0, 0, 0
 	for _, task := range tasks {
 		flags += len(task.Clean.Flags)
+		excused += len(task.Clean.Excused)
 		planted += len(task.Problems)
 	}
 	write(svg, x, 146, "600 22px", fmt.Sprintf("%s: %s, %s", languageNames[language], plural(len(tasks), "task"), plural(planted, "planted problem")))
 	rows := groupOf(svg, x, 0, "Coach has a rule", kinds(tasks, true))
 	rows = groupOf(svg, x, rows, "Coach has no rule", kinds(tasks, false))
 	write(svg, x, scanTop+rows*scanRow+6, "17px", plural(flags, "finding")+" on correct code")
+	if excused > 0 {
+		write(svg, x, scanTop+rows*scanRow+28, "15px", fmt.Sprintf("and %d more where another tool also reports something", excused))
+	}
 	return rows
 }
 

@@ -31,7 +31,9 @@ and a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) announ
 
 It ran after that comment. The first try stopped without output, because Node was not on the path. The first complete one, at commit `91bcaba3`, counted signals that Coach marks as `resolved`, which means that the change removed the finding. Four of its 25 findings on correct Go code were of that kind. The command now leaves them out, and the scan ran again. What Coach printed was the same byte for byte, and so was which problems it found.
 
-Two scans were not planned. They change no rule of the comparison. The code that grades agents' runs also reads Coach's signals and keeps the resolved ones; that has to be looked at before a run.
+Two scans were not planned. They change no rule of the comparison, which does not read Coach's JSON: runs with the hook are graded from the hook's message, which lists only new findings, and all others from the agents' lists of findings.
+
+**One statement in the fixed plan is wrong.** `problem_classes.not_planted` says that the authors did not read the rules' documentation. That holds for the programs and for the TypeScript problems. The Go problems were written after the shapes in `eval/internal/evalgen/planted`, which come from the published rules. So the Go result for problems with a rule is close to a test of conformance, and the report says so. A reviewer found this after the scan. The file stays as it is, because its hash was posted, and no rule depends on the sentence.
 
 ## Changes to the TypeScript tasks
 

@@ -6,7 +6,7 @@ The [task format](../../../../docs/evaluation/review-study/task-format.md) says 
 
 ## What each task carries
 
-"Inside" means a class that Coach has a rule for. It doesn't say whether Coach reports the problem: that was not tried.
+"Inside" means a class that Coach has a rule for. It doesn't say whether Coach reports the problem. `eval/review-study/scan/scan.json` does.
 
 | Task | Source | Inside | Outside |
 | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ The entry for `go-03` rests on the most direct way to do the request: a solution
 - The numbers per class differ from `problem_classes` in the protocol draft. The real commits hold no check_then_act and no unreleased_resource.
 - The rules of `go-05` say nothing about `internal/domain`. With that layer named, an independent detector reported calls that no one planted.
 - Two agents that held the keys reviewed the tasks for quality. [Changes after the review](#changes-after-the-review) lists what changed.
-- Coach was never run on a task, and no task was changed because of what Coach finds.
+- Coach was not run on a task before the plan was fixed on 1 January 2027, and no task was changed because of what Coach finds.
 
 ## Changes after the review
 

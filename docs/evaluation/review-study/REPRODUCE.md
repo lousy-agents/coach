@@ -2,6 +2,8 @@
 
 > **No agent has run yet.** So far only step 2 has results, in `eval/review-study/scan/`. Steps 1 and 3 say how the comparison with a blind review will work, and their records and the frozen plan do not exist yet. Nobody outside the build has followed this page.
 
+The commands take the study's branch. Once it is merged, leave out `-b claude/project-thread-06apl8`.
+
 You can stop after any step. Only step 3 uses an AI model.
 
 | Step | What you learn | What you need |
@@ -13,7 +15,7 @@ You can stop after any step. Only step 3 uses an AI model.
 ## 1. Work out the numbers
 
 ```sh
-git clone https://github.com/lousy-agents/coach
+git clone -b claude/project-thread-06apl8 https://github.com/lousy-agents/coach
 cd coach
 go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
 /tmp/coach-eval review-analysis \
@@ -56,7 +58,7 @@ To see the report page with your numbers:
 The scan needs Linux, Coach v0.18.0 and the TypeScript compiler. On a Mac or on Windows, run it in a Linux container, because the plan fixes the two Linux programs that the study used and the scan refuses any other. Take the Linux archive for your processor from the [v0.18.0 release](https://github.com/lousy-agents/coach/releases/tag/v0.18.0), and compare its checksum with `checksums.txt` there.
 
 ```sh
-git clone https://github.com/lousy-agents/coach
+git clone -b claude/project-thread-06apl8 https://github.com/lousy-agents/coach
 cd coach
 go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
 npm install --prefix /tmp/compiler --ignore-scripts typescript@7.0.2 @types/node@24.19.5

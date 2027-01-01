@@ -2,6 +2,7 @@ package reviewscan
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/lousy-agents/coach/eval/internal/evalgrade/findingmatch"
@@ -36,6 +37,9 @@ func presentSignals(report []byte) ([]byte, []signal, error) {
 	}
 	if err := json.Unmarshal(report, &all); err != nil {
 		return nil, nil, err
+	}
+	if all.Signals == nil {
+		return nil, nil, errors.New("coach's report has no signals")
 	}
 	kept, signals := []json.RawMessage{}, []signal{}
 	for _, raw := range all.Signals {

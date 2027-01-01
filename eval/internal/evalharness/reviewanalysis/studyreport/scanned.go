@@ -3,6 +3,7 @@ package studyreport
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 )
 
@@ -18,7 +19,8 @@ type scanResult struct {
 type scannedTask struct {
 	Problems []scannedProblem `json:"problems"`
 	Clean    struct {
-		Flags []any `json:"flags"`
+		Flags   []any `json:"flags"`
+		Excused []any `json:"excused"`
 	} `json:"clean"`
 }
 
@@ -40,7 +42,23 @@ func readScan(path string) (scanResult, error) {
 	if err := checkScan(*raw); err != nil {
 		return scan, err
 	}
-	return scan, json.Unmarshal(*raw, &scan)
+	if err := json.Unmarshal(*raw, &scan); err != nil {
+		return scan, err
+	}
+	return scan, scan.checkClasses()
+}
+
+func (s scanResult) checkClasses() error {
+	for _, language := range s.Languages {
+		for _, task := range language.Tasks {
+			for _, problem := range task.Problems {
+				if !slices.ContainsFunc(classNames, func(class className) bool { return class.id == problem.Class }) {
+					return fmt.Errorf("no row for the kind of problem %q", problem.Class)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // kindOfProblem has the problems of one class, the found ones first.
