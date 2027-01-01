@@ -14,6 +14,8 @@ type snapshotWriter struct {
 	otherFile    int64
 	otherTotal   int64
 	otherWritten int64
+
+	entry int64
 }
 
 // spend counts size bytes against the total and reports whether they fit.
@@ -31,7 +33,8 @@ func (w *snapshotWriter) pastTheTotal() error {
 
 func (w *snapshotWriter) write(oid string, content []byte) error {
 	entries := w.byObject[oid]
-	size := int64(len(content)) * int64(len(entries))
+	file := w.onDisk(len(content))
+	size := file * int64(len(entries))
 	needed := anyNeedsContent(entries)
 	if !needed && !w.spendOnOther(int64(len(content)), size) {
 		return writePlaceholders(w.root, entries)
@@ -43,6 +46,14 @@ func (w *snapshotWriter) write(oid string, content []byte) error {
 		return w.pastTheTotal()
 	}
 	return writePlaceholders(w.root, entries)
+}
+
+// onDisk is what a file of length bytes counts for. An empty one takes no block.
+func (w *snapshotWriter) onDisk(length int) int64 {
+	if length == 0 {
+		return 0
+	}
+	return max(int64(length), w.entry)
 }
 
 // spendOnOther counts a file no analyzer reads against the limits on such files and reports whether it fits.

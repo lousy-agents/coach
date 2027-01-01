@@ -15,6 +15,9 @@ func TestTheSnapshotStreamHasAWallTimeAnObjectSizeAndATotal(t *testing.T) {
 		t.Errorf("snapshot limits = %s, %d bytes per object, %d bytes in all; want 10m0s, %d, %d", snapshotWallTime, int64(snapshotObjectBytes), int64(snapshotTotalBytes), int64(32<<20), int64(512<<20))
 	}
 	write := defaultSnapshotWrite()
+	if write.entry != 4<<10 {
+		t.Errorf("a directory or file counts for at least %d bytes, want %d", write.entry, 4<<10)
+	}
 	if write.otherFile != 1<<20 || write.otherTotal != 64<<20 {
 		t.Errorf("the default limits on files no analyzer reads = %d each and %d in all, want %d and %d", write.otherFile, write.otherTotal, 1<<20, 64<<20)
 	}

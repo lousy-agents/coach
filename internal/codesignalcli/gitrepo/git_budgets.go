@@ -59,7 +59,8 @@ const (
 //   - snapshotTotalBytes holds what the snapshot writes to the temporary directory, counting a blob once for
 //     every path that names it, whether it is held or read to disk in chunks. The per-object limit alone leaves the disk to the repository: a tree of
 //     many objects each under it, or one blob named by many paths, writes as much as it names. 512 MiB suits a
-//     small temporary filesystem. The files the analyzers read are written first, and the snapshot fails when
+//     small temporary filesystem. snapshotEntryBytes is what a directory, or a file written with content, counts
+//     for at least, the space one takes on disk, so that very many small ones are limited too. The files the analyzers read are written first, and the snapshot fails when
 //     they pass it by themselves.
 //   - snapshotOtherFileBytes and snapshotOtherTotalBytes hold the files no analyzer reads, whose content the
 //     scan needs only when a tsconfig extends a file of an unusual name. Past either, such a file is written
@@ -71,6 +72,7 @@ const (
 	snapshotTotalBytes      = 512 << 20
 	snapshotOtherFileBytes  = 1 << 20
 	snapshotOtherTotalBytes = 64 << 20
+	snapshotEntryBytes      = 4 << 10
 )
 
 // fileStreamBudget is what the --baseline reader (one long-lived `git cat-file --batch -Z` for the whole

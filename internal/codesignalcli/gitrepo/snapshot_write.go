@@ -2,6 +2,7 @@ package gitrepo
 
 import (
 	"os"
+	"path"
 )
 
 // writeSnapshot writes the entries below dir. Each blob is read once and written to every path that names
@@ -28,13 +29,15 @@ type snapshotWrite struct {
 	// otherFile and otherTotal hold the files no analyzer reads.
 	otherFile  int64
 	otherTotal int64
-	budget     snapshotBudget
-	child      childBuilder
-	create     fileCreator
+	// entry is what a directory, or a file with content, counts for at least.
+	entry  int64
+	budget snapshotBudget
+	child  childBuilder
+	create fileCreator
 }
 
 func defaultSnapshotWrite() snapshotWrite {
-	return snapshotWrite{total: snapshotTotalBytes, otherFile: snapshotOtherFileBytes, otherTotal: snapshotOtherTotalBytes, budget: defaultSnapshotBudget(), child: ReadCommandContext, create: createSnapshotFile}
+	return snapshotWrite{total: snapshotTotalBytes, otherFile: snapshotOtherFileBytes, otherTotal: snapshotOtherTotalBytes, entry: snapshotEntryBytes, budget: defaultSnapshotBudget(), child: ReadCommandContext, create: createSnapshotFile}
 }
 
 // writeSnapshotWith is writeSnapshot held to the limits, and made with the file creator, of write.
@@ -45,12 +48,16 @@ func writeSnapshotWith(write snapshotWrite, repositoryRoot, dir string, entries 
 	}
 	defer func() { _ = opened.Close() }()
 	root := snapshotDir{Root: opened, create: write.create}
+	writer := &snapshotWriter{root: root, total: write.total, otherFile: write.otherFile, otherTotal: write.otherTotal, entry: write.entry}
+	if !writer.spend(int64(countDirectories(entries)) * writer.entry) {
+		return writer.pastTheTotal()
+	}
 	blobs, err := makeSubmoduleDirectories(opened, entries)
 	if err != nil {
 		return err
 	}
 	order, byObject := groupByObject(neededFirst(blobs))
-	writer := &snapshotWriter{root: root, byObject: byObject, total: write.total, otherFile: write.otherFile, otherTotal: write.otherTotal}
+	writer.byObject = byObject
 	outcome, err := readObjects(write.child, repositoryRoot, order, write.budget, writer.write, writer.writeLarge)
 	if err != nil {
 		return err
@@ -67,4 +74,19 @@ func writeSnapshotWith(write snapshotWrite, repositoryRoot, dir string, entries 
 		return &ObjectsNotLocalError{Count: len(outcome.missing), FirstPath: byObject[outcome.missing[0]][0].path}
 	}
 	return nil
+}
+
+// countDirectories is how many directories writing entries makes. A submodule's entry is a directory itself.
+func countDirectories(entries []snapshotEntry) int {
+	made := map[string]bool{}
+	for _, entry := range entries {
+		dir := entry.path
+		if entry.mode != modeGitlink {
+			dir = path.Dir(dir)
+		}
+		for ; dir != "." && !made[dir]; dir = path.Dir(dir) {
+			made[dir] = true
+		}
+	}
+	return len(made)
 }
