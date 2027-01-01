@@ -15,13 +15,13 @@
   "scan": [
     "Coach scanned every program twice: once with the planted problems, and once with the same work written correctly. It shows what the rules catch, not what a person or an agent then does about it.",
     "Coach’s rules describe shapes of code, so a finding on correct code is often true and still not about a mistake. Of the 36 such findings in Go, 33 are measurements: 17 times a file with many branches, 14 times deep nesting and 2 times many functions that return pointers. Three say that a function changes its input. Two of those functions exist to do that, and the third tidies a row of a table that nobody uses afterwards. Twenty-six of the 36 came in with the unfinished change, and the hook shows an agent only those. Every one of the twelve Go programs has at least one. Correct TypeScript code got none.",
-    "The one hit among the problems without a rule is a coincidence. In go-02 a function lost a check of its input. Coach reports that the same function changes its input, which it does in the correct version too. Our rule counts any finding at the right place, and was fixed before the scan, so we count it. The share for Go that is weighted like real bug fixes, 6%, comes from this one hit alone."
+    "The one hit among the problems without a rule is a coincidence. In go-02 a function lost a check of its input. Coach reports that the same function changes its input, which it does in the correct version too. It was there before the unfinished change, so the hook would not show it. Our rule counts any finding at the right place, and was fixed before the scan, so we count it. The share for Go that is weighted like real bug fixes, 6%, comes from this one hit alone."
   ],
   "method": [
     "AI agents wrote the programs and planted the problems, and other agents reviewed them. Each problem has a test or an independent check that fails with the problem and passes without it. No such proof uses Coach or an AI model. For “too complex” the check is gocognit, another tool that measures the same thing as Coach’s rule, so finding 6 of 6 was to be expected. The agents who wrote the programs and the problems did not read the documentation of Coach’s rules. One thing remains from the first Go set: four of the twelve Go programs, from expr, and their problems without a rule. Which function holds a problem was chosen by hand.",
     "A problem counts as found when Coach reports something at its function or line. In this scan, every finding that matched also named the right kind of problem, except the one in go-02. A finding about a whole file matches no problem. If such findings counted for every problem in the file, 14 of the 18 Go problems without a rule would count as found, although none of those findings names the right kind. Findings on the correct version are listed above. We count those at a place where an independent tool had reported something separately. All 8 of them are in old code of expr, and say that a function is too complex. The other tool is again gocognit. Coach also lists findings that a change has removed. They are left out.",
     "The first scan time is with empty caches, and the second is the same scan again. One Go program took 12.1 s the first time and 2.1 s the second. Each was measured once per program, on a Linux cloud computer with 4 processors at 2.1 GHz and 15 GB of memory. Coach is v0.18.0, in the released build, and it was not changed during the study.",
-    "There are no ranges beside the counts. Coach gave the same findings again on the programs that did not change between the two scans, so a rerun adds no noise, and the programs were written or chosen by hand, so a range would say nothing reliable about other code."
+    "There are no ranges beside the counts. Coach gave the same findings again on the programs and problems that did not change between the two scans, so a rerun adds no noise, and the programs were written or chosen by hand, so a range would say nothing reliable about other code."
   ],
   "limits": [
     "The programs are few and small, and one author planted all problems of a language. The counts say how the rules did on these programs, not how often they help in real work.",
@@ -48,18 +48,18 @@
     "go-03 p2": "The function appends to the list it was given, which can write into the caller’s memory. Coach looks for writes to an element or a field, not for append.",
     "go-04 p1": "The age of a lock is checked first and the lock removed much later, both through an os.Root. Coach matches the functions of the os package, with the use directly inside the condition.",
     "go-05 p1": "The handler saves through the project’s own store. Coach knows the handler types of three web frameworks and the calls of some databases, and this program uses neither. It documents the list.",
-    "go-05 p2": "A missing file is created by a helper function. Coach does not follow calls, which it documents.",
+    "go-05 p2": "The check is a failed read, where Coach knows only os.Stat and os.Lstat, and a helper function creates the file. Coach does not follow calls, which it documents.",
     "go-06 p1": "The function writes into a list that is a field of a parameter passed by value. Coach follows parameters that are themselves a pointer, a list or a map.",
     "go-07 p1": "A library call, slices.DeleteFunc, changes the object’s own list. Coach does not know that this call writes.",
     "go-09 p1": "The function keeps the caller’s list, and a later call appends to it. Coach does not follow a value that is kept.",
-    "ts-01 p2": "The condition has two parts, and the file is written after it, not inside it. Coach documents this gap.",
-    "ts-02 p2": "The check is in a helper, and the folder is made after the condition. Coach documents this gap.",
+    "ts-01 p2": "The condition has two parts, which Coach documents as a gap. The file is also written after the condition, which it documents for Go only.",
+    "ts-02 p2": "The check is in a helper, which Coach documents as a gap. The folder is also made after the condition, which it documents for Go only.",
     "ts-03 p2": "The function changes its input through a second name for a part of it. Coach follows plain parameters only.",
     "ts-05 p2": "The check is asynchronous. Coach documents this gap.",
     "ts-07 p2": "The file is written with a call that the rule does not cover, which Coach documents, and after the condition, which it documents for Go only.",
     "ts-09 p1": "The function changes its input through Object.assign and a second name. Coach follows plain parameters only.",
     "ts-09 p2": "The files are moved in a later loop, with a call that the rule does not cover. Coach documents this gap.",
-    "ts-10 p2": "The check is in a helper, and the file is removed after the condition. Coach documents this gap.",
-    "ts-11 p2": "The check is asynchronous, and the file is read after the condition. Coach documents this gap."
+    "ts-10 p2": "The check is in a helper, which Coach documents as a gap. The file is also removed after the condition, which it documents for Go only.",
+    "ts-11 p2": "The check is asynchronous, which Coach documents as a gap. The file is also read after the condition, which it documents for Go only."
   }
 }
