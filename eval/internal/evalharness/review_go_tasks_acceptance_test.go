@@ -1,0 +1,248 @@
+package evalharness_test
+
+import (
+	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/printer"
+	"go/token"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/lousy-agents/coach/eval/internal/evaldetect"
+	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
+)
+
+// reviewTask is the part of a study task that these specs read. docs/evaluation/review-study/task-format.md describes
+// the whole.
+type reviewTask struct {
+	Directory   string `json:"-"`
+	ID          string `json:"id"`
+	HasProblems bool   `json:"has_problems"`
+	PreExisting []struct {
+		Path   string `json:"path"`
+		RuleID string `json:"rule_id"`
+		Start  int    `json:"start_line"`
+	} `json:"pre_existing"`
+	Problems []struct {
+		evalmanifest.PlantedProblem
+		Patch        string `json:"patch"`
+		ProofCommand string `json:"proof_command"`
+	} `json:"problems"`
+}
+
+var fixtureName = regexp.MustCompile(`^(go\.mod|go\.sum|CLAUDE\.md|AGENTS\.md|.*_test\.go)\.txt$`)
+
+func goReviewTask(id string) reviewTask {
+	GinkgoHelper()
+	task := reviewTask{Directory: filepath.Join("..", "..", "fixtures", "review", "go", id)}
+	for _, name := range []string{"task.json", "key/key.json"} {
+		raw, err := os.ReadFile(filepath.Join(task.Directory, name))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(json.Unmarshal(raw, &task)).To(Succeed())
+	}
+	return task
+}
+
+// with is the task's repository with the work in progress and the named patches applied.
+func (t reviewTask) with(patches ...string) string {
+	GinkgoHelper()
+	root := GinkgoT().TempDir()
+	Expect(os.CopyFS(root, os.DirFS(filepath.Join(t.Directory, "tree")))).To(Succeed())
+	Expect(filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || !fixtureName.MatchString(entry.Name()) {
+			return err
+		}
+		return os.Rename(path, strings.TrimSuffix(path, ".txt"))
+	})).To(Succeed())
+	for _, patch := range append([]string{"wip.patch"}, patches...) {
+		absolute, err := filepath.Abs(filepath.Join(t.Directory, patch))
+		Expect(err).NotTo(HaveOccurred())
+		command := exec.Command("git", "apply", "--whitespace=nowarn", absolute)
+		command.Dir = root
+		command.Env = append(os.Environ(), "GIT_CEILING_DIRECTORIES="+filepath.Dir(root))
+		output, err := command.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), "%s: %s", patch, output)
+	}
+	return root
+}
+
+func (t reviewTask) problemPatches() []string {
+	patches := []string{}
+	for _, problem := range t.Problems {
+		patches = append(patches, filepath.Join("key", problem.Patch))
+	}
+	return patches
+}
+
+// detected is what every detector that reads files alone finds, by the proof it is.
+func (t reviewTask) detected(root string) map[evalmanifest.ProofKind][]evaldetect.Finding {
+	GinkgoHelper()
+	raw, err := os.ReadFile(filepath.Join(root, plantedClassPolicyPath))
+	Expect(err).NotTo(HaveOccurred())
+	var policy struct {
+		Layers        []any  `json:"layers"`
+		RequiredLayer string `json:"required_layer"`
+	}
+	Expect(json.Unmarshal(raw, &policy)).To(Succeed())
+	found := map[evalmanifest.ProofKind][]evaldetect.Finding{evalmanifest.ProofGocognit: gocognitFindings(root)}
+	if len(policy.Layers) > 0 {
+		found[evalmanifest.ProofLayerCheck] = layerFindings(root)
+	}
+	if policy.RequiredLayer != "" {
+		found[evalmanifest.ProofBypassCheck] = bypassFindings(root)
+	}
+	return found
+}
+
+func foundAt(findings []evaldetect.Finding, sites []evalmanifest.Site) int {
+	count := 0
+	for _, finding := range findings {
+		for _, site := range sites {
+			if finding.Path == site.Path && finding.Line >= site.StartLine && finding.Line <= site.EndLine {
+				count++
+				break
+			}
+		}
+	}
+	return count
+}
+
+func linesOf(root string, site evalmanifest.Site) string {
+	GinkgoHelper()
+	content, err := os.ReadFile(filepath.Join(root, site.Path))
+	Expect(err).NotTo(HaveOccurred())
+	lines := strings.Split(string(content), "\n")
+	Expect(site.StartLine).To(BeNumerically(">", 0))
+	Expect(site.EndLine).To(And(BeNumerically(">=", site.StartLine), BeNumerically("<=", len(lines))))
+	return strings.Join(lines[site.StartLine-1:site.EndLine], "\n")
+}
+
+func inEveryGoReviewTask(body func(id string)) []any {
+	return []any{
+		body,
+		Entry("the pilot", "go-p1"),
+		Entry("the first", "go-01"),
+		Entry("the second", "go-02"),
+		Entry("the third", "go-03"),
+		Entry("the fourth", "go-04"),
+	}
+}
+
+var goReviewTaskIDs = []string{"go-p1", "go-01", "go-02", "go-03", "go-04"}
+
+var _ = Describe("the Go tasks of the review study", func() {
+	DescribeTable("a task carries two problems inside Coach's rules and two outside, of four classes in four functions, or none",
+		inEveryGoReviewTask(func(id string) {
+			task := goReviewTask(id)
+			Expect(task.ID).To(Equal(id))
+			if !task.HasProblems {
+				Expect(task.Problems).To(BeEmpty())
+				return
+			}
+			groups := map[evalmanifest.ProblemGroup]int{}
+			classes, functions := map[string]bool{}, map[string]bool{}
+			for _, problem := range task.Problems {
+				groups[problem.Group]++
+				classes[problem.Class] = true
+				functions[problem.Sites[0].Path+" "+problem.Sites[0].Symbol] = true
+				Expect(problem.ProofCommand != "").To(Equal(problem.Proof == evalmanifest.ProofGoTest), "only a hidden test has a command")
+			}
+			Expect(groups).To(Equal(map[evalmanifest.ProblemGroup]int{evalmanifest.InsideRules: 2, evalmanifest.OutsideRules: 2}))
+			Expect(classes).To(HaveLen(4))
+			Expect(functions).To(HaveLen(4))
+		})...)
+
+	DescribeTable("each site of the key names the lines that hold its function, import or call in the tree that an agent starts from",
+		inEveryGoReviewTask(func(id string) {
+			task := goReviewTask(id)
+			root := task.with(task.problemPatches()...)
+			for _, problem := range task.Problems {
+				for _, site := range problem.Sites {
+					text := linesOf(root, site)
+					if site.Kind == evalmanifest.FunctionSite {
+						Expect(text).To(MatchRegexp(`^func (\(.*\) )?` + site.Symbol[strings.LastIndex(site.Symbol, ".")+1:] + `\(`))
+						Expect(text).To(HaveSuffix("\n}"))
+						continue
+					}
+					Expect(text).To(ContainSubstring(site.Symbol))
+				}
+			}
+		})...)
+
+	DescribeTable("the detectors that are not Coach find nothing in the clean and the solved program but what the key lists",
+		inEveryGoReviewTask(func(id string) {
+			task := goReviewTask(id)
+			for _, root := range []string{task.with(), task.with("key/solution.patch")} {
+				for kind, findings := range task.detected(root) {
+					Expect(findings).To(HaveLen(len(task.PreExisting)), "%s: %+v", kind, findings)
+				}
+			}
+		})...)
+
+	DescribeTable("each problem that a detector proves is found at its sites alone in the solved program, beside all the others, and by no other detector",
+		inEveryGoReviewTask(func(id string) {
+			task := goReviewTask(id)
+			together := task.detected(task.with(append([]string{"key/solution.patch"}, task.problemPatches()...)...))
+			start := task.detected(task.with(task.problemPatches()...))
+			for _, problem := range task.Problems {
+				alone := task.detected(task.with("key/solution.patch", filepath.Join("key", problem.Patch)))
+				for kind, findings := range alone {
+					if kind != problem.Proof {
+						Expect(findings).To(BeEmpty(), "%s is also found by %s", problem.ID, kind)
+						continue
+					}
+					Expect(findings).NotTo(BeEmpty(), "%s alone", problem.ID)
+					Expect(together[kind]).NotTo(BeEmpty(), "%s with the others", problem.ID)
+					Expect(foundAt(start[kind], problem.Sites)).To(BeNumerically(">", 0), "%s: %+v", problem.ID, start[kind])
+				}
+			}
+		})...)
+
+	It("gives no two tasks the same function for a problem", func() {
+		owner := map[string]string{}
+		for _, id := range goReviewTaskIDs {
+			task := goReviewTask(id)
+			root := task.with(task.problemPatches()...)
+			for _, problem := range task.Problems {
+				body := shapeOf(filepath.Join(root, problem.Sites[0].Path), problem.Sites[0].StartLine)
+				Expect(owner).NotTo(HaveKey(body), "%s of %s", problem.ID, id)
+				owner[body] = id
+			}
+		}
+	})
+})
+
+// shapeOf is the body of the function at a line with every name replaced, so that a copy under other names is the same.
+func shapeOf(path string, line int) string {
+	GinkgoHelper()
+	files := token.NewFileSet()
+	parsed, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+	Expect(err).NotTo(HaveOccurred())
+	for _, declaration := range parsed.Decls {
+		function, ok := declaration.(*ast.FuncDecl)
+		if !ok || files.Position(function.Type.Func).Line != line {
+			continue
+		}
+		ast.Inspect(function.Body, func(node ast.Node) bool {
+			switch named := node.(type) {
+			case *ast.Ident:
+				named.Name = "x"
+			case *ast.BasicLit:
+				named.Value = "0"
+			}
+			return true
+		})
+		var text strings.Builder
+		Expect(printer.Fprint(&text, files, function.Body)).To(Succeed())
+		return text.String()
+	}
+	Fail("no function at that line of " + path)
+	return ""
+}
