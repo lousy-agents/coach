@@ -43,12 +43,12 @@ var _ = Describe("the CLI contract of coach codesignal --init", func() {
 		section := initContract()
 
 		for _, row := range []string{
-			"| `proposed` | `0` | `review_and_adopt` |",
-			"| `proposed`, with `--output` | `0` | `commit` |",
-			"| `no_rules` | `0` | `scan` |",
-			"| `no_rules`, part of the Go code unread | `0` | `fix_and_rerun` |",
-			"| `already_configured` | `0` | `scan` |",
-			"| `already_configured`, the file missing from disk | `0` | `restore_policy` |",
+			"| `proposed` | `0` | `review_and_adopt` | `null` | `true` |",
+			"| `proposed`, with `--output` | `0` | `commit` | `null` | `true` |",
+			"| `no_rules` | `0` | `scan` | `coach codesignal --baseline` | `false` |",
+			"| `no_rules`, part of the Go code unread | `0` | `fix_and_rerun` | `coach codesignal --init` | `false` |",
+			"| `already_configured` | `0` | `scan` | the scan that reads the policy | `false` |",
+			"| `already_configured`, the file missing from disk | `0` | `restore_policy` | `git restore` of the file | `false` |",
 		} {
 			Expect(section).To(ContainSubstring(row))
 		}
@@ -77,6 +77,26 @@ var _ = Describe("the CLI contract of coach codesignal --init", func() {
 		for _, name := range slices.Sorted(maps.Keys(fields)) {
 			Expect(section).To(ContainSubstring("`" + name + "`"))
 		}
+	})
+})
+
+var _ = Describe("the CLI contract of the --init report where it says less than it seems", func() {
+	It("AC-4.2: says an existing policy is not checked, so empty lists say nothing about it", func() {
+		section := initContract()
+
+		Expect(section).To(ContainSubstring("`rules` is empty for `already_configured`."))
+		Expect(section).To(ContainSubstring("`findings` is empty unless `status` is `proposed`, so an empty list says nothing about an existing policy."))
+	})
+
+	It("AC-4.2: says which output paths and repositories exit 2", func() {
+		section := initContract()
+
+		Expect(section).To(ContainSubstring("under a missing directory when there is a file to write (`--init` creates `.lousy-agents`)"))
+		Expect(section).To(ContainSubstring("TypeScript and no `go.mod` or TypeScript policy"))
+	})
+
+	It("AC-4.2: says the file written can differ from policy_path", func() {
+		Expect(initContract()).To(ContainSubstring("`written` is the file this run created, else `null`, and can differ from `policy_path`."))
 	})
 })
 
