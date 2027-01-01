@@ -42,7 +42,7 @@ func tasksRoot() string {
 }
 
 func common(tasks string) []string {
-	return []string{"--tasks", tasks, "--protocol", "../../../../docs/evaluation/review-study/protocol.draft.json", "--eval-module", "../../..", "--image", "sample"}
+	return []string{"--tasks", tasks, "--protocol", "../../../../docs/evaluation/review-study/protocol.draft.json", "--eval-module", "../../..", "--image", "sample@sha256:" + sampleHash}
 }
 
 var _ = Describe("coach-eval review-check", func() {

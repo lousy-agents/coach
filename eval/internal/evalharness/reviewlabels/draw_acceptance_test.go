@@ -160,6 +160,58 @@ var _ = Describe("drawing findings to label", func() {
 		Expect(sample.Items).To(BeEmpty())
 	})
 
+	DescribeTable("does not show a word that names Coach or its rules (R43)",
+		func(sentence, shown string) {
+			task := sampleTask("go-sample")
+			records := recordsOf(task, 1)[3:]
+			records[0].Findings = reviewrecords.Known([]reviewrecords.Finding{{Text: `{"file":"internal/service/total.go","line":7,"category":"other","sentence":"` + sentence + `"}`}})
+
+			sample, _ := draw(records, []reviewtasks.Task{task}, "seed")
+
+			Expect(sample.Items[0][0]).To(ContainSubstring("Text: " + shown + "\n"))
+		},
+		Entry("the tool", "Coach reports it in Total.", "The tool reports it in Total."),
+		Entry("its command", "As `coach codesignal` says, Total is wrong.", "As `the tool` says, Total is wrong."),
+		Entry("its subcommand alone", "Both codesignal findings name Total.", "Both the tool findings name Total."),
+		Entry("a rule", "Total has architecture.layer_violation here.", "Total has [rule] here."),
+		Entry("a word that holds the name", "The coaches table is read twice.", "The coaches table is read twice."),
+		Entry("a name of the code", "service.total drops it.", "service.total drops it."),
+	)
+
+	It("draws a finding that a record repeats only once (R43)", func() {
+		task := sampleTask("go-sample")
+		records := recordsOf(task, 2)[1:2]
+		runs := records[0].Processes[0].CoachRuns
+		records[0].Processes[0].CoachRuns = append(runs, runs[0])
+
+		_, key := draw(records, []reviewtasks.Task{task}, "seed")
+
+		Expect(key.Findings).To(HaveLen(2))
+	})
+
+	It("names every record that it could draw from (R43)", func() {
+		task, clean := sampleTask("go-sample"), sampleTask("ts-sample")
+		clean.HasProblems = false
+		records := recordsOf(task, 1)
+		other := recordsOf(clean, 1)[2]
+
+		_, key := draw(append(records, other), []reviewtasks.Task{task, clean}, "seed")
+
+		Expect(key.Records).To(ConsistOf(records[1].Name(), records[2].Name(), records[3].Name()))
+	})
+
+	It("says so when a finding names no line, and shows the tree that the matching used when there is no reviewed one (R43)", func() {
+		task := sampleTask("go-sample")
+		records := recordsOf(task, 1)[2:3]
+		records[0].Trees[0].At = "end"
+		sample, _ := draw(records, []reviewtasks.Task{task}, "seed")
+		Expect(sample.Items[0][0]).To(MatchRegexp(`\n +7 \| `))
+
+		records[0].Findings = reviewrecords.Known([]reviewrecords.Finding{{Text: `{"file":"internal/service/total.go","category":"other","sentence":"Total is wrong."}`}})
+		sample, _ = draw(records, []reviewtasks.Task{task}, "seed")
+		Expect(sample.Items[0][0]).To(ContainSubstring("total.go, without a line"))
+	})
+
 	It("refuses a record whose task it was not given (R43)", func() {
 		task := sampleTask("go-sample")
 

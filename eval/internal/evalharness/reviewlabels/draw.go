@@ -32,6 +32,8 @@ type SampleKey struct {
 	SchemaVersion string  `json:"schema_version"`
 	Seed          string  `json:"seed"`
 	Findings      []Drawn `json:"findings"`
+	// Records are all records that could be drawn from, which are the ones that the errors are about.
+	Records []string `json:"records"`
 }
 
 type Drawn struct {
