@@ -49,7 +49,7 @@ var _ = Describe("coach codesignal --init flags", func() {
 
 			Expect(exitCode).To(Equal(2))
 			Expect(stdout).To(BeEmpty())
-			Expect(string(stderr)).To(ContainSubstring("does not propose TypeScript policies yet"))
+			Expect(string(stderr)).To(HavePrefix("coach codesignal --init: TypeScript policies are not proposed yet. Next: "))
 			Expect(string(stderr)).To(ContainSubstring("coach codesignal --baseline --suggest-project-config --project-language typescript"))
 			Expect(gitStatusOf(repo)).To(BeEmpty())
 		},
