@@ -21,8 +21,8 @@ These are the complete prompts of the study. The harness adds nothing to them, a
 | `{{items}}` | Ten findings without their arm, each with its file, line, category and sentence, 30 lines of code to each side, and the known problems of its task |
 | `{{findings}}` | The reviewer's lines, as written, in the order it wrote them |
 
-- Every agent is told a budget: 25 steps for the change, 20 for the blind review, 12 for the fixes after it, and 32, the sum of those two, for the review with Coach and its fixes. The protocol's `budget` says when the pilot makes all of them larger.
-- With Coach as a hook there is no prompt and so no budget. The agent sees what the hook script prints.
+- Every agent with a prompt is told a budget: 25 steps for the change, 20 for the blind review, 12 for the fixes after it, and 32, the sum of those two, for the review with Coach and its fixes. The protocol's `budget` says when the pilot makes all of them larger.
+- With Coach as a hook there is no prompt for the review. The author is told its 25 steps and nothing about the fixes that the hook asks for, and sees what the hook script prints.
 - When a review lists nothing, `act.md` is not sent, because there is nothing to act on.
 - The files do not mention a study, planted problems or another kind of review.
-- The prompts are fixed by hash before the first run that counts. The pilot may show that one does not work, for example that an agent does not write its list. Then the wording may change once, for that reason only, and both versions are published.
+- The prompts are fixed by hash before the first run that counts. They do not change after the pilot either. If it shows that one does not work, no confirmatory run starts.

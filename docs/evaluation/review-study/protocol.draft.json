@@ -142,8 +142,8 @@
       0.4,
       0.5
     ],
-    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: floor(minutes x parallel_runs / (2 x pilot minutes)), at most 12. Pilot minutes is the mean length of the two pilot blocks, times 1.5 if the pilot makes the budget larger. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The result is cut further only if the token or run cap needs it, at the pilot's mean tokens per block, times 2 if the pilot makes the budget larger. Below six tasks no confirmatory run starts. Nothing that a run found has a part in this.",
-    "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both"
+    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: the smaller of two numbers, rounded down, at most 12. By time: minutes x parallel_runs / (2 x pilot minutes). By tokens: (the permission's tokens_total - all tokens used so far - 5 million for labelling - 5 x tokens_per_run of the budget in use) / (2 x pilot tokens). The last part is what one more block may take, which the runner holds back before it starts one. Pilot minutes and pilot tokens are the means of the finished try of the two pilot blocks. If the pilot makes the budget larger, the minutes are multiplied by 1.5 and the tokens by 2. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The number of runs may not go over the permission either. Below six tasks no confirmatory run starts, and none when a pilot block never finished. Nothing that a run found has a part in this.",
+    "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both. In each language the tasks without planted problems come last, in seeded order among themselves. So a smaller sample loses those first, and six tasks are six with problems"
   },
   "matching": {
     "primary": "place",
@@ -338,13 +338,19 @@
       "date": "2027-01-01",
       "what": "Coach alone is scanned on all 24 tasks before any agent run",
       "why": "the owner's permission for agent runs was not there in time, so the report of that day holds only the part without a model",
-      "consequence": "whoever plans a later run knows what Coach finds on these tasks. So everything that the comparison depends on was fixed and its hash announced before the scan. Only the status, the dates and clock times, the number of tasks with the counts that follow from it, parallel_runs and the pilot's hash may still change, the numbers by sample.settings"
+      "consequence": "whoever plans a later run knows what Coach finds on these tasks. So everything that the comparison depended on was fixed and its hash announced before the scan. That plan was then changed once more, before any agent run: see the next entry and protocol-changes.md. After the hash of this version is announced, only the status, the dates and clock times, the number of tasks with the counts that follow from it, parallel_runs and the pilot's hash may change, the numbers by sample.settings"
     },
     {
       "date": "2027-01-01",
       "what": "go-01 to go-08, and the problems with a rule in go-09 to go-11, were replaced after that scan",
       "why": "the owner called the first Go set biased: it followed Coach's own code and the examples in its rule documentation",
-      "consequence": "the first set, its plan and its scan stay on record. Coach has not run on the new tasks when this plan is announced, and is scanned on all tasks after that. The result on the twelve TypeScript tasks, go-12 and the kept problems was known when this plan was written. The two agents that wrote the new programs and problems were shown the repository's general instructions for agents, which name Coach and describe it in general; they were told to ignore them, and did not get the rules' documentation"
+      "consequence": "the first set, its plan and its scan stay on record. Coach has not run on the new tasks when this plan is announced, and is scanned on all tasks after that. The result on the twelve TypeScript tasks, go-12 and the kept problems was known when this plan was written. The two agents that wrote the new programs and problems were shown the repository's general instructions for agents, which name Coach and describe it in general; they were told to ignore them, and did not get the rules' documentation. The 32 public mistakes that the problems follow were chosen by an agent that knew Coach's rules and the result of the first scan, by a rule that was committed before it looked at any mistake"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "Coach and a blind review together are not tested: 12 tasks per language, about 140 runs, and no arm with both",
+      "why": "the owner left the size to the coordinating agent, which chose this to fit the time and the usage limit",
+      "consequence": "the goal asked for the combination too. The counts of problems found by both, by only one and by neither show how far the two overlap. They do not show what running both costs, or whether the fixes of one change what the other finds"
     }
   ],
   "problem_classes": {
@@ -457,7 +463,7 @@
     ],
     "speed_and_tokens_printed_with": "gap_rate label",
     "credit_in_B": "for the author using Coach; not separable from any second look",
-    "gap_rate_wording": "names the mix, with the break-even inside share on the same line; the bug-weighted gap rate of both arms stands directly below it. If the two point opposite ways, there is no verdict, and the report says which method misses less under which weights. If the bug-weighted difference is zero or its plain interval includes zero, the verdict stays and the report says that it holds for the half-and-half mix only",
+    "gap_rate_wording": "names the mix, with the break-even inside share on the same line; the bug-weighted gap rate of both arms stands directly below it. First: if the two differences have opposite signs, there is no verdict, however wide the interval of the bug-weighted one is, and the report says which method misses less under which weights. Otherwise, if the bug-weighted difference is zero or its plain interval includes zero, a verdict stays and the report says that it holds for the half-and-half mix only",
     "fewest_tasks": 5,
     "most_left_out": 0.1
   },
@@ -503,7 +509,7 @@
     "place_and_category": "the label is the same when a finding must also name the right kind of problem",
     "matcher_error": "the label is the same after correction for the measured matching errors",
     "problems_left": "the difference in problems still in the final tree does not point the other way",
-    "bug_weighted_gap_rate": "the second measure: every kind of problem has the weight of its share in bug_kinds, divided evenly over its planted problems, and kinds that are not listed have none. Its difference does not point the other way than that of gap_rate. It has no label of its own"
+    "bug_weighted_gap_rate": "the second measure: every kind of problem has the weight of its share in bug_kinds, divided evenly over its planted problems. The shares are taken among the listed kinds that are planted in the finished tasks, and kinds that are not listed have none. Its difference does not point the other way than that of gap_rate. It has no label of its own"
   },
   "hook_tokens": {
     "rule": "session total minus the calls before the hook's first start",
@@ -516,7 +522,7 @@
   },
   "agent_limits": {
     "commits": "git commit, git -C <dir> commit and git -c <setting> commit are denied in every arm, because coach looks at uncommitted changes only; other ways were not checked",
-    "caps": "per agent process: the blind arm has two (review, act), the tool arm one that does both; cap hits are listed by arm; the turns of every process are in its raw record"
+    "caps": "per agent process: after the author session the blind arm has two (review, act), the tool arm one that does both, and the hook arm none, because its author makes the change and the fixes in one process. So the blind arm has the most room and the hook arm the least. Cap hits are listed by arm; the replies of every process are in its raw record, as calls of the main agent"
   },
   "budget": {
     "steps": {
@@ -539,6 +545,6 @@
       "turns_per_run": 80,
       "tokens_per_run": 10000000
     },
-    "rule": "Each agent is told the steps of its role. review_and_act has the sum of review and act. turns_per_run stops any process, and so do the token and time caps of the permission. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them went over near_stop turns or was stopped at turns_per_run, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
+    "rule": "Each agent is told the steps of its role. A step is one reply of the process's main agent, with any number of tool calls in it, counted from the calls in its raw record. The CLI's own num_turns is not used, because it also goes up with every tool result. review_and_act has the sum of review and act. turns_per_run, which the CLI counts in replies, stops any process, and so do tokens_per_run, which counts cached tokens too, and the time cap of the permission. No run starts unless the permission allows for each process what the larger budget needs. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them took more than near_stop steps or was stopped at turns_per_run, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. A pilot with a block that never finished decides nothing, and no confirmatory run starts. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
   }
 }

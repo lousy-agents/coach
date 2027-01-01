@@ -24,6 +24,7 @@ go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
   --protocol eval/protocol/coach-vs-blind-review.json \
   --posted eval/review-study/posted.json \
   --needs docs/evaluation/review-study/finding-needs.json \
+  --status eval/review-study/records/status.json \
   --raw-posted eval/review-study/raw-posted.json \
   --matcher-errors eval/review-study/matcher-errors.json > /tmp/analysis.json
 diff /tmp/analysis.json eval/review-study/analysis.json && echo "same numbers"

@@ -18,7 +18,7 @@ The check covers: Docker answers and has enough processors and memory; the image
 
 | State | It does | It leaves the state when |
 | --- | --- | --- |
-| Pilot | Runs the pilot tasks, pushes their records, and prints counts only | Every pilot block is finished or failed |
+| Pilot | Runs the pilot tasks, pushes their records, and prints counts only | Every pilot block is finished. One that failed for good ends the run |
 | Waiting | Fetches the study branch every five minutes | It finds a frozen protocol that passes the checks below, or the 15.15 record expires or leaves too few run hours |
 | Confirmatory | Runs the blocks in the protocol's order | Every block is finished or failed, a cap is reached, or the run time is used up |
 | Labelling | Pushes the raw records and their hash. Then draws 50 findings with the protocol's seed and has the two labellers answer | Both have answered, or a cap is reached |
@@ -45,11 +45,15 @@ The runs share one account's usage limit with everything else that the account d
 - **When it runs out,** the runner stops starting runs, waits until the time the CLI gives for the reset, or 30 minutes when it gives none, and tries again. The block that was cut off starts again from its beginning. Waiting does not use up one of its five restarts; being cut off does. Pauses between restarts grow to 30 minutes, and other blocks go first. A fault that has nothing to do with Anthropic, the network, the login or the plan pauses for 5 minutes at most.
 - **Nothing is lost:** finished blocks are pushed as they finish, and they are never run again.
 - **No other credit:** it never goes on with paid usage credits.
-- **The pilot can enlarge the budget, by a rule.** `status.json` has `pilot_budget`: how many of the pilot's agent processes there were, how many used at least the steps they were told, how many came near the stop, and whether the confirmatory runs get the larger budget. Nobody decides it, and the frozen protocol does not repeat it. With the larger budget, the rule for the size takes 1.5 times the pilot's minutes and twice its tokens.
-- **Usage.** [The estimate](usage-estimate.mjs) is about 150 million tokens if every agent uses all its steps, and about 120 million if most stop earlier. Most of them are read from the cache. The permission's total is 200 million, so the larger budget can mean fewer tasks.
-- **The pilot sets the size, by a rule.** Each language gets floor(minutes × parallel runs ÷ (2 × pilot minutes)) tasks, at most 12, from the front of its seeded order. *Pilot minutes* is the mean length of the two pilot blocks. *Minutes* is the smaller of the time from the freeze to 17:00 UTC and the permitted run hours that are left, less 30 minutes for labelling. That leaves an hour for one wait for a reset before 18:00. Nothing that a run found has a part in it. Fewer than five tasks in a language give no verdict, so below six no confirmatory run starts, and the report is the one without a model.
+- **The pilot can enlarge the budget, by a rule.** `status.json` has `pilot_budget`: how many of the pilot's agent processes there were, how many used at least the steps they were told, how many came near the stop, and whether the confirmatory runs get the larger budget. Nobody decides it, and the frozen protocol does not repeat it. The check before the start refuses a permission with fewer tokens or turns for one process than the larger budget needs, which are 10 million and 80.
+- **Usage.** [The estimate](usage-estimate.mjs) is about 150 million tokens if every agent uses all its steps, and about 120 million if most stop earlier. Most of them are read from the cache. The permission's total is 200 million. With the larger budget and agents that use all their steps, about six tasks per language fit, or too few to go on.
+- **The pilot sets the size, by a rule.** Each language gets the smaller of two numbers of tasks, rounded down, at most 12, from the front of its seeded order, where the tasks without planted problems are last. Nothing that a run found has a part in it.
+  - *By time:* minutes × parallel runs ÷ (2 × pilot minutes). *Minutes* is the smaller of the time from the freeze to 17:00 UTC and the permitted run hours that are left, less 30 minutes for labelling. That leaves an hour for one wait for a reset before 18:00.
+  - *By tokens:* (the permission's total − all tokens used so far − 5 million for labelling − 5 × the tokens one process may use) ÷ (2 × pilot tokens). The runner holds the last part back before it starts a block.
+  - *Pilot minutes* and *pilot tokens* are the means of the finished try of the two pilot blocks, times 1.5 and 2 if the pilot makes the budget larger.
+  - Fewer than five tasks in a language give no verdict, so below six no confirmatory run starts, and the report is the one without a model. The same holds when a pilot block never finished.
 
-Tasks per language by this rule, with two runs at a time and a cap of ten run hours. It assumes that the protocol is frozen 45 minutes after the pilot block time has passed. How long a block takes is not known before the pilot. 100 minutes is the most that its five runs may use.
+Tasks per language by time, with two runs at a time and a cap of ten run hours. It assumes that the protocol is frozen 45 minutes after the pilot block time has passed. How long a block takes is not known before the pilot. 100 minutes is the most that its five runs may use.
 
 | The owner's start (UTC) | 25 min a block | 35 min | 50 min | 75 min | 100 min |
 | --- | --- | --- | --- | --- | --- |
