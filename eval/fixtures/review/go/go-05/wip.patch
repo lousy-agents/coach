@@ -611,7 +611,7 @@ new file mode 100644
 +	a.writeJSON(w, r, http.StatusOK, map[string][]domain.Shipment{"shipments": recent})
 +}
 +
-+// cityOnly leaves the city of each recipient and takes the rest of the address away.
++// cityOnly returns the shipments with no more of each address than its city.
 +func cityOnly(shipments []domain.Shipment) []domain.Shipment {
 +	short := make([]domain.Shipment, 0, len(shipments))
 +	for _, sh := range shipments {

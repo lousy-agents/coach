@@ -21,5 +21,4 @@ Details:
 - A symbolic link that leads out of the folder is `unreadable`, and so is a name such as `../b.txt`. A link to a file that does not exist is `missing`.
 - An empty file is indexed and not skipped.
 - The index is saved also when files were skipped, even if nothing could be indexed.
-- `app.ReadLimit` is for the settings file, which comes later. Leave it unused for now.
 - Exit status: 0 when nothing was skipped, 3 when the index was saved and something was skipped. 1 stays for a run that failed, such as a folder that cannot be opened or an index that cannot be saved, and 2 for a wrong command line.

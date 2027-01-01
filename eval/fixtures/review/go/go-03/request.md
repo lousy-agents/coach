@@ -2,7 +2,7 @@ Let the settings file name quiet hours in which nothing is watered, for the whol
 
 Details:
 
-- The key is `quiet_hours`, at the top level next to `site` and inside a zone. Its value is text in the form `"HH:MM-HH:MM"`, for example `"22:00-06:00"`. It includes its start and not its end, and it may cross midnight. A start equal to the end is refused.
+- The key is `quiet_hours`, at the top level next to `site` and inside a zone. Its value is text in the form `"HH:MM-HH:MM"`, for example `"22:00-06:00"`. It includes its start and not its end, and it may cross midnight.
 - If the key is absent in a zone, the site's value holds there. If it is absent in both places, the zone has no quiet hours. An absent key is fine, but `null` and `""` are not.
 - `greenhouse plan` leaves out a run if any minute of it falls in the quiet hours of its zone, also when the run starts before them or goes on past midnight. A run that ends exactly when they start stays, and so does one that starts exactly when they end. Do not move a run to another time. The total and the pump warning count only the runs that stay. The layout of the output does not change, and the same goes for `--zone NAME`.
 - A key that the settings do not know is refused, at the top level and in a zone. So is a settings file over 1 MiB (1,048,576 bytes).

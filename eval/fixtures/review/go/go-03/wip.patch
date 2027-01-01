@@ -588,13 +588,14 @@ diff --git a/internal/domain/window.go b/internal/domain/window.go
 new file mode 100644
 --- /dev/null
 +++ b/internal/domain/window.go
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,31 @@
 +package domain
 +
 +import "fmt"
 +
 +// Window is a part of the day that comes back every day. It includes Start and
-+// not End. A window whose End is before its Start crosses midnight.
++// not End. A window whose End is before its Start crosses midnight,
++// and one that starts and ends at the same time would be none.
 +type Window struct {
 +	Start Clock
 +	End   Clock

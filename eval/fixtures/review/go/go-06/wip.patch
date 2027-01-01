@@ -1,10 +1,13 @@
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -10,4 +10,7 @@ runs and written to a state file after every change.
+@@ -10,4 +10,10 @@ runs and written to a state file after every change.
  The tool is any program that can be called as `tool <source> <target>`.
  `run-once` tries every waiting job one time; a job that fails stays waiting.
  
++A failed job waits before its next attempt: the retry delay, doubled for every
++further failure, and never more than five minutes.
++
 +`list` prints one job per line: id, state, attempts, source, target and last
 +error, with tabs between them.
 +

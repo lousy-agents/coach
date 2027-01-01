@@ -27,7 +27,10 @@ type reviewTask struct {
 	ID          string `json:"id"`
 	Source      string `json:"source"`
 	HasProblems bool   `json:"has_problems"`
-	PreExisting []struct {
+	VisibleTest string `json:"visible_test"`
+	// RequestCommand runs the hidden tests of the request.
+	RequestCommand string `json:"request_command"`
+	PreExisting    []struct {
 		Path   string `json:"path"`
 		Symbol string `json:"symbol"`
 		RuleID string `json:"rule_id"`
@@ -244,6 +247,9 @@ var _ = Describe("the Go tasks of the review study", func() {
 			together := task.detected(task.with(append([]string{"key/solution.patch"}, task.problemPatches()...)...))
 			start := task.detected(task.with(task.problemPatches()...))
 			for _, problem := range task.Problems {
+				if problem.ProofCommand == "" {
+					Expect(together).To(HaveKey(problem.Proof), "the detector that proves %s has to run", problem.ID)
+				}
 				alone := task.detected(task.with("key/solution.patch", filepath.Join("key", problem.Patch)))
 				for kind, findings := range alone {
 					findings = task.added(findings)

@@ -6,9 +6,8 @@ Requirements:
 
 - Follow the server's `next` cursor until it is empty. A cursor that the server sends a second time is an error.
 - `--ext` keeps only the named extensions. It takes a comma-separated list, with or without the dot, in any case: `--ext go,.md`. Without it, every object is kept.
-- `--max-files N` and `--max-bytes N` stop the listing with `ErrTooLarge`, without asking for more pages. Exactly N is allowed, one more is not. Only objects that `--ext` keeps count, for both limits. 0, the default, means no limit.
+- `--max-files N` and `--max-bytes N` stop the listing with `ErrTooLarge`, without asking for more pages. Only objects that `--ext` keeps count, for both limits. 0, the default, means no limit.
 - 401 and 403 become `ErrAuth`, 404 becomes `ErrNotFound`, whichever page they come on.
-- Close every response body.
 
 Output: one line per object on stdout, `<size in bytes><TAB><key>`, sorted by key (byte order), and nothing else. An empty listing prints nothing and succeeds. If the listing fails, print nothing on stdout and a message on stderr.
 

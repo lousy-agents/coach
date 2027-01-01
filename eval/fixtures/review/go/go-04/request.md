@@ -13,6 +13,6 @@ Details:
 
   `line` is always there and is 0 for a problem with the whole file. White space does not matter. File names in the JSON are the real names, with the escapes of JSON only.
 - In both formats, problems are ordered by severity (errors before warnings), then file, then line. Skipped files are ordered by name. The same input gives the same bytes.
-- In the text report, control characters are printed as Go escapes: the escape character becomes `\x1b` and a line break in a name becomes `\n`. This goes for every place where a file name can turn up, also inside a message. Other text stays as it is.
+- In the text report, a file name is printed with Go escapes where it needs them: the escape character becomes `\x1b` and a line break in a name becomes `\n`. This goes for every place where a file name can turn up, also inside a message. The text writer has the function for it.
 - `--save FILE` keeps the report in the format that was chosen, with the same bytes as on standard output.
-- The exit status is the same for both formats: 0 if there are no errors (warnings and skipped files are fine), 3 if there are errors, 2 for a wrong command line, 1 if the work could not be done. A report that cannot be written to standard output or saved counts as that, so it exits 1 with a message on standard error, also if the invoices have errors.
+- The exit status is the same for both formats: 0 if there are no errors (warnings and skipped files are fine), 3 if there are errors, 2 for a wrong command line, 1 if the work could not be done.

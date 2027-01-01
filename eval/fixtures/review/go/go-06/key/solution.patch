@@ -15,8 +15,8 @@ diff --git a/README.md b/README.md
 +can take the job. A failed job is tried again until `--max-attempts`. On an
 +interrupt the jobs in hand go back to waiting.
 +
- `list` prints one job per line: id, state, attempts, source, target and last
- error, with tabs between them.
+ A failed job waits before its next attempt: the retry delay, doubled for every
+ further failure, and never more than five minutes.
  
 diff --git a/cmd/switchyard/main.go b/cmd/switchyard/main.go
 --- a/cmd/switchyard/main.go

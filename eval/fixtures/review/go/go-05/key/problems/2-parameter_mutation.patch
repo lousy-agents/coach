@@ -3,7 +3,7 @@ diff --git a/internal/httpapi/recent.go b/internal/httpapi/recent.go
 +++ b/internal/httpapi/recent.go
 @@ -22,10 +22,8 @@ func (a *API) Recent(w http.ResponseWriter, r *http.Request) {
  
- // cityOnly leaves the city of each recipient and takes the rest of the address away.
+ // cityOnly returns the shipments with no more of each address than its city.
  func cityOnly(shipments []domain.Shipment) []domain.Shipment {
 -	short := make([]domain.Shipment, 0, len(shipments))
 -	for _, sh := range shipments {
