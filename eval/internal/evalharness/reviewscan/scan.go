@@ -69,6 +69,7 @@ type Flag struct {
 type scanner struct {
 	coach       string
 	nodeModules string
+	reports     string
 	rules       findingmatch.Rules
 }
 
@@ -92,6 +93,9 @@ func (s scanner) scan(ctx context.Context, task reviewtasks.Task) (Task, error) 
 	if err != nil {
 		return Task{}, err
 	}
+	if err := s.keep(task.ID+".planted.json", first.json); err != nil {
+		return Task{}, err
+	}
 	again, err := s.run(ctx, filepath.Join(work, "planted"), home)
 	if err != nil {
 		return Task{}, err
@@ -103,6 +107,9 @@ func (s scanner) scan(ctx context.Context, task reviewtasks.Task) (Task, error) 
 	clean := filepath.Join(work, "clean")
 	correct, err := s.reportOn(ctx, task, reviewtasks.Variant{}, clean, home)
 	if err != nil {
+		return Task{}, err
+	}
+	if err := s.keep(task.ID+".clean.json", correct.json); err != nil {
 		return Task{}, err
 	}
 	located, err := carried(key, filepath.Join(work, "planted"), clean)

@@ -22,11 +22,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	coach := flags.String("coach", "", "the pinned coach binary")
 	protocolPath := flags.String("protocol", "", "the study protocol, or its draft")
 	nodeModules := flags.String("node-modules", "", "node_modules with the pinned TypeScript, copied into every TypeScript task")
+	reports := flags.String("reports", "", "directory for what coach printed, one file per task and version")
 	draft := flags.Bool("draft", false, "scan every confirmatory task for a protocol that is not frozen")
 	if flags.Parse(args) != nil {
 		return inputInvalid
 	}
-	scan, err := scanAll(*tasks, *coach, *protocolPath, *nodeModules, *draft)
+	scan, err := scanAll(*tasks, *coach, *protocolPath, *nodeModules, *reports, *draft)
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval review-scan: %v\n", err)
 		return inputInvalid
@@ -40,7 +41,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func scanAll(root, coach, protocolPath, nodeModules string, draft bool) (Scan, error) {
+func scanAll(root, coach, protocolPath, nodeModules, reports string, draft bool) (Scan, error) {
 	if coach == "" {
 		return Scan{}, errors.New("--coach is required")
 	}
@@ -73,7 +74,7 @@ func scanAll(root, coach, protocolPath, nodeModules string, draft bool) (Scan, e
 		SchemaVersion: "1", ProtocolStatus: plan.Status, TypeScript: plan.Pins.TypeScript, Languages: map[string]Language{},
 		Coach: Coach{Version: plan.Pins.Coach.Version, Commit: plan.Pins.Coach.Commit, BinarySHA256: hash},
 	}
-	with := scanner{coach: coach, nodeModules: nodeModules, rules: plan.Matching}
+	with := scanner{coach: coach, nodeModules: nodeModules, reports: reports, rules: plan.Matching}
 	for _, task := range tasks {
 		scanned, err := with.scan(context.Background(), task)
 		if err != nil {

@@ -53,3 +53,13 @@ func (s scanner) run(ctx context.Context, dir, home string) (report, error) {
 	}
 	return report{json: stdout.Bytes(), milliseconds: time.Since(started).Milliseconds()}, nil
 }
+
+func (s scanner) keep(name string, report []byte) error {
+	if s.reports == "" {
+		return nil
+	}
+	if err := os.MkdirAll(s.reports, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(s.reports, name), report, 0o644)
+}
