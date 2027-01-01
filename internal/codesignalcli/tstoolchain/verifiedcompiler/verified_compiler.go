@@ -78,7 +78,7 @@ func Ensure(ctx context.Context, version, repositoryRoot, cacheRoot string) (Mat
 	}
 	defer os.RemoveAll(staging)
 
-	if err := fetch(ctx, version, repositoryRoot, staging, pinned); err != nil {
+	if err := fetch(ctx, version, staging, pinned); err != nil {
 		return Materialized{}, err
 	}
 	if _, ok := installedAt(staging, version); !ok {
@@ -106,8 +106,8 @@ func Ensure(ctx context.Context, version, repositoryRoot, cacheRoot string) (Mat
 	return found, nil
 }
 
-func fetch(ctx context.Context, version, repositoryRoot, staging string, pinned pin) error {
-	npm, ok := findHostNPM(repositoryRoot)
+func fetch(ctx context.Context, version, staging string, pinned pin) error {
+	npm, ok := findHostNPM()
 	if !ok {
 		return fetchFailed("coach needs npm %s or later on PATH, outside the scanned repository, to fetch TypeScript %s; install it, then rerun", MinimumNPMVersion, version)
 	}

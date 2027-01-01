@@ -10,6 +10,10 @@ type snapshotWriter struct {
 	byObject map[string][]snapshotEntry
 	total    int64
 	written  int64
+
+	otherFile    int64
+	otherTotal   int64
+	otherWritten int64
 }
 
 // spend counts size bytes against the total and reports whether they fit.
@@ -22,18 +26,32 @@ func (w *snapshotWriter) spend(size int64) bool {
 }
 
 func (w *snapshotWriter) pastTheTotal() error {
-	return fmt.Errorf("the files the scan reads from the source snapshot are larger than %d bytes", w.total)
+	return fmt.Errorf("the files the scan reads from the source snapshot are larger than %d bytes; --scope all scans without this copy", w.total)
 }
 
 func (w *snapshotWriter) write(oid string, content []byte) error {
 	entries := w.byObject[oid]
-	if w.spend(int64(len(content)) * int64(len(entries))) {
+	size := int64(len(content)) * int64(len(entries))
+	needed := anyNeedsContent(entries)
+	if !needed && !w.spendOnOther(int64(len(content)), size) {
+		return writePlaceholders(w.root, entries)
+	}
+	if w.spend(size) {
 		return writeEveryPathOf(w.root, entries, content)
 	}
-	if anyNeedsContent(entries) {
+	if needed {
 		return w.pastTheTotal()
 	}
 	return writePlaceholders(w.root, entries)
+}
+
+// spendOnOther counts a file no analyzer reads against the limits on such files and reports whether it fits.
+func (w *snapshotWriter) spendOnOther(file, allPaths int64) bool {
+	if file > w.otherFile || w.otherWritten+allPaths > w.otherTotal {
+		return false
+	}
+	w.otherWritten += allPaths
+	return true
 }
 
 func writeEveryPathOf(root snapshotDir, entries []snapshotEntry, content []byte) error {

@@ -24,14 +24,17 @@ func writeSnapshot(repositoryRoot, dir string, entries []snapshotEntry) error {
 // the objects, and how a file is created. A real snapshot gets defaultSnapshotWrite. A test hands in a small total or a small
 // budget, or a creator whose file fails, so that no package variable is replaced.
 type snapshotWrite struct {
-	total  int64
-	budget snapshotBudget
-	child  childBuilder
-	create fileCreator
+	total int64
+	// otherFile and otherTotal hold the files no analyzer reads.
+	otherFile  int64
+	otherTotal int64
+	budget     snapshotBudget
+	child      childBuilder
+	create     fileCreator
 }
 
 func defaultSnapshotWrite() snapshotWrite {
-	return snapshotWrite{total: snapshotTotalBytes, budget: defaultSnapshotBudget(), child: ReadCommandContext, create: createSnapshotFile}
+	return snapshotWrite{total: snapshotTotalBytes, otherFile: snapshotOtherFileBytes, otherTotal: snapshotOtherTotalBytes, budget: defaultSnapshotBudget(), child: ReadCommandContext, create: createSnapshotFile}
 }
 
 // writeSnapshotWith is writeSnapshot held to the limits, and made with the file creator, of write.
@@ -47,7 +50,7 @@ func writeSnapshotWith(write snapshotWrite, repositoryRoot, dir string, entries 
 		return err
 	}
 	order, byObject := groupByObject(neededFirst(blobs))
-	writer := &snapshotWriter{root: root, byObject: byObject, total: write.total}
+	writer := &snapshotWriter{root: root, byObject: byObject, total: write.total, otherFile: write.otherFile, otherTotal: write.otherTotal}
 	outcome, err := readObjects(write.child, repositoryRoot, order, write.budget, writer.write, writer.writeLarge)
 	if err != nil {
 		return err

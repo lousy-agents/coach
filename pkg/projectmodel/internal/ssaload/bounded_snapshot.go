@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"io/fs"
-	"regexp"
 	"strings"
 )
 
@@ -28,10 +27,9 @@ func (b *boundedSnapshot) Open(name string) (fs.File, error) {
 	return bounded, nil
 }
 
-// embedDirective starts a line that makes the compiler put files into a package.
-var embedDirective = regexp.MustCompile(`(?m)^([ \t]*)//go:embed([ \t])`)
-
-// withoutEmbeds reads a Go source with its embed directives made ordinary comments of the same length. Nothing
+// withoutEmbeds reads a Go source with its embed directives made ordinary comments of the same length.
+// Every occurrence of the directive's bytes is replaced, wherever it stands, because go reads one after a
+// carriage return as it does after a space. Nothing
 // the search reads depends on what a variable embeds, and each package that embeds a tree has a copy of it
 // compiled into go's temporary directory and build cache, which no limit on the copy bounds.
 func withoutEmbeds(file fs.File) (fs.File, error) {
@@ -39,7 +37,7 @@ func withoutEmbeds(file fs.File) (fs.File, error) {
 	if err != nil {
 		return nil, errors.Join(err, file.Close())
 	}
-	data = embedDirective.ReplaceAll(data, []byte("${1}//go.embed${2}"))
+	data = bytes.ReplaceAll(data, []byte("//go:embed"), []byte("//go.embed"))
 	return &rewrittenFile{File: file, content: bytes.NewReader(data)}, nil
 }
 

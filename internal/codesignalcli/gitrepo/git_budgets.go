@@ -58,15 +58,19 @@ const (
 //     without being held, and its paths get a zero-length file.
 //   - snapshotTotalBytes holds what the snapshot writes to the temporary directory, counting a blob once for
 //     every path that names it, whether it is held or read to disk in chunks. The per-object limit alone leaves the disk to the repository: a tree of
-//     many objects each under it, or one blob named by many paths, writes as much as it names. 4 GiB is
-//     128 objects at the limit and is a bound on a disk, not on memory. Past it, the files the analyzers
-//     read are still written (they are written first) and the others become zero-length files; the
-//     snapshot fails only when the files the analyzers read pass it by themselves.
+//     many objects each under it, or one blob named by many paths, writes as much as it names. 512 MiB suits a
+//     small temporary filesystem. The files the analyzers read are written first, and the snapshot fails when
+//     they pass it by themselves.
+//   - snapshotOtherFileBytes and snapshotOtherTotalBytes hold the files no analyzer reads, whose content the
+//     scan needs only when a tsconfig extends a file of an unusual name. Past either, such a file is written
+//     empty, which keeps its path for a //go:embed pattern to match.
 const (
 	snapshotListingWallTime = diffListingTimeout
 	snapshotWallTime        = 10 * time.Minute
 	snapshotObjectBytes     = 32 << 20
-	snapshotTotalBytes      = 4 << 30
+	snapshotTotalBytes      = 512 << 20
+	snapshotOtherFileBytes  = 1 << 20
+	snapshotOtherTotalBytes = 64 << 20
 )
 
 // fileStreamBudget is what the --baseline reader (one long-lived `git cat-file --batch -Z` for the whole

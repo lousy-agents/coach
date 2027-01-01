@@ -11,10 +11,13 @@ import (
 // The snapshot stream is not a RunBytes read, so its limits are constants the stream's own code takes; the
 // numbers are pinned here, with the table, so that a change is a decision.
 func TestTheSnapshotStreamHasAWallTimeAnObjectSizeAndATotal(t *testing.T) {
-	if snapshotWallTime != 10*time.Minute || snapshotObjectBytes != 32<<20 || snapshotTotalBytes != 4<<30 {
-		t.Errorf("snapshot limits = %s, %d bytes per object, %d bytes in all; want 10m0s, %d, %d", snapshotWallTime, int64(snapshotObjectBytes), int64(snapshotTotalBytes), int64(32<<20), int64(4<<30))
+	if snapshotWallTime != 10*time.Minute || snapshotObjectBytes != 32<<20 || snapshotTotalBytes != 512<<20 {
+		t.Errorf("snapshot limits = %s, %d bytes per object, %d bytes in all; want 10m0s, %d, %d", snapshotWallTime, int64(snapshotObjectBytes), int64(snapshotTotalBytes), int64(32<<20), int64(512<<20))
 	}
 	write := defaultSnapshotWrite()
+	if write.otherFile != 1<<20 || write.otherTotal != 64<<20 {
+		t.Errorf("the default limits on files no analyzer reads = %d each and %d in all, want %d and %d", write.otherFile, write.otherTotal, 1<<20, 64<<20)
+	}
 	if write.budget.wall != snapshotWallTime || write.budget.object != snapshotObjectBytes || write.total != snapshotTotalBytes {
 		t.Errorf("the default snapshot write = budget %+v and total %d, want the wall time, object size and total above", write.budget, write.total)
 	}

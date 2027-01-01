@@ -23,21 +23,19 @@ type hostNPM struct {
 	path       string
 }
 
-// findHostNPM looks only at PATH entries outside repositoryRoot, so neither
-// npm nor the node its launcher asks env for can be a file the scanned
-// repository supplies: a surrounding `npm run`, direnv or a tool manager can
-// each put a repository directory on PATH.
-func findHostNPM(repositoryRoot string) (hostNPM, bool) {
+// findHostNPM looks only at absolute PATH entries. hostpath.Confine has already
+// removed the entries that lead into the scanned repository.
+func findHostNPM() (hostNPM, bool) {
 	var kept []string
 	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
-		if filepath.IsAbs(entry) && !inside(repositoryRoot, entry) {
+		if filepath.IsAbs(entry) {
 			kept = append(kept, entry)
 		}
 	}
 	for _, entry := range kept {
 		candidate := filepath.Join(entry, npmExecutableName)
 		info, err := os.Stat(candidate)
-		if err != nil || info.IsDir() || !executable(info) || inside(repositoryRoot, candidate) {
+		if err != nil || info.IsDir() || !executable(info) {
 			continue
 		}
 		return hostNPM{executable: candidate, path: strings.Join(kept, string(os.PathListSeparator))}, true
