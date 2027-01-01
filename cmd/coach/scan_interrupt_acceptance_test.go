@@ -19,7 +19,7 @@ import (
 
 // hungAnalyzerPIDsOf are the processes started with the argv test hook that makes the TypeScript analyzer hang and
 // handed the compiler under the given package directory. Parallel processes run other scans with the same hook, so
-// the compiler, which each scan installs in its own repository, is what tells this scan's analyzer from theirs, and it
+// the compiler, a copy each of these specs keeps in a cache of its own, is what tells this scan's analyzer from theirs, and it
 // stays in the argv of an analyzer that outlives its scan.
 func hungAnalyzerPIDsOf(compiler string) []int {
 	dirs := []string{compiler}
@@ -107,7 +107,9 @@ func scanCommonArguments(mode ...string) []string {
 func expectInterruptedScanStopsTheAnalyzer(scanArguments func(repo string) []string, interrupt syscall.Signal) {
 	repo := newTempGitRepo()
 	commitRealTSLayerFixture(repo, realTypescriptVersion())
-	compiler := installRealTypescriptCompiler(repo, true)
+	installRealTypescriptCompiler(repo, true)
+	own, _ := ownCoachCompiler()
+	compiler := own.CompilerDir
 	coach := buildTestHookCoach(analyzerTestHookHang, false)
 	analyzers := func() []int { return hungAnalyzerPIDsOf(compiler) }
 	arguments := scanArguments(repo)
