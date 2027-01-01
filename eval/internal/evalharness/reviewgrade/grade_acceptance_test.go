@@ -239,6 +239,12 @@ func (e exiting) Run(context.Context, string, string) (reviewgrade.Outcome, erro
 	return reviewgrade.Outcome{ExitCode: int(e)}, nil
 }
 
+type fullDisk struct{}
+
+func (fullDisk) Run(context.Context, string, string) (reviewgrade.Outcome, error) {
+	return reviewgrade.Outcome{ExitCode: 1, Output: "mkdir /tmp/go-build1: no space left on device"}, nil
+}
+
 var _ = Describe("a test that gives no answer", func() {
 	DescribeTable("is recorded as unknown with its reason, never as a pass or a failure (R22)",
 		func(sandbox reviewgrade.Sandbox, reason string) {
@@ -253,6 +259,7 @@ var _ = Describe("a test that gives no answer", func() {
 		},
 		Entry("when it takes too long", broken{context.DeadlineExceeded}, "timed_out"),
 		Entry("when it exits with neither 0 nor 1", exiting(125), "unexpected_exit"),
+		Entry("when the disk is full", fullDisk{}, "no_space"),
 	)
 
 	It("stops the grading when the sandbox itself is unusable (R22)", func() {
