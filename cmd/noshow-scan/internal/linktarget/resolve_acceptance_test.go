@@ -94,6 +94,16 @@ var _ = Describe("the text given for a link of a folder", func() {
 		Expect(ok).To(BeFalse())
 	})
 
+	It("holds a link of the repository that another link leads to, to the same places", func() {
+		elsewhere := GinkgoT().TempDir()
+		back := elsewhere + "/../" + strings.Repeat("../", 40) + strings.TrimPrefix(root, "/") + "/file.md"
+		Expect(os.Symlink(back, filepath.Join(root, "hop"))).To(Succeed())
+
+		_, ok := resolver.Inside("link", root+"/hop")
+
+		Expect(ok).To(BeFalse())
+	})
+
 	It("follows the links on the path that the root was given by, wherever they point", func() {
 		holder, real := GinkgoT().TempDir(), GinkgoT().TempDir()
 		Expect(os.MkdirAll(filepath.Join(real, "repo"), 0o755)).To(Succeed())
