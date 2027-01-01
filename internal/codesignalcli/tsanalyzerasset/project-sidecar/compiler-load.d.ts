@@ -2,7 +2,7 @@ import type { CompilerBundle } from "./analyze.js";
 import { CompilerLoadError } from "./compiler-load-error.js";
 export { CompilerLoadError };
 /**
- * Dynamically loads the three `typescript/unstable/*` subpaths this
+ * Dynamically loads the three API subpaths this
  * sidecar needs directly from `rootURL`'s own package.json `exports` map,
  * rather than via bare-specifier resolution (which Node would always
  * satisfy from this package's own node_modules, regardless of rootURL).

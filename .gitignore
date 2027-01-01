@@ -62,6 +62,7 @@ compose.override.yml
 
 # JS package build outputs (js/semantics)
 js/semantics/node_modules/
+js/semantics/compilers/*/node_modules/
 internal/npmpackages/installtests/tools/node_modules/
 js/semantics/dist/
 js/semantics/dist-test/

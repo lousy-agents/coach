@@ -1,0 +1,8 @@
+{
+  "name": "coach-compiler-ts-7.1",
+  "private": true,
+  "description": "The second TypeScript compiler the sidecar is tested against, installed on its own so that each version has its own lockfile.",
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}

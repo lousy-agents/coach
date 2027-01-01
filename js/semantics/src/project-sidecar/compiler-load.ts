@@ -6,8 +6,7 @@ import { describeErrorWithoutPaths } from "./describe-error.js";
 import { CompilerLoadError } from "./compiler-load-error.js";
 import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
 import { requirePackageImports } from "./compiler-imports.js";
-import { unstableApiSession } from "./compiler-session.js";
-import { confinedBy } from "./vfs.js";
+import { adapterFor } from "./compiler-adapter.js";
 
 export { CompilerLoadError };
 
@@ -39,7 +38,7 @@ const AST_REQUIRED_EXPORTS = [
 ] as const;
 
 /**
- * Dynamically loads the three `typescript/unstable/*` subpaths this
+ * Dynamically loads the three API subpaths this
  * sidecar needs directly from `rootURL`'s own package.json `exports` map,
  * rather than via bare-specifier resolution (which Node would always
  * satisfy from this package's own node_modules, regardless of rootURL).
@@ -51,27 +50,32 @@ const AST_REQUIRED_EXPORTS = [
 export async function loadCompiler(rootURL: URL): Promise<CompilerBundle> {
   const pkg = await readCompilerPackageJson(rootURL);
   requirePackageImports(pkg);
-  const syncURL = resolveExportURL(pkg, rootURL, "./unstable/sync");
-  const astURL = resolveExportURL(pkg, rootURL, "./unstable/ast");
-  const fsURL = resolveExportURL(pkg, rootURL, "./unstable/fs");
+  const adapter = adapterFor(pkg);
+  const { subpaths } = adapter;
+  const syncURL = resolveExportURL(pkg, rootURL, subpaths.sync);
+  const astURL = resolveExportURL(pkg, rootURL, subpaths.ast);
+  const fsURL = resolveExportURL(pkg, rootURL, subpaths.fs);
   await requireInsidePackage(rootURL, [syncURL, astURL, fsURL]);
 
   const [sync, ast, fsMod] = await Promise.all([
-    importCompilerModule(syncURL, "typescript/unstable/sync"),
-    importCompilerModule(astURL, "typescript/unstable/ast"),
-    importCompilerModule(fsURL, "typescript/unstable/fs"),
+    importCompilerModule(syncURL, subpathName(subpaths.sync)),
+    importCompilerModule(astURL, subpathName(subpaths.ast)),
+    importCompilerModule(fsURL, subpathName(subpaths.fs)),
   ]);
 
   for (const name of AST_REQUIRED_EXPORTS) requireExport(ast, name);
 
   return {
-    startSession: unstableApiSession(requireExport(sync, "API")),
+    ...adapter.bind(requireExport(sync, "API"), requireExport(fsMod, adapter.fileSystemExport)),
     symbolFlags: requireExport(sync, "SymbolFlags") as CompilerBundle["symbolFlags"],
     signatureKind: requireExport(sync, "SignatureKind") as CompilerBundle["signatureKind"],
     typeFlags: requireExport(sync, "TypeFlags") as CompilerBundle["typeFlags"],
     ast: ast as CompilerBundle["ast"],
-    confineFileSystem: confinedBy(requireExport(fsMod, "createVirtualFileSystem")),
   };
+}
+
+function subpathName(subpath: string): string {
+  return `typescript${subpath.slice(1)}`;
 }
 
 async function readCompilerPackageJson(rootURL: URL): Promise<Record<string, unknown>> {

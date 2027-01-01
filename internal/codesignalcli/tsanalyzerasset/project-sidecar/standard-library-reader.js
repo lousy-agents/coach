@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
  * The compiler asks the host for each standard library declaration file (lib.es5.d.ts and the rest) it needs. The snapshot has
  * none of them, and answers every other read outside the repository with a miss; this is the one read it adds.
  *
- * The bounds come from the published compiler, version 7.0.2: 108 files, the largest 2,349,483 bytes (lib.dom.d.ts). A file is
+ * The bounds come from the published compilers: 7.0.2 has 108 files and 7.1.2 has 116, the largest 2,399,570 bytes. A file is
  * read at most once per request in practice, so the count leaves room for a project per tsconfig without leaving a scan able
  * to read without end.
  */
