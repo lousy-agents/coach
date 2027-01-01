@@ -114,6 +114,7 @@ These limits do not expire with this era unless a later document replaces them.
 - Advisory security: a security-category rule describes a narrow, reproducible pattern. It is not runtime proof.
 - Consent for mutation: compiler or package setup that changes the machine needs a terminal and an explicit confirm step. One exception: Coach downloads its own copy of the TypeScript compiler into its cache on first use, without asking.
 - Coach runs no TypeScript compiler from the scanned repository.
+- Coach starts no program that it finds in the scanned repository through `PATH`. It cannot control what a launcher such as `npx` runs from the repository before Coach starts.
 - Default file-local analysis does not need a network connection. Project-policy setup may use the network after the user confirms. The first TypeScript project scan that needs a compiler version downloads it.
 - Absence of an architecture signal is not compliance.
 - Stability. Coach is not yet stable. Its JSON schema, fingerprints, rule versions, and policy schema may change between releases. The owner decides case by case whether a change is announced in release notes.

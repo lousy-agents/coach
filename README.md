@@ -30,6 +30,8 @@ To try Coach without installing it, run this from the root of a Git repository:
 npx @lousy-agents/coach codesignal --baseline --top 10
 ```
 
+**Do not use `npx` in a repository that you do not trust.** `npx`, and a `package.json` script, run files from the repository's `node_modules` before Coach starts: a committed copy of Coach, or a file there named `node` or `sh`. Coach cannot prevent this. In such a repository, install Coach outside it (`npm install -g @lousy-agents/coach`, or an archive) and run `coach`.
+
 Use the full name. The npm package named only `coach` is an unrelated project.
 
 ### Install without Node
