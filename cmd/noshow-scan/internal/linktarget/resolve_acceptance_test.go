@@ -85,6 +85,15 @@ var _ = Describe("the text given for a link of a folder", func() {
 		Expect(notThere).To(BeFalse())
 	})
 
+	It("does not follow a link kept outside the root, even one that leads back in", func() {
+		elsewhere := GinkgoT().TempDir()
+		Expect(os.Symlink(filepath.Join(root, "file.md"), filepath.Join(elsewhere, "back"))).To(Succeed())
+
+		_, ok := resolver.Inside("link", filepath.Join(elsewhere, "back"))
+
+		Expect(ok).To(BeFalse())
+	})
+
 	It("follows the links on the path that the root was given by, wherever they point", func() {
 		holder, real := GinkgoT().TempDir(), GinkgoT().TempDir()
 		Expect(os.MkdirAll(filepath.Join(real, "repo"), 0o755)).To(Succeed())
