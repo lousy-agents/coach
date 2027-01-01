@@ -280,7 +280,7 @@ Everything needed to run it again is published with the report: the tasks, the a
 **Published tasks can leak into later models.** SWE-bench and every other public set has this problem, and it cannot be removed, only limited:
 
 - The tasks sit on the study's public branch while the runs are made. The agents cannot reach it: their containers have no network beyond Anthropic, and web search and fetch are switched off. Their models were trained before the tasks existed.
-- Every answer key carries a marker string that a model maker can filter on. That does not stop someone who ignores it.
+- The folder with the answer keys has a README with a marker string that a model maker can filter on. That does not stop someone who ignores it.
 - The commit chooser is published. With a date range after a new model's training cutoff it gives **real commits which that model has not seen**. That is the recommended way to test a model released after the tasks.
 - The planting code and the program generator are published too. A new seed gives new instances, but a model may have learned the patterns of the published ones. The report says so.
 - The report states the publication date. A result on the published tasks from a model trained after it should not be compared with ours.

@@ -230,15 +230,14 @@
     "hook_script_sha256": null,
     "typescript": "7.0.2",
     "cli_version": null,
-    "model": null,
-    "effort": null,
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "prompts_sha256": {},
-    "generator_version": null,
+    "generator_version": "go-4",
     "detectors": {
       "gocognit": "v1.3.0",
       "review-grade": "1"
     },
-    "real_repositories_sha256": null,
     "images": {
       "go": null,
       "typescript": null
@@ -412,7 +411,7 @@
       "task set",
       "answer keys"
     ],
-    "marker_string": null,
+    "marker_string": "coach-review-study-answer-key-b356dad5-83b6-4496-a247-bb4f3ee03737",
     "record_hashes_posted": "raw records after the last run and before grading, failed blocks included; the analysis requires the comment"
   },
   "blind_reviewer": "the study's own published prompt",

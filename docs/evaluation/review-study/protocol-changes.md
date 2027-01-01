@@ -9,6 +9,7 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | `e7bb61b2` | `problem_classes.counts.typescript`: inside 5, 8, 7 and outside 5, 4, 4, 4, 3, instead of 7, 7, 6 and 4 each | The old numbers were the plan. The new ones are what the finished tasks hold, as `tasks/typescript.md` had stated before the scan | No. No task changed, and no number is worked out from these counts |
 | `e7bb61b2` | `problem_classes.not_planted`: a planted problem may fall into a documented gap of a Coach rule, and still counts as inside | The scan showed that the old words were untrue: the authors never read the rules' documentation, so they could not avoid the gaps | No. Leaving such problems out would have favored it |
 | `e7bb61b2` | `deviations`: the scan itself | It happened | No |
+| The commit that adds this line | `pins`: model, effort and generator version filled in, and `real_repositories_sha256` removed. `publication.marker_string` filled in | The runner needs them. The tasks' hashes already cover the real commits | No |
 
 ## Changes to the TypeScript tasks
 
