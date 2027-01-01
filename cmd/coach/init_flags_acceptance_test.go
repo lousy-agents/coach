@@ -62,10 +62,11 @@ var _ = Describe("coach codesignal --init flags", func() {
 		}),
 	)
 
-	It("is left out of --help until it is finished", func() {
+	It("AC-1.1: is listed in --help with its own usage line and what it writes", func() {
 		stdout, stderr, exitCode := runCoachRaw("codesignal", "--help")
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(string(stdout)).NotTo(ContainSubstring("-init"))
+		Expect(string(stdout)).To(ContainSubstring("or: coach codesignal --init [--format text|json] [--no-interactive] [--project-language go|typescript] [--output <path>]"))
+		Expect(string(stdout)).To(MatchRegexp(`(?m)^  -init$\n\s+propose an architecture policy from the repository's Go imports .*writes nothing without --output`))
 	})
 })
