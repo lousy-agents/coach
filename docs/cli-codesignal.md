@@ -271,7 +271,7 @@ A canonical policy that is committed at `HEAD` and deleted on disk is not read f
 
 ### Propose a policy (`--init`)
 
-`coach codesignal --init` reads the Go code committed at `HEAD` and reports a proposed policy: layers, and `forbidden_imports` rules for directions the imports already follow. It then runs the proposal once and reports the rule breaks. It opens no prompt, needs no terminal and no `go` on `PATH`, and writes nothing.
+`coach codesignal --init` reads the Go code committed at `HEAD` and reports a proposed policy: layers, and `forbidden_imports` rules for directions the imports already follow. It then runs the proposal once and reports the rule breaks. It counts a rule as already rejected by the Go compiler only where that holds for every build configuration. It opens no prompt, needs no terminal and no `go` on `PATH`, and writes nothing.
 
 `--output <path>` writes the proposed policy to a new file and replaces nothing. A scan reads `.lousy-agents/coach.json` or `project.json` by itself; for any other path, pass `--project-config <path>`. A repository that already has a policy gets `already_configured`.
 

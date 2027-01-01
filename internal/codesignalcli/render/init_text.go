@@ -49,7 +49,7 @@ func writeProposalText(out *strings.Builder, outcome policyproposal.Outcome) {
 	writeUnproposedText(out, outcome)
 	fmt.Fprintf(out, "\nOff: required layer (a layer that every route handler must pass through to reach the database).\n  Why: %s.\n"+
 		"  Until it is set, a handler that calls the database directly is not reported.\n  Turn on: %s\n\n", requiredLayerReason, requiredLayerTurnOn(outcome))
-	writeRuleBreaksText(out, outcome.Verification)
+	writeRuleBreaksText(out, outcome.Verification, brokenRuleState(outcome.Written))
 	out.WriteString("Next: a person decides whether to adopt these rules. If you are an agent, show this list and stop.\n")
 	writeAdoptionSteps(out, outcome)
 }
@@ -64,13 +64,25 @@ func writeIncompleteText(out *strings.Builder, verification *policyproposal.Veri
 	out.WriteString("The check of these rules did not cover the whole project.\n\n")
 }
 
-func writeRuleBreaksText(out *strings.Builder, verification *policyproposal.Verification) {
+// brokenRuleState is where a broken rule stands, which depends on what was written.
+func brokenRuleState(written string) string {
+	switch {
+	case written == "":
+		return "The rule it breaks is proposed and not adopted."
+	case policyproposal.LoadedByDefaultScan(written):
+		return "The rule it breaks is in effect now."
+	default:
+		return "A scan applies the rule it breaks only when told to read the file."
+	}
+}
+
+func writeRuleBreaksText(out *strings.Builder, verification *policyproposal.Verification, ruleState string) {
 	switch {
 	case len(verification.Findings) > 0:
 		fmt.Fprintf(out, "Rule breaks at this commit: %d.\n", len(verification.Findings))
 		for _, finding := range verification.Findings {
-			fmt.Fprintf(out, "  %s:%d breaks \"%s must not import %s\". The rule it breaks is proposed and not adopted.\n",
-				shellword.Display(finding.Path), finding.Line, shellword.Display(finding.From), shellword.Display(finding.To))
+			fmt.Fprintf(out, "  %s:%d breaks \"%s must not import %s\". %s\n",
+				shellword.Display(finding.Path), finding.Line, shellword.Display(finding.From), shellword.Display(finding.To), ruleState)
 		}
 		out.WriteString("\n")
 	case verification.Complete:

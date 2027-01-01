@@ -87,7 +87,7 @@ For a Go repository, Coach can propose a policy from the imports your committed 
 coach codesignal --init
 ```
 
-The proposal does not know your intent, so a person reads it and decides. Where your imports already run one way, the proposed rules are often imports that the Go compiler already rejects; the report says how many. To adopt the proposal:
+The proposal does not know your intent, so a person reads it and decides. Where your imports already run one way, the proposed rules are often imports that the Go compiler already rejects; the report says how many are rejected in every build of your code. To adopt the proposal:
 
 ```text
 coach codesignal --init --output .lousy-agents/coach.json
