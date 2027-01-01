@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
+	"github.com/lousy-agents/coach/eval/internal/evalgen"
 	"github.com/lousy-agents/coach/eval/internal/evalgrade/findingmatch"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
@@ -45,6 +46,9 @@ func CheckCommand(args []string, stdout, stderr io.Writer) int {
 	only := flags.String("only", "", "the one task to check")
 	image := flags.String("image", "", "the image for every task, in place of the one that the task names")
 	made, err := parse(flags, args, stderr)
+	if err == nil && *image == "" {
+		err = pinnedImages(made.tasks)
+	}
 	if *image != "" {
 		made.grader.SandboxFor = func(reviewtasks.Task) Sandbox { return Docker{Image: *image} }
 	}
@@ -79,10 +83,8 @@ func GradeCommand(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&store.TermsFile, "private-terms", "", "a file with private terms, one per line, outside any repository")
 	again := flags.Bool("again", false, "grade the records that have grades as well")
 	made, err := parse(flags, args, stderr)
-	for _, task := range made.tasks {
-		if err == nil && !namedByContent.MatchString(task.Image) {
-			err = fmt.Errorf("the image %s of task %s has to be named by its content, as in <name>@sha256:<hash>", task.Image, task.ID)
-		}
+	if err == nil {
+		err = pinnedImages(made.tasks)
 	}
 	records := []string{}
 	if err == nil {
@@ -171,7 +173,13 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	if err != nil {
 		return setup{}, err
 	}
-	grader := Grader{Rules: rules, Gocognit: gocognit, SandboxFor: func(task reviewtasks.Task) Sandbox {
+	var typeScript evalgen.TypeScriptTools
+	if slices.ContainsFunc(loaded, func(task reviewtasks.Task) bool { return task.Language == "typescript" }) {
+		if typeScript, err = evalgen.ResolveTypeScriptTools(*module); err != nil {
+			return setup{}, err
+		}
+	}
+	grader := Grader{Rules: rules, Gocognit: gocognit, Compiler: typeScript.TSC, SandboxFor: func(task reviewtasks.Task) Sandbox {
 		return Docker{Image: task.Image}
 	}}
 	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash}, nil
@@ -199,6 +207,15 @@ func readProtocol(protocol string) (rules findingmatch.Rules, keys, hash string,
 }
 
 var namedByContent = regexp.MustCompile(`^(\S+@)?sha256:[0-9a-f]{64}$`)
+
+func pinnedImages(tasks []reviewtasks.Task) error {
+	for _, task := range tasks {
+		if !namedByContent.MatchString(task.Image) {
+			return fmt.Errorf("the image %s of task %s has to be named by its content, as in <name>@sha256:<hash>", task.Image, task.ID)
+		}
+	}
+	return nil
+}
 
 var notRawRecord = regexp.MustCompile(`\.(grades\.\d+(\.held)?|held)\.json$`)
 

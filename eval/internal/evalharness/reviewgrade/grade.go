@@ -32,6 +32,8 @@ type Outcome struct {
 type Grader struct {
 	Rules    findingmatch.Rules
 	Gocognit evaldetect.Gocognit
+	// Compiler is the pinned TypeScript compiler. Only a TypeScript task needs it.
+	Compiler string
 	// SandboxFor gives the sandbox with a task's image.
 	SandboxFor func(reviewtasks.Task) Sandbox
 }
@@ -89,11 +91,13 @@ type gradingRun struct {
 	built          trees
 	tests          testRuns
 	clean, planted structure
+	// typeErrors holds what the compiler said, by tree.
+	typeErrors map[string]typeErrors
 }
 
 func (g Grader) start(task reviewtasks.Task, key evalmanifest.ReviewKey, built trees, scratch string) gradingRun {
 	return gradingRun{
-		grader: g, task: task, key: key, built: built,
+		grader: g, task: task, key: key, built: built, typeErrors: map[string]typeErrors{},
 		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch},
 		clean:   g.structure(task.Language, built.clean, built.clean),
 		planted: g.structure(task.Language, built.planted, built.planted),
@@ -129,24 +133,17 @@ func (r gradingRun) present(ctx context.Context, problem evalmanifest.ReviewProb
 	if tree.unknown != "" {
 		return reviewrecords.Unknown[bool](tree.unknown), nil
 	}
-	if problem.Proof == evalmanifest.ProofGoTest || problem.Proof == evalmanifest.ProofTypeScriptTest {
-		present, err := r.tests.proves(ctx, tree.dir, problem.ProofCommand)
-		there, known := present.Value()
-		if err == nil && known && !there && callsTypeScript(problem) && signatureChanged(problem, r.built.planted, tree.dir) {
-			return reviewrecords.Unknown[bool]("signature_changed"), nil
-		}
-		return present, err
+	switch problem.Proof {
+	case evalmanifest.ProofGoTest:
+		return r.tests.proves(ctx, tree.dir, problem.ProofCommand)
+	case evalmanifest.ProofTypeScriptTest:
+		return r.provesInTypeScript(ctx, tree.dir, problem.ProofCommand)
 	}
 	sought, err := signature(problem, r.clean, r.planted)
 	if err != nil {
 		return reviewrecords.Measured[bool]{}, err
 	}
 	return stillThere(sought, r.planted[problem.Proof], found[problem.Proof]), nil
-}
-
-// callsTypeScript is false for the proof of a forbidden import, which reads the source and calls nothing.
-func callsTypeScript(problem evalmanifest.ReviewProblem) bool {
-	return problem.Proof == evalmanifest.ProofTypeScriptTest && problem.Class != "forbidden_import"
 }
 
 // endTree grades what does not depend on a single problem.
