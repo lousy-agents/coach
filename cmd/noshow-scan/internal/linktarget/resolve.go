@@ -100,7 +100,8 @@ func (w *walk) enter(text string) bool {
 func (w *walk) step(name string) bool {
 	if name == ".." {
 		w.at = filepath.Dir(w.at)
-		w.left = w.left || w.at != w.root && !strings.HasPrefix(w.at, w.root+string(filepath.Separator))
+		// From inside the root, ".." gets out only by reaching a folder above it.
+		w.left = w.left || len(w.at) < len(w.root)
 		return !w.missing
 	}
 	next := filepath.Join(w.at, name)
