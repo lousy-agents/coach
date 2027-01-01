@@ -15,6 +15,17 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | The commit that adds this line | `problem_classes.counts.go`: what the finished tasks hold, 36 problems instead of 40. `deviations`: functions chosen by hand | The Go tasks were finished. Two small commits have room for one problem inside and one outside, and one program has a request handler. Their author did not know of the scan | No. Coach has not run on a Go task, and inside and outside weigh the same in each task |
 | The commit that adds this line | `task-format.md`: how "nothing broken" is judged when the request makes an old test out of date, and hidden Go tests run without the visible ones | The old rule called two correct Go solutions broken. The grading thread found it and does not know of the scan | No. It holds for every arm, and no label uses it |
 | The commit that adds this line | `sample.settings`: a formula for the number of tasks instead of a judgment after the pilot. Runs are planned to end by 17:00 instead of 16:30 UTC, and a freeze after 12:00 is possible. The smallest size stays six | The owner's start may come late, and the size should follow from the clock alone | It uses only the time of day, the caps and the length of the pilot blocks. Fewer tasks make every verdict less likely, for either side |
+| The commit that adds this line | `deviations`: Coach alone is scanned on all tasks before any agent run | No run could take place on 1 January 2027 | No. It is the reason for the section below |
+
+## The plan was fixed before the scan of all tasks
+
+No agent run took place on 1 January 2027, so the report of that day shows only what Coach finds by itself. To keep a later comparison valid, everything that it depends on was fixed before that scan: tasks, answer keys, prompts, versions, matching, measures, weights, label rules and the rule for the size. The SHA-256 of `protocol.draft.json` at that moment is
+
+```
+b0125b9087164e27f7cb822023ec38d2c1eff3b9fe532dd9fef3b35af214cf00
+```
+
+and a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) announced it. Only these may still change: the status, the dates and clock times, the number of tasks with the counts that follow from it, the number of parallel runs, and the pilot's hash. The size and the parallel runs follow from the pilot by the rule in `sample.settings`.
 
 ## Changes to the TypeScript tasks
 

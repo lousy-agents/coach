@@ -311,6 +311,12 @@
       "what": "the functions that hold a problem were chosen by hand in both languages, and the strength of a problem was not drawn either",
       "why": "the time did not allow a planting program for these trees",
       "consequence": "the choice could favor either method. The agents who wrote the nine Go programs did not know the classes; the author of the problems did"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "Coach alone is scanned on all 24 tasks before any agent run",
+      "why": "the owner's permission for agent runs was not there in time, so the report of that day holds only the part without a model",
+      "consequence": "whoever plans a later run knows what Coach finds on these tasks. So everything that the comparison depends on was fixed and its hash announced before the scan. Only the status, the dates and clock times, the number of tasks with the counts that follow from it, parallel_runs and the pilot's hash may still change, the numbers by sample.settings"
     }
   ],
   "problem_classes": {
