@@ -63,7 +63,7 @@ Tasks per language by time, with two runs at a time and a cap of ten run hours. 
 | 11:00 | 11 | 8 | none | none | none |
 
 
-| Time (UTC, 1 January 2027) | What |
+| Time (UTC, 2 January 2027) | What |
 | --- | --- |
 | 07:00 to 08:00 | Pilot, started at 11:00 at the latest |
 | 09:00 | Protocol frozen and posted. After a late start, as long as the rule above still gives six tasks |
@@ -72,7 +72,6 @@ Tasks per language by time, with two runs at a time and a cap of ten run hours. 
 | 18:30 | Open runs are stopped and their blocks reported as unfinished. Labelling starts |
 | 19:00 | Grading and analysis. A labelling agent starts by now at the latest, and ends by 19:30. Without labels the analysis goes on, and gives no verdict on the missed share |
 | 20:30 | Report written. Another agent works the numbers out again |
-| 22:52 | Deadline |
 
 If the runs end on time, everything after them moves forward by two hours.
 

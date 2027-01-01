@@ -231,7 +231,7 @@
       "counted_as": "unknown: never as gone; reported per arm with the reason"
     }
   },
-  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-01, and a run still open at 18:30 is stopped and its block left out as unfinished",
+  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-02, and a run still open at 18:30 is stopped and its block left out as unfinished",
   "exclusions": [
     "a block stopped by a harness fault, the network or a usage limit starts again whole, at most five times, and is listed",
     "a try that the runner stops itself, at the protocol's stop time or on the owner's word, is listed as stopped and does not count as a restart",
@@ -517,8 +517,8 @@
   },
   "parallel_runs": 2,
   "clock": {
-    "last_start": "2027-01-01T18:00:00Z",
-    "stop_open_runs": "2027-01-01T18:30:00Z"
+    "last_start": "2027-01-02T18:00:00Z",
+    "stop_open_runs": "2027-01-02T18:30:00Z"
   },
   "agent_limits": {
     "commits": "git commit, git -C <dir> commit and git -c <setting> commit are denied in every arm, because coach looks at uncommitted changes only; other ways were not checked",
