@@ -2,6 +2,7 @@ package reviewgrade_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,7 +35,7 @@ func standInDocker(script string) (arguments func() string) {
 var _ = Describe("the container that hidden tests run in", func() {
 	It("has no network, no credentials and no rights, and is never pulled (R22)", func() {
 		GinkgoT().Setenv("ANTHROPIC_API_KEY", "secret-value")
-		arguments := standInDocker("exit 1")
+		arguments := standInDocker("exit 11")
 		dir := GinkgoT().TempDir()
 
 		outcome, err := reviewgrade.Docker{Image: "sample@sha256:1"}.Run(GinkgoT().Context(), dir, "go test ./...")
@@ -42,19 +43,30 @@ var _ = Describe("the container that hidden tests run in", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(outcome.ExitCode).To(Equal(1))
 		got := arguments()
-		for _, argument := range []string{"--network none", "--cap-drop ALL", "--security-opt no-new-privileges", "--pull never", "--rm", "source=" + dir + ",target=/tree,readonly", "sample@sha256:1"} {
+		for _, argument := range []string{"--network none", "--cap-drop ALL", "--security-opt no-new-privileges", "--pull never", "--rm", "--user 1000:1000", "--cpus 2", "--memory 3g", "source=" + dir + ",target=/tree,readonly", "sample@sha256:1"} {
 			Expect(got).To(ContainSubstring(argument))
 		}
 		Expect(strings.Count(got, "--mount")).To(Equal(1), "nothing but the tree is mounted")
 		Expect(got).NotTo(Or(ContainSubstring("secret-value"), ContainSubstring("--env"), ContainSubstring("docker.sock")))
 	})
 
-	It("that cannot start is an error and not a failed test (R22)", func() {
-		standInDocker("echo 'no such image' >&2; exit 125")
+	DescribeTable("that did not run the test is an error and not a failed test (R22)",
+		func(code int) {
+			standInDocker(fmt.Sprintf("echo 'no daemon' >&2; exit %d", code))
+
+			_, err := reviewgrade.Docker{Image: "sample"}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
+
+			Expect(err).To(MatchError(ContainSubstring("no daemon")))
+		},
+		Entry("without a daemon", 1), Entry("without the image", 125), Entry("without a shell", 127), Entry("without room for the tree", 97), Entry("after a success of its own", 0),
+	)
+
+	It("that prints without end is stopped (R22)", func() {
+		standInDocker("[ \"$1\" = run ] && exec yes")
 
 		_, err := reviewgrade.Docker{Image: "sample"}.Run(GinkgoT().Context(), GinkgoT().TempDir(), "true")
 
-		Expect(err).To(MatchError(ContainSubstring("no such image")))
+		Expect(err).To(MatchError(reviewgrade.ErrTooMuchOutput))
 	})
 
 	It("is killed by its name when the command takes too long (R22)", func() {

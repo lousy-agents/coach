@@ -297,7 +297,7 @@ var _ = Describe("the grades of a record", func() {
 		Expect(grades.Record).To(Equal("block-1.blind.study_prompt.1.1"))
 		Expect(grades.RecordSHA256).To(Equal(reviewrecords.SHA256(data)))
 		Expect(grades.Grading).To(Equal(3))
-		Expect(grades.Detectors).To(And(HaveKeyWithValue("coach-eval", "test"), HaveKeyWithValue("gocognit", "v1.3.0")))
+		Expect(grades.Detectors).To(Equal(map[string]string{"review-grade": "1", "gocognit": "v1.3.0"}))
 	})
 
 	It("are refused for a record of another task (R22)", func() {

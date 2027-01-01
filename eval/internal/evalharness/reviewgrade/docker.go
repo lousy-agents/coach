@@ -24,6 +24,9 @@ type Docker struct {
 // DefaultLimit is how long one test command may take. The hidden tests take seconds, so one that outlasts this hangs.
 const DefaultLimit = 5 * time.Minute
 
+// ErrTooMuchOutput is returned for a command that printed more than a test ever does.
+var ErrTooMuchOutput = errors.New("the command printed too much")
+
 const (
 	// dockerFailed is docker run's own exit code when it could not start the container.
 	dockerFailed = 125

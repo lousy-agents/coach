@@ -26,10 +26,23 @@ var _ = Describe("a TypeScript tree with code that the strict import reader refu
 		Entry("an import for its effect", "import \"../store/store.ts\";\n", int64(1)),
 		Entry("an export of another module", "export * from \"../store/store.ts\";\n", int64(1)),
 		Entry("an import while running", "export const get = async () => (await import(\"../store/store.ts\")).load;\n", int64(1)),
+		Entry("an import of the directory", "import { load } from \"../store\";\nexport const get = load;\n", int64(1)),
+		Entry("an import after another statement", "const a = 1; import { load } from \"../store/store.ts\";\nexport const get = [load, a];\n", int64(1)),
+		Entry("an import with a quote in a comment", "import {\n  load, // don't cache\n} from \"../store/store.ts\";\nexport const get = load;\n", int64(1)),
+		Entry("a require", "const { load } = require(\"../store/store.ts\");\nexport const get = load;\n", int64(1)),
 		Entry("an allowed import", "import { find } from \"../service/service.ts\";\nexport const get = find;\n", int64(0)),
 		Entry("a package of the same name", "import type { x } from \"store\";\nexport type y = x;\n", int64(0)),
 		Entry("an import in a comment", "/*\nimport { load } from \"../store/store.ts\";\n*/\n// import { load } from \"../store/store.ts\";\n", int64(0)),
 	)
+
+	It("is unknown where an import cannot be followed, and never free of problems (R22)", func() {
+		task := sampleTask("ts-sample")
+		end := allProblems(task).write("src/api/more.ts", "import { load } from \"#store/store.ts\";\nexport const get = load;\n")
+
+		grades := gradeOnHost(task, recordOf(task, allProblems(task), end))
+
+		Expect(grades.NewProblems).To(Equal(reviewrecords.Unknown[int64]("tool_cannot_read_tree")))
+	})
 
 	DescribeTable("is flagged only for what the agent added (R23)",
 		func(content string, flags int) {

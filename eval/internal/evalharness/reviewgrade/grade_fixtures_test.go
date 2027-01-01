@@ -62,7 +62,7 @@ func graderWith(sandbox reviewgrade.Sandbox) reviewgrade.Grader {
 	GinkgoHelper()
 	gocognit, err := evaldetect.ResolveGocognit(filepath.Join("..", "..", ".."), nil)
 	Expect(err).NotTo(HaveOccurred())
-	return reviewgrade.Grader{Version: "test", Rules: studyRules(), Gocognit: gocognit, SandboxFor: func(reviewtasks.Task) reviewgrade.Sandbox { return sandbox }}
+	return reviewgrade.Grader{Rules: studyRules(), Gocognit: gocognit, SandboxFor: func(reviewtasks.Task) reviewgrade.Sandbox { return sandbox }}
 }
 
 // workspace is an agent's repository, which a spec edits in place of the agent.
@@ -117,6 +117,18 @@ func (w workspace) diff() string {
 	return diff.String()
 }
 
+// treeHash is how the runner's tree-state script hashes a tree.
+func (w workspace) treeHash() string {
+	GinkgoHelper()
+	script := `GIT_INDEX_FILE=$(mktemp -u); export GIT_INDEX_FILE; git -c core.quotePath=false read-tree HEAD && git add --all && git -c core.quotePath=false ls-files --stage; rm -f "$GIT_INDEX_FILE"`
+	command := exec.Command("sh", "-c", script)
+	command.Dir = w.dir
+	command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	output, err := command.Output()
+	Expect(err).NotTo(HaveOccurred())
+	return reviewrecords.SHA256(output)
+}
+
 const sampleHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 // recordOf is the raw record of a blind review of the reviewed tree that left the tree at end.
@@ -148,7 +160,7 @@ func recordOf(task reviewtasks.Task, reviewed, end workspace, lines ...string) r
 	return reviewrecords.Record{
 		SchemaVersion: "1", RunID: "sample", Phase: "pilot", Protocol: reviewrecords.Protocol{ID: "sample", SHA256: sampleHash},
 		BlockID: "block-1", Step: "blind", Reviewer: &reviewer, Repeat: 1, Attempt: 1,
-		Task: reviewrecords.Task{ID: task.ID, Language: task.Language, Origin: "synthetic", Source: "sample", SHA256: sampleHash},
+		Task: reviewrecords.Task{ID: task.ID, Language: task.Language, Origin: "synthetic", Source: "sample", SHA256: allProblems(task).treeHash()},
 		Versions: reviewrecords.Versions{
 			Coach:            reviewrecords.CoachBuild{Version: "v0.18.0", Commit: sampleHash[:40], BinarySHA256: sampleHash},
 			HookScriptSHA256: sampleHash, TypeScript: "7.0.2", GeneratorVersion: "1", Isolation: "docker", ImageSHA256: sampleHash,

@@ -13,7 +13,7 @@ import (
 )
 
 // runInMount is a stand-in docker that runs the command on this machine, in the directory that would be mounted.
-const runInMount = `for last; do :; done; cd "$(echo "$*" | sed 's/.*source=\([^,]*\),.*/\1/')" && exec sh -c "$last"`
+const runInMount = `for last; do :; done; cd "$(echo "$*" | sed 's/.*source=\([^,]*\),.*/\1/')" && { sh -c "$last"; exit $(($? + 10)); }`
 
 type commandRun struct {
 	code           int
@@ -55,7 +55,7 @@ var _ = Describe("coach-eval review-check", func() {
 	})
 
 	It("fails and names what is wrong with a task (R9)", func() {
-		standInDocker("exit 0")
+		standInDocker("exit 10")
 
 		got := runCommand(reviewCheck, append(common(tasksRoot()), "--repeats", "1")...)
 
@@ -79,14 +79,22 @@ var _ = Describe("coach-eval review-check", func() {
 var _ = Describe("coach-eval review-grade", func() {
 	type records struct{ dir, held string }
 	// saved stores one record of the TypeScript sample, as the runner does.
-	saved := func() records {
+	savedFor := func(protocol string) records {
 		GinkgoHelper()
 		at := records{filepath.Join(GinkgoT().TempDir(), "raw"), filepath.Join(GinkgoT().TempDir(), "held")}
 		task := sampleTask("ts-sample")
 		tree := allProblems(task)
-		_, err := reviewrecords.Store{Dir: at.dir, HeldDir: at.held, Known: []string{"sample-host"}}.Write(recordOf(task, tree, tree, perfectReview(task)...))
+		record := recordOf(task, tree, tree, perfectReview(task)...)
+		record.Protocol.SHA256 = protocol
+		_, err := reviewrecords.Store{Dir: at.dir, HeldDir: at.held, Known: []string{"sample-host"}}.Write(record)
 		Expect(err).NotTo(HaveOccurred())
 		return at
+	}
+	saved := func() records {
+		GinkgoHelper()
+		protocol, err := os.ReadFile(common("")[3])
+		Expect(err).NotTo(HaveOccurred())
+		return savedFor(reviewrecords.SHA256(protocol))
 	}
 	grade := func(at records, more ...string) commandRun {
 		return runCommand(reviewGrade, append(append(common(tasksRoot()), "--records", at.dir, "--held", at.held), more...)...)
@@ -119,6 +127,13 @@ var _ = Describe("coach-eval review-grade", func() {
 		Expect(got.code).To(Equal(reviewgrade.CommandFailed))
 		Expect(got.stderr).To(ContainSubstring("a-broken-one"))
 		Expect(got.stdout).To(ContainSubstring("graded " + name))
+	})
+
+	It("does not grade a record of another protocol (R22)", func() {
+		got := grade(savedFor(sampleHash))
+
+		Expect(got.code).To(Equal(reviewgrade.CommandFailed))
+		Expect(got.stderr).To(ContainSubstring("another protocol"))
 	})
 
 	It("refuses a directory without records (R22)", func() {

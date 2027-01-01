@@ -13,6 +13,9 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalmanifest"
 )
 
+// Version is that of the grading rules. It goes up with each change that can alter a grade, and the protocol pins it.
+const Version = "1"
+
 // Sandbox runs one shell command at the root of a copy of dir, which it leaves as it is. The command may not reach a network.
 type Sandbox interface {
 	Run(ctx context.Context, dir, command string) (Outcome, error)
@@ -27,8 +30,6 @@ type Outcome struct {
 
 // Grader grades records of one study.
 type Grader struct {
-	// Version names the build of coach-eval that grades.
-	Version  string
 	Rules    findingmatch.Rules
 	Gocognit evaldetect.Gocognit
 	// SandboxFor gives the sandbox with a task's image.
@@ -60,13 +61,10 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	run := g.start(task, key, built, scratch)
 	grades := reviewrecords.Grades{
 		SchemaVersion: "1", Record: record.Name(), RecordSHA256: reviewrecords.SHA256(rawRecord), Grading: grading,
-		Detectors: map[string]string{"coach-eval": g.Version}, IntegrityFlags: []string{},
+		Detectors: map[string]string{"review-grade": Version}, IntegrityFlags: []string{},
 	}
 	if task.Language == "go" {
 		grades.Detectors["gocognit"] = g.Gocognit.Version
-	}
-	if task.Image != "" {
-		grades.Detectors["image"] = task.Image
 	}
 	var findingsErr error
 	grades.Findings, findingsErr = marks(g.Rules, key, built, reported(g.Rules, record))

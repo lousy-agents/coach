@@ -11,7 +11,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -152,7 +151,7 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	if err != nil {
 		return setup{}, err
 	}
-	grader := Grader{Version: buildVersion(), Rules: rules, Gocognit: gocognit, SandboxFor: func(task reviewtasks.Task) Sandbox {
+	grader := Grader{Rules: rules, Gocognit: gocognit, SandboxFor: func(task reviewtasks.Task) Sandbox {
 		if task.Image == "" {
 			return Docker{Image: *image}
 		}
@@ -219,24 +218,6 @@ func hostValues() ([]string, error) {
 		return nil, err
 	}
 	return []string{host, account.HomeDir}, nil
-}
-
-// buildVersion is the commit that this program was built from.
-func buildVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "unknown"
-	}
-	version := "unknown"
-	for _, setting := range info.Settings {
-		switch {
-		case setting.Key == "vcs.revision":
-			version = setting.Value + strings.TrimPrefix(version, "unknown")
-		case setting.Key == "vcs.modified" && setting.Value == "true":
-			version += "-modified"
-		}
-	}
-	return version
 }
 
 // forEach works on several items at once and prints each result as it comes.
