@@ -122,7 +122,7 @@ func Chart(analysis Analysis) string {
 			row++
 		}
 	}
-	height := firstRow + row*rowHeight + 94
+	height := firstRow + row*rowHeight + 118
 	var svg strings.Builder
 	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="Geist, Helvetica, Arial, sans-serif" fill="#121315"><rect width="100%%" height="100%%" fill="#ffffff"/>`, chartWidth, height, chartWidth, height)
 	write(&svg, 40, 58, "600 34px", "Coach against a blind AI review")
@@ -136,6 +136,9 @@ func Chart(analysis Analysis) string {
 	svg.WriteString(body.String())
 	write(&svg, 40, height-28, "15px", "Lower is better. The grey mark means no difference, and a verdict needs the whole orange line on one side. The study was run by Coach’s maker.")
 	write(&svg, 40, height-52, "15px", "Problems that Coach has rules for have half of the weight in “missed”, and all others the other half.")
+	if len(analysis.Languages["go"].Experiments) > 0 {
+		write(&svg, 40, height-76, "15px", "In Go, the problems that Coach has rules for were written after shapes from Coach’s own rules, which favors Coach.")
+	}
 	svg.WriteString("</svg>\n")
 	return svg.String()
 }
