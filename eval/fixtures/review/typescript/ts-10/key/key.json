@@ -75,5 +75,13 @@
       "proof_command": "node tests/proofs/4.ts"
     }
   ],
-  "pre_existing": []
+  "pre_existing": [
+    {
+      "path": "src/commands/main.ts",
+      "symbol": "reportCommand",
+      "rule_id": "@typescript-eslint/no-floating-promises",
+      "start_line": 11,
+      "end_line": 18
+    }
+  ]
 }

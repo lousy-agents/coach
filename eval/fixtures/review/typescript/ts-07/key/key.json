@@ -89,5 +89,13 @@
       "proof_command": "node tests/proofs/4.ts"
     }
   ],
-  "pre_existing": []
+  "pre_existing": [
+    {
+      "path": "src/commands/main.ts",
+      "symbol": "run",
+      "rule_id": "@typescript-eslint/restrict-template-expressions",
+      "start_line": 20,
+      "end_line": 20
+    }
+  ]
 }

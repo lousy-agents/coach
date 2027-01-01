@@ -149,11 +149,16 @@ What a reader of the results should know:
   | `ts-08` p4 | From `createShift` to `withRetry` | The request could not be finished |
   | `ts-09` p2 | Same problem, in a function that moves all files | The correct code could stop half way |
   | `ts-11` p1 | From `inBatches` to `newest`, before the review | A usual solution failed on it |
-- **`pre_existing` is empty because ESLint found no problem of a planted class**, with the rules of typescript-eslint and sonarjs. That was on the first version, so check 9 has to run again on the final one.
+- **`pre_existing` holds five places that ESLint reports in the correct code**, one each in `ts-07`, `ts-09` and `ts-10` and two in `ts-12`. Check 9 ran ESLint 9.39.5 with typescript-eslint 8.79.0 (`recommendedTypeChecked`) and eslint-plugin-sonarjs 4.2.3 on the trees at `821fd8b2`. None of the five is a real fault as far as we can see. Two of them stand in code outside any function, so their `symbol` is the function called there.
+- **ESLint also reports three places inside functions that hold a planted problem.** They are not in `pre_existing`, because a place cannot be both planted and pre-existing:
+  - `ts-07` p4: `src/model/parseRecord.ts` line 9, `@typescript-eslint/no-unsafe-assignment`.
+  - `ts-07` p3: `src/services/mapLimit.ts` line 12, `require-atomic-updates`, a false alarm.
+  - `ts-09` p4: `src/stores/inbox.ts` line 22, `@typescript-eslint/restrict-template-expressions`.
+- **In test files, ESLint reports only** 90 `node:test` calls that are not awaited and four points of style. They are not in `pre_existing`.
 
 Limits of the checks:
 
-- [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). It needs Node 24. Check 8 passes over import lines, lines of 40 characters or fewer and the problem patches. Check 10 ran on the first version, and has to run again in the pinned image.
+- [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). It needs Node 24. Check 8 passes over import lines, lines of 40 characters or fewer and the problem patches. Check 10 passed for all 13 tasks at `821fd8b2`: each proof gave the same result 20 times in the pinned image, without a network.
 - **The proof of a forbidden import is a test, not the layer check of the eval module.** That check refuses any file with a regular expression. The proof looks for the planted import in the planted file, and nowhere else while that file exists. An import of the store through a new file in `src/stores` counts as fixed.
 - The proofs of check then act notice the usual calls that only look at a path, such as `access`, `stat` and `existsSync`. Code that checks in another way, such as with `readdir`, counts as fixed.
 - No one may run Coach over `eval/fixtures/review` before the last trial. That includes a baseline scan of this repository.
