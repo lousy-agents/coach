@@ -245,7 +245,7 @@ run = "go test -race -tags foreignclone ./cmd/coach/... -run Acceptance -ginkgo.
 description = "Install js/semantics dev dependencies (scripts skipped; js-build compiles explicitly)"
 run = [
   "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts",
-  "cd compilers/ts-7.1 && {% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts",
+  "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts --prefix compilers/ts-7.1",
 ]
 dir = "js/semantics"
 
