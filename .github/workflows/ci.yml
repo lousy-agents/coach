@@ -552,7 +552,7 @@ jobs:
           experimental: true
 
       - name: every package but cmd/coach, under git 2.43, as a non-root user
-        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./deploy/... ./internal/... ./pkg/... ./cmd/acceptance-ci-env ./cmd/acceptance-guard-preflight ./cmd/acceptance-style-guard ./cmd/coach-api ./cmd/coach-worker ./cmd/codesignal-report ./cmd/fakegithub-server ./cmd/model-stub ./cmd/platform-smoke ./cmd/semantics-json ./cmd/semantics-wasm-smoke ./cmd/source-layout-guard ./cmd/thinproof-preflight ./cmd/thinproof-runner
+        run: mise exec -- go run ./cmd/acceptance-ci-env -timeout 25m ./deploy/... ./internal/... ./pkg/... ./cmd/acceptance-ci-env ./cmd/acceptance-guard-preflight ./cmd/acceptance-style-guard ./cmd/coach-api ./cmd/coach-worker ./cmd/codesignal-report ./cmd/fakegithub-server ./cmd/model-stub ./cmd/noshow-scan/... ./cmd/platform-smoke ./cmd/semantics-json ./cmd/semantics-wasm-smoke ./cmd/source-layout-guard ./cmd/thinproof-preflight ./cmd/thinproof-runner
 
   # Same container, git pin and setup as distro-git; its own job, and in
   # status.needs, so the parts run side by side and a failing part fails status.

@@ -56,7 +56,7 @@ The direction is enforced at two grains.
 | entities | `pkg/domain`, `pkg/semantics`, `pkg/noshow`, `internal/gitpath` |
 | usecases | `pkg/usecases`, `pkg/codesignal`, `internal/agentloop`, `internal/policyproposal` |
 | adapters | `internal/adapters`, `pkg/githubingest`, `pkg/projectmodel`, `internal/codesignalcli`, `internal/coachapi`, `internal/jsbridge`, `internal/projectbridge`, `internal/authn`, `internal/authz`, `internal/modelgateway`, `internal/rubrics`, `js/semantics` |
-| app | `cmd/coach`, `cmd/coach-api`, `cmd/coach-worker`, `cmd/semantics-json`, `cmd/codesignal-report`, `js/coach` |
+| app | `cmd/coach`, `cmd/coach-api`, `cmd/coach-worker`, `cmd/semantics-json`, `cmd/codesignal-report`, `cmd/noshow-scan`, `js/coach` |
 | tooling | `internal/acceptanceharness`, `internal/acceptancecienv`, `internal/acceptancestyle`, `internal/agentworkflows`, `internal/claudehooks`, `internal/fakegithub`, `internal/npmpackages`, `internal/sourcelayout`, `internal/tstestutil`, `internal/validationtasks`, `deploy/compose/platform/fixtures`, `.opencode/plugin`, and the repository's test and guard commands under `cmd/` (`acceptance-ci-env`, `acceptance-guard-preflight`, `acceptance-style-guard`, `fakegithub-server`, `model-stub`, `platform-smoke`, `semantics-wasm-smoke`, `source-layout-guard`, `thinproof-preflight`, `thinproof-runner`), and the eval module's entry and harness (`eval/cmd/coach-eval`, `eval/internal/evalharness`) |
 | generation | `eval/internal/evalgen` |
 | detection | `eval/internal/evaldetect` |
