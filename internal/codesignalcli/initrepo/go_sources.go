@@ -32,16 +32,17 @@ func (r *Repository) GoSources() (policyproposal.Sources, error) {
 		return policyproposal.Sources{}, fmt.Errorf("finding Go modules: %w", err)
 	}
 	if len(discovered.Roots) == 0 {
-		return policyproposal.Sources{HasTypeScript: typeScript}, nil
+		return policyproposal.Sources{HasTypeScript: typeScript, Unread: unread(discovered.Coverage)}, nil
 	}
 	model, err := projectmodel.BuildGoModel(snapshot, projectmodel.SnapshotMeta{Revision: r.revision}, projectmodel.GoBuildOptions{
-		Roots:   discovered.Roots,
-		Budgets: budgets,
+		Roots:    discovered.Roots,
+		Budgets:  budgets,
+		TestOnly: sourcescope.IsTestOnlyPath,
 	})
 	if err != nil {
 		return policyproposal.Sources{}, fmt.Errorf("reading Go imports: %w", err)
 	}
-	return policyproposal.Sources{Files: ownSources(model), Roots: discovered.Roots, HasTypeScript: typeScript}, nil
+	return policyproposal.Sources{Files: ownSources(model), Roots: discovered.Roots, HasTypeScript: typeScript, Unread: unread(model.Coverage)}, nil
 }
 
 // ownSources is the model's files that are the project's own production code, each with one entry per statement that

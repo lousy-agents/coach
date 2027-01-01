@@ -81,7 +81,7 @@ func optional(value string) *string {
 // InitText writes the report of coach codesignal --init for a person.
 func InitText(w io.Writer, outcome policyproposal.Outcome) error {
 	var out strings.Builder
-	fmt.Fprintf(&out, "coach codesignal --init: status %s (commit %.7s, Go)\n", outcome.Status, outcome.Revision)
+	fmt.Fprintf(&out, "coach codesignal --init: status %s (commit %.7s, %s)\n", outcome.Status, outcome.Revision, languageName(outcome.Language))
 	switch outcome.Status {
 	case policyproposal.StatusProposed:
 		writeProposalText(&out, outcome)
@@ -95,10 +95,13 @@ func InitText(w io.Writer, outcome policyproposal.Outcome) error {
 }
 
 func writeProposalText(out *strings.Builder, outcome policyproposal.Outcome) {
-	if outcome.Written == "" {
+	switch {
+	case outcome.Written == "":
 		out.WriteString("Nothing was written and nothing is in effect.\n")
-	} else {
+	case policyproposal.LoadedByDefaultScan(outcome.Written):
 		fmt.Fprintf(out, "Wrote %s. It is in effect now.\n", shellword.Display(outcome.Written))
+	default:
+		fmt.Fprintf(out, "Wrote %s. A scan reads it only when told to.\n", shellword.Display(outcome.Written))
 	}
 	fmt.Fprintf(out, "\nProposed: %d import rules. Each records a direction your imports already follow.\n", len(outcome.Rules))
 	for _, rule := range outcome.Rules {
@@ -117,4 +120,14 @@ func writeAdoptionSteps(out *strings.Builder, outcome policyproposal.Outcome) {
 		out.WriteString("To adopt:\n")
 	}
 	fmt.Fprintf(out, "  git add %s && git commit -m \"Add Coach policy\"\n", shellword.Word(file))
+	if !policyproposal.LoadedByDefaultScan(file) {
+		fmt.Fprintf(out, "Then scan with it:\n  %s\n", shellword.Join(policyproposal.ScanWords(file)))
+	}
+}
+
+func languageName(language string) string {
+	if language == "typescript" {
+		return "TypeScript"
+	}
+	return "Go"
 }

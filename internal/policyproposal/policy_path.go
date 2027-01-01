@@ -1,6 +1,9 @@
 package policyproposal
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+)
 
 const (
 	canonicalPolicyPath = ".lousy-agents/coach.json"
@@ -34,10 +37,40 @@ func alreadyConfigured(outcome Outcome, existing ExistingPolicy) Outcome {
 		outcome.NextAction = NextAction{Kind: ActionRestorePolicy, Words: []string{"git", "restore", outcome.PolicyPath}}
 		return outcome
 	}
-	words := []string{"coach", "codesignal", "--baseline"}
-	if !slices.Contains([]string{canonicalPolicyPath, legacyPolicyPath}, outcome.PolicyPath) {
-		words = append(words, "--project-config", outcome.PolicyPath)
-	}
-	outcome.NextAction = NextAction{Kind: ActionScan, Words: words}
+	outcome.NextAction = NextAction{Kind: ActionScan, Words: ScanWords(outcome.PolicyPath)}
 	return outcome
+}
+
+// LoadedByDefaultScan is whether a scan reads the policy at a path without being told to.
+func LoadedByDefaultScan(policyPath string) bool {
+	return slices.Contains([]string{canonicalPolicyPath, legacyPolicyPath}, policyPath)
+}
+
+// ScanWords is the command that scans with the policy at a path.
+func ScanWords(policyPath string) []string {
+	words := []string{"coach", "codesignal", "--baseline"}
+	if !LoadedByDefaultScan(policyPath) {
+		words = append(words, "--project-config", policyPath)
+	}
+	return words
+}
+
+// refuseShadowing refuses an output that a scan would load by itself while a policy is already there for another
+// language: the new file would take its place, or never be read.
+func refuseShadowing(repository Repository, output, policyPath string) error {
+	if !LoadedByDefaultScan(output) || output == policyPath {
+		return nil
+	}
+	for _, found := range []string{canonicalPolicyPath, legacyPolicyPath} {
+		existing, err := repository.Policy(found)
+		if err != nil {
+			return err
+		}
+		if existing.Found && existing.Language != languageGo {
+			return &UsageError{Message: fmt.Sprintf(
+				"--output %s: a Coach policy is already at %s, so nothing was written. Run coach codesignal --init --output %s",
+				output, found, policyPath)}
+		}
+	}
+	return nil
 }

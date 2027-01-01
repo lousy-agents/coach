@@ -9,6 +9,7 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/configauthoring"
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/internal/policyproposal"
 )
 
@@ -36,7 +37,7 @@ func Open(dir string) (*Repository, error) {
 // Revision is HEAD's commit.
 func (r *Repository) Revision() string { return r.revision }
 
-// EntryExists is whether anything, a symbolic link included, is at outputPath.
+// EntryExists is whether anything, a symbolic link included, is at outputPath on disk or at HEAD.
 func (r *Repository) EntryExists(outputPath string) (bool, error) {
 	clean, err := configauthoring.ValidateOutputShape(outputPath)
 	if err != nil {
@@ -44,7 +45,7 @@ func (r *Repository) EntryExists(outputPath string) (bool, error) {
 	}
 	_, err = os.Lstat(filepath.Join(r.root, filepath.FromSlash(clean)))
 	if os.IsNotExist(err) {
-		return false, nil
+		return gitrepo.FileExistsAtRevision(projectconfig.NewGitRunner(), r.root, r.revision, clean)
 	}
 	if err != nil {
 		return false, refusedOutput(outputPath, err)

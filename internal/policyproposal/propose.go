@@ -1,17 +1,24 @@
 package policyproposal
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 func propose(repository Repository, output string, outcome Outcome) (Outcome, error) {
 	sources, err := repository.GoSources()
 	if err != nil {
 		return Outcome{}, err
 	}
-	if len(sources.Roots) == 0 && sources.HasTypeScript {
-		return Outcome{}, &UsageError{Message: noTypeScriptYet}
+	complete := len(sources.Unread) == 0
+	if complete && len(sources.Roots) == 0 && sources.HasTypeScript {
+		return typeScript(repository, outcome.Revision)
 	}
-	if err := refuseTakenOutput(repository, output); err != nil {
+	if err := refuseOutput(repository, output, outcome.PolicyPath); err != nil {
 		return Outcome{}, err
+	}
+	if !complete {
+		return unread(outcome, sources.Unread), nil
 	}
 	if len(sources.Roots) == 0 {
 		return noRules(outcome, "no Go module was found, so there are no imports to read"), nil
@@ -23,18 +30,26 @@ func propose(repository Repository, output string, outcome Outcome) (Outcome, er
 	return adoptable(repository, output, outcome, proposal, proposal.Policy(sources.Roots))
 }
 
-func refuseTakenOutput(repository Repository, output string) error {
+func refuseOutput(repository Repository, output, policyPath string) error {
 	if output == "" {
 		return nil
 	}
-	exists, err := repository.EntryExists(output)
+	taken, err := repository.EntryExists(output)
 	if err != nil {
 		return err
 	}
-	if exists {
-		return &UsageError{Message: fmt.Sprintf("--output %s already exists, and --init never replaces a file", output)}
+	if taken {
+		return &UsageError{Message: fmt.Sprintf("--output %s already exists on disk or at HEAD, and --init never replaces a file", output)}
 	}
-	return nil
+	return refuseShadowing(repository, output, policyPath)
+}
+
+// unread proposes nothing, because an import that was not read may break any rule the others support.
+func unread(outcome Outcome, gaps []string) Outcome {
+	outcome = noRules(outcome, "part of the Go code could not be read, and it could break any rule the rest supports. "+
+		"Fix and commit: "+strings.Join(gaps, ", "))
+	outcome.NextAction = NextAction{Kind: ActionFixAndRerun, Words: []string{"coach", "codesignal", "--init"}}
+	return outcome
 }
 
 func noRules(outcome Outcome, reason string) Outcome {

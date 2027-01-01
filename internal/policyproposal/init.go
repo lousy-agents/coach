@@ -30,6 +30,7 @@ const (
 	ActionCommit         = "commit"
 	ActionScan           = "scan"
 	ActionRestorePolicy  = "restore_policy"
+	ActionFixAndRerun    = "fix_and_rerun"
 )
 
 // NextAction is the one thing to do after the command.
@@ -56,13 +57,10 @@ type Outcome struct {
 	NextAction NextAction
 }
 
-const noTypeScriptYet = "coach codesignal --init does not propose TypeScript policies yet. " +
-	"Next: in a terminal, run coach codesignal --baseline --suggest-project-config --project-language typescript"
-
 // Init proposes a Go policy for repository, and writes it only where request names an output path.
 func Init(repository Repository, request Request) (Outcome, error) {
 	if request.Language == languageTypeScript {
-		return Outcome{}, &UsageError{Message: noTypeScriptYet}
+		return typeScript(repository, repository.Revision())
 	}
 	outcome := Outcome{Revision: repository.Revision(), Language: languageGo}
 	path, existing, err := policyPathFor(repository, languageGo)

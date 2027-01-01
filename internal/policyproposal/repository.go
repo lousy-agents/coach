@@ -9,7 +9,7 @@ type Repository interface {
 	Policy(path string) (ExistingPolicy, error)
 	// GoSources is the Go project at the revision.
 	GoSources() (Sources, error)
-	// EntryExists is whether anything is at an --output path. A path that cannot name a new file is a UsageError.
+	// EntryExists is whether anything is at an --output path, on disk or at the revision. A path that cannot name a new file is a UsageError.
 	EntryExists(path string) (bool, error)
 	// CheckPolicy says why a scan would refuse a policy with this content, nil where it would read it.
 	CheckPolicy(content []byte) error
@@ -32,4 +32,6 @@ type Sources struct {
 	Roots []string
 	// HasTypeScript is whether the repository also holds TypeScript.
 	HasTypeScript bool
+	// Unread is what of the Go project could not be read, empty when the imports are all there.
+	Unread []string
 }

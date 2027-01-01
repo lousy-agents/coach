@@ -30,7 +30,7 @@ func parseInitFlags(args []string, stdout, stderr *os.File) (codesignalFlags, in
 	flags := flag.NewFlagSet("codesignal", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	holders := registerCodesignalFlags(flags)
-	flags.Bool("init", false, "propose a policy from the repository's Go imports")
+	asked := flags.Bool("init", false, "propose a policy from the repository's Go imports")
 	if handled, code := handleCodesignalHelp(args, flags, false, stdout, stderr); handled {
 		return codesignalFlags{}, code, false
 	}
@@ -41,7 +41,11 @@ func parseInitFlags(args []string, stdout, stderr *os.File) (codesignalFlags, in
 	flags.Visit(func(f *flag.Flag) { setFlags[f.Name] = true })
 	parsed := codesignalFlagsFromHolders(holders, setFlags)
 	parsed.init, parsed.args = true, args
-	if message := validateInitFlags(parsed, setFlags, flags.Args(), holders.output.count); message != "" {
+	message := validateInitFlags(parsed, setFlags, flags.Args(), holders.output.count)
+	if !*asked {
+		message = "--init=false does not run a scan. Leave --init out to scan"
+	}
+	if message != "" {
 		fmt.Fprintln(stderr, initDiagnosticPrefix+message)
 		return codesignalFlags{}, 2, false
 	}

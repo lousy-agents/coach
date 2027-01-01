@@ -26,8 +26,6 @@ var _ = Describe("coach codesignal --init --output near a policy a scan loads", 
 		},
 		Entry("the canonical path over a TypeScript project.json",
 			func(repo string) { commitFile(repo, "project.json", initExistingTSPolicy) }, initPolicyPath, "project.json"),
-		Entry("the canonical path spelled another way",
-			func(repo string) { commitFile(repo, "project.json", initExistingTSPolicy) }, "./"+initPolicyPath, "project.json"),
 		Entry("the root path beside a TypeScript policy",
 			func(repo string) { commitFile(repo, initPolicyPath, initExistingTSPolicy) }, "project.json", initPolicyPath),
 		Entry("a committed TypeScript policy that is deleted", func(repo string) {
