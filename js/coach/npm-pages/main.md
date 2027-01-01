@@ -64,7 +64,7 @@ The `lifecycle` of a finding says where it stands: `introduced` (your change add
 - **Hidden changes to inputs:** functions that modify an argument that the caller passed in.
 - **Tight coupling:** constructors that build what they need, or read it from outside, instead of receiving it, and TypeScript imports that climb many folders.
 - **Checks that can go stale:** code that checks a file and then acts on it, when the file can change in between.
-- **Broken layers:** imports that you forbid between layers in [a policy file](https://github.com/lousy-agents/coach/blob/main/docs/cli-codesignal.md#write-the-policy-file), and route handlers that reach the database without the layer you require. In a TypeScript project, a scan with a policy needs TypeScript 7.0.2, and Node 24 or 26 ([setup](https://github.com/lousy-agents/coach/blob/main/docs/cli-codesignal.md#typescript-project-readiness)). Without a policy, a scan does not need TypeScript.
+- **Broken layers:** imports that you forbid between layers in [a policy file](https://github.com/lousy-agents/coach/blob/main/docs/cli-codesignal.md#write-the-policy-file), and route handlers that reach the database without the layer you require. In a TypeScript project, a scan with a policy needs TypeScript 7.0.2 or 7.1.2, and Node 24 or 26 ([setup](https://github.com/lousy-agents/coach/blob/main/docs/cli-codesignal.md#typescript-project-readiness)). Without a policy, a scan does not need TypeScript.
 
 [Rule IDs](https://github.com/lousy-agents/coach/blob/main/docs/cli-codesignal.md#rule-ids) lists every rule.
 

@@ -38,6 +38,14 @@ func mismatchRootFindings(unsupported candidate, findings []projectreadiness.Roo
 }
 
 func compilerCheckFromAggregate(aggregate compilerAggregate) projectreadiness.Check {
+	check := compilerCheckByOutcome(aggregate)
+	for _, declared := range aggregate.declaredRanges() {
+		check.DeclaredRanges = append(check.DeclaredRanges, shownValue(declared))
+	}
+	return check
+}
+
+func compilerCheckByOutcome(aggregate compilerAggregate) projectreadiness.Check {
 	code, findings := compilerOutcomeFromAggregate(aggregate)
 	switch code {
 	case "":

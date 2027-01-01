@@ -37,8 +37,10 @@ func printPinnedVersionDiffers(out io.Writer, readiness *projectreadiness.Result
 	if readiness == nil {
 		return
 	}
-	if declared := readiness.Checks.Compiler.DeclaredVersion; tstoolchain.DeclarationExcludesVersion(declared, version) {
-		fmt.Fprintf(out, "  This project declares TypeScript %s, and Coach will analyse with TypeScript %s\n", shellword.Display(declared), shellword.Display(version))
+	for _, declared := range tstoolchain.DedupeStrings(append([]string{readiness.Checks.Compiler.DeclaredVersion}, readiness.Checks.Compiler.DeclaredRanges...)) {
+		if tstoolchain.DeclarationExcludesVersion(declared, version) {
+			fmt.Fprintf(out, "  This project declares TypeScript %s, and Coach will analyse with TypeScript %s\n", shellword.Display(declared), shellword.Display(version))
+		}
 	}
 }
 

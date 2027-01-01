@@ -10,8 +10,8 @@ import (
 
 // SupportedTypescriptVersions is the compiled-in set of exact TypeScript
 // compiler versions this build will load, ascending. TypeScript does not
-// follow semantic versioning and the analyzer depends on
-// typescript/unstable/* subpaths, so no range is promised.
+// follow semantic versioning and the analyzer depends on API subpaths that a
+// release can rename or change, as 7.1 did, so no range is promised.
 var SupportedTypescriptVersions = []string{"7.0.2", "7.1.2"}
 
 func NewestSupportedTypescriptVersion() string {
