@@ -21,7 +21,8 @@ The check covers: Docker answers and has enough processors and memory; the image
 | Pilot | Runs the pilot tasks, pushes their records, and prints counts only | Every pilot block is finished or failed |
 | Waiting | Fetches the study branch every five minutes | It finds a frozen protocol that passes the checks below, or the 15.15 record expires or leaves too few run hours |
 | Confirmatory | Runs the blocks in the protocol's order | Every block is finished or failed, a cap is reached, or the run time is used up |
-| Done | Pushes the records and the hash of all of them, and stops | |
+| Labelling | Pushes the raw records and their hash. Then draws 50 findings with the protocol's seed and has the two labellers answer | Both have answered, or a cap is reached |
+| Done | Pushes the labels, and stops | |
 
 After a crash or a restart of the computer it continues from the last finished block when it is started again.
 
@@ -31,8 +32,8 @@ The study thread reads the pushed pilot records, sets the number of tasks, and c
 
 1. The file comes from the study branch of `lousy-agents/coach`, whose address is fixed in the runner, and the commit descends from the one the runner was started from.
 2. It fits the protocol's schema, with no unknown field, and its `status` is `frozen`.
-3. It equals the draft the runner was started with, except for `status`, `sample.tasks_per_language` with the counts that follow from it, `parallel_runs`, and the pilot's hash. Neither of the numbers can go over the caps in the 15.15 record.
-4. The task set and the answer keys have the hashes that it states, and those equal the ones the runner was started with.
+3. It equals the draft the runner was started with, except for `status`, `sample.tasks_per_language` with the counts that follow from it, `seeds.tasks_sha256`, `parallel_runs`, and the pilot's hash. Neither of the numbers can go over the caps in the 15.15 record. A `_then_blind` arm may also be left out.
+4. Each task and answer key it lists has the hash that the runner was started with. Tasks can be left out, separately for each language, but only from the end of the seeded order. So the pilot can shorten the study and cannot choose its tasks.
 5. Its own SHA-256 and commit are in a comment on the final pull request.
 
 The runner never fetches code, prompts, images, tasks or commands after it has started. **So a fault in the runner that only the pilot shows cannot be repaired without the owner.** If that happens, the runner stops, and the report is the one that needs no model, with the hypothesis marked untested. That is why the dry run with stand-in agents has to pass on the same images first.

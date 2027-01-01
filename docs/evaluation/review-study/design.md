@@ -183,7 +183,7 @@ Matching is code, so it cannot know which arm a finding came from. Findings are 
 
 The gap rate is printed both ways, side by side: by place, and by place with the category required to agree. Coach's messages have no category, so a fixed table in the protocol gives each rule one. Each class accepts every category that a reasonable reviewer could choose.
 
-Place alone can credit a finding that means something else. Two fresh agents therefore label 50 findings, drawn evenly from the arms, without being told the arm. That blinding is partial, because Coach's sentences follow fixed patterns. The report gives the matcher's error, and the gap rates corrected for it. The three code review benchmarks in section 8 that say how they match use model judges instead. Raw findings are published, so anyone can match them another way.
+Place alone can credit a finding that means something else. Two fresh agents therefore label 50 findings, drawn evenly from the arms, without being told the arm. They get [a fixed prompt](prompts/label-findings.md), and the runner starts them after the hash of the raw records is pushed. Where both agree, their answer is compared with the program's. Where they do not, the finding counts for neither, and the report gives how many those were. That blinding is partial, because Coach's sentences follow fixed patterns. The report gives the matcher's error, and the gap rates corrected for it. The three code review benchmarks in section 8 that say how they match use model judges instead. Raw findings are published, so anyone can match them another way.
 
 ## 8. Size
 
@@ -224,12 +224,12 @@ With 12 tasks per language, the corrected interval on the gap rate is expected t
 - **Most labels will probably read "inconclusive".** That says the study is small. It does not say that the methods are equal, and the report says so beside each one.
 - **The hook cannot do well on the combined gap rate.** Coach has no rule for the outside problems, which are half. In [one published benchmark](https://arxiv.org/pdf/2610.13668) the best agent named about 72% of known natural bugs in its first five findings, and 64% of those found after merge. Go was not among its languages.
 - **Where the intervals come from.** Each task is run once per arm, so an interval comes from the variation between tasks, which includes the noise of single runs. The task is the unit, not the planted problem, because problems in one task are not independent.
-- **The correction.** Each experiment has three primary claims, so its intervals are at 1 − 0.05/3 (Bonferroni). If the intervals cover as often as they should, the chance of any false label is at most 5% in an experiment and at most 20% over all four. With so few tasks they do not quite. In invented studies the corrected intervals held the true value 97.7% to 98.3% of the time where both methods vary alike, instead of 98.3%. Where the blind review's time varies far more than Coach's, they held it only 92% to 96% of the time, and the error went against Coach. [`coverage.md`](coverage.md) has the table, and it is run again for the final number of tasks.
+- **The correction.** Each experiment has three primary claims, so its intervals are at 1 − 0.05/3 (Bonferroni). If the intervals cover as often as they should, the chance of any false label is at most 5% in an experiment and at most 20% over all four. With so few tasks they do not quite. In invented studies the corrected intervals held the true value 97.7% to 98.3% of the time where both methods vary alike, instead of 98.3%. Where one method's time or tokens vary far more than the other's, they held it only 92% to 96% of the time, and the error favors the method that varies more, which can be Coach. [`interval-check.md`](interval-check.md) has the table, and it is run again for the final number of tasks.
 - **A floor under the spread.** If every task gives the same difference, the interval would have no width and claim certainty. The gap rate's spread is therefore at least what one task would add by differing by one planted problem. Time and tokens have no floor, because two runs never cost exactly the same.
 - **Missing measurements.** A task without a measurement is left out of that claim and listed. With more than one in ten left out, or fewer than five tasks, the claim is inconclusive.
 - **The sources are fixed.** The intervals do not say how other projects would come out.
 
-If fewer tasks finish than planned, the report covers the finished ones and says how many are missing. Tasks run in random order, so that does not favor a method.
+If fewer tasks finish than planned, the report covers the finished ones and says how many are missing. The missing ones do not count toward the one in ten above, which is about finished tasks without a number. Tasks run in random order, so that does not favor a method.
 
 ## 9. Running it
 
@@ -238,6 +238,8 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 - **Resuming:** a finished block is never run again. A block stopped by a harness fault, the network or a usage limit starts again from its beginning, at most twice. One that never finishes is reported as failed and not replaced.
 - **A method's own failure is a result, not a fault.** A review that reaches its cap, writes no findings list or crashes, Coach included, is not run again. Problems it did not report are gaps. Its time and tokens count as measured. When the token count was lost, the task is left out of the token claim and listed. The report lists every failure by arm and cause.
 - **Pinned by hash:** Coach `v0.18.0` (commit `9a40f8a9`), the hook script in its `docs/cli-codesignal.md`, TypeScript 7.0.2, the CLI, the model and effort, the images, the detectors, the generator and every prompt. If a newer Coach is out when the pilot starts, the pin moves to it once. Coach is not fixed during the study.
+- **A silent failure is a failure.** A review that ends normally without a findings list, and a session in which the hook did not run, count with their problems as missed. The time and tokens of a hook that did not run are unknown and never zero.
+- **A block counts whole or not at all.** If one arm has no record, the block's other arms are left out too, so that every comparison in a language rests on the same tasks.
 - **Signs of tampering.** A run that the integrity checks flag still counts, and the report lists it.
 - **Answer keys** are never in the sandbox. A search for planted markers runs before every arm.
 - **Caches:** every arm starts with the same warm build cache and TypeScript install. A cold scan is timed separately and printed beside the speed label: in `docs/cli-codesignal.md` one small example took 8.8 s cold and 0.3 s warm.
@@ -250,7 +252,7 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 1. The protocol's SHA-256 and commit are posted as a comment on the final pull request before the first confirmatory trial. GitHub sets the time, and `refs/pull/<n>/head` keeps the commit after a squash. The comment also gives the hash of the task set and of the answer keys.
 2. Every raw record holds the protocol's hash and the trial's start time. The runner refuses to start when the file's hash differs.
 3. The analysis fails if a confirmatory trial started before the comment, or if the comment was edited after the first one.
-4. When the last run ends, and before anything is graded, the hash of the raw records, failed blocks included, is posted to the same pull request.
+4. When the last run ends, and before anything is graded, the hash of the raw records, failed blocks included, is posted to the same pull request. The analysis refuses other records, and a comment written before the last run ended.
 
 This is evidence and not proof. The trial times come from Coach's own team, and nobody outside can rule out trials that were never recorded. The second hash shows only that records did not change after it.
 
