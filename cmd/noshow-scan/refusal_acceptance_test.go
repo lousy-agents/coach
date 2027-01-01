@@ -58,6 +58,8 @@ var _ = Describe("a request that noshow-scan refuses", func() {
 		Entry("a negative limit", func(r map[string]any) { r["limits"] = map[string]any{"max_depth": -1} }, "limit"),
 		Entry("a limit that is no number", func(r map[string]any) { r["limits"] = map[string]any{"max_depth": "1"} }, "max_depth"),
 		Entry("limits that are no object", func(r map[string]any) { r["limits"] = 1 }, "limits"),
+		Entry("a null disable_ignore", func(r map[string]any) { r["disable_ignore"] = nil }, `"disable_ignore" is null`),
+		Entry("a null limit", func(r map[string]any) { r["limits"] = map[string]any{"max_depth": nil} }, `"limits.max_depth" is null`),
 		Entry("no root", func(r map[string]any) { delete(r, "root") }, "root"),
 		Entry("a relative root", func(r map[string]any) { r["root"] = "." }, "root"),
 		Entry("no ignored list", func(r map[string]any) { delete(r, "ignored") }, "ignored"),
