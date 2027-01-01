@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/onsi/ginkgo/v2 v2.41.1
-	github.com/onsi/gomega v1.47.7
+	github.com/onsi/gomega v1.47.8
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/uudashr/gocognit v1.3.0
 )
