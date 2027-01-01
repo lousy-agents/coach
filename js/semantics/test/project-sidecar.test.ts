@@ -21,6 +21,8 @@ import { buildProjectSnapshot, confinedBy, toVirtualPath } from "../dist/project
 import { unstableApiSession } from "../dist/project-sidecar/compiler-session.js";
 
 import {
+  API_EXPORT_PREFIX,
+  DEFAULT_COMPILER_MODULE,
   DEFAULT_NATIVE_PACKAGE,
   edgesTo,
   file,
@@ -32,9 +34,9 @@ import {
 } from "./__tests__/project-sidecar-harness.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
-const REAL_TS_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", "typescript");
+const REAL_TS_PACKAGE_DIR = DEFAULT_COMPILER_MODULE;
 const NATIVE_PACKAGE_NAME = `@typescript/typescript-${process.platform}-${process.arch}`;
-const REAL_NATIVE_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", ...NATIVE_PACKAGE_NAME.split("/"));
+const REAL_NATIVE_PACKAGE_DIR = DEFAULT_NATIVE_PACKAGE;
 
 function setupAlternateCompiler(opts: {
   includeNativePackage: boolean;
@@ -341,7 +343,7 @@ describe("--compiler-module", () => {
   });
 
   test("a resolved compiler missing a required unstable API degrades to a structured error, not a crash", async () => {
-    const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true, removeExportSubpath: "./unstable/fs" });
+    const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true, removeExportSubpath: `${API_EXPORT_PREFIX}fs` });
     try {
       const { response, exitCode } = await runSidecar(
         { files: aliasImportSnapshot() },
@@ -350,11 +352,7 @@ describe("--compiler-module", () => {
       );
       assert.equal(exitCode, 0, JSON.stringify(response));
       assert.ok(response.error, JSON.stringify(response));
-      assert.match(
-        response.error?.message ?? "",
-        /does not declare a "\.\/unstable\/fs" export/,
-        JSON.stringify(response),
-      );
+      assert.ok((response.error?.message ?? "").includes(`does not declare a "${API_EXPORT_PREFIX}fs" export`), JSON.stringify(response));
       assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
     } finally {
       rmSync(root, { recursive: true, force: true });

@@ -13,12 +13,16 @@ import { loadCompiler } from "../dist/project-sidecar/compiler-load.js";
 import { stableApiSession, unstableApiSession } from "../dist/project-sidecar/compiler-session.js";
 import { STANDARD_LIBRARY_MAX_BYTES, STANDARD_LIBRARY_MAX_READS } from "../dist/project-sidecar/standard-library-reader.js";
 import { toVirtualPath } from "../dist/project-sidecar/vfs.js";
-import { DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE, file, runSidecar, type WireFile } from "./__tests__/project-sidecar-harness.js";
+import { file, runSidecar, type WireFile } from "./__tests__/project-sidecar-harness.js";
 
 const INSTALL = fileURLToPath(new URL("../compilers/ts-7.1/node_modules/", import.meta.url));
 const NATIVE_NAME = `typescript-${process.platform}-${process.arch}`;
 const TS71 = join(INSTALL, "typescript");
 const TS71_NATIVE = join(INSTALL, "@typescript", NATIVE_NAME);
+// Named here rather than taken from the harness, which runs the rest of the suite on whichever version it is told to.
+const INSTALL_70 = fileURLToPath(new URL("../node_modules/", import.meta.url));
+const TS70 = join(INSTALL_70, "typescript");
+const TS70_NATIVE = join(INSTALL_70, "@typescript", NATIVE_NAME);
 
 const analyze = async (files: WireFile[], compiler: string, native: string) => {
   const { response, exitCode } = await runSidecar({ files, roots: ["."] }, undefined, [`--compiler-module=${compiler}`, `--native-package=${native}`]);
@@ -57,7 +61,7 @@ const fixtures: Array<[string, WireFile[]]> = [
 describe("TypeScript 7.1.2 gives the findings and coverage 7.0.2 gives (TSV-8)", () => {
   for (const [name, files] of fixtures) {
     test(name, async () => {
-      assert.deepEqual(listedDifferences(await analyze(files, TS71, TS71_NATIVE)), await analyze(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE));
+      assert.deepEqual(listedDifferences(await analyze(files, TS71, TS71_NATIVE)), await analyze(files, TS70, TS70_NATIVE));
     });
   }
 
@@ -272,7 +276,7 @@ describe("each known difference between 7.0.2 and 7.1.2, awaiting the owner's ap
   for (const [name, files, on70, on71] of differences) {
     test(name, async () => {
       for (const [expected, compiler, native] of [
-        [on70, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE],
+        [on70, TS70, TS70_NATIVE],
         [on71, TS71, TS71_NATIVE],
       ] as const) {
         const actual = await outcome(files, compiler, native);
@@ -287,21 +291,21 @@ describe("each known difference between 7.0.2 and 7.1.2, awaiting the owner's ap
   test("the invalid --lib message also lists es2026", async () => {
     const files = project({ lib: ["nope"] });
 
-    assert.doesNotMatch((await outcome(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE)).messages.join(), /es2026/);
+    assert.doesNotMatch((await outcome(files, TS70, TS70_NATIVE)).messages.join(), /es2026/);
     assert.match((await outcome(files, TS71, TS71_NATIVE)).messages.join(), /es2026/);
   });
 
   test("a source phase import is an import edge on 7.1.2 only", async () => {
     const files = [file("tsconfig.json", json({ compilerOptions: { module: "esnext" }, include: ["src"] })), file("src/a.ts", 'import source w from "./x.wasm";\n')];
 
-    assert.deepEqual((await outcome(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE)).edges, []);
+    assert.deepEqual((await outcome(files, TS70, TS70_NATIVE)).edges, []);
     assert.deepEqual((await outcome(files, TS71, TS71_NATIVE)).edges, ["unresolved:./x.wasm"]);
   });
 
   test("a numeric reference path ends the 7.0.2 run with no response, and is reported on 7.1.2", async () => {
     const files = project({}, { references: [{ path: 1 }] });
 
-    await assert.rejects(outcome(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE));
+    await assert.rejects(outcome(files, TS70, TS70_NATIVE));
     assert.equal((await outcome(files, TS71, TS71_NATIVE)).complete, false);
   });
 });
