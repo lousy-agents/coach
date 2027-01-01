@@ -1,0 +1,54 @@
+package settingsfile
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"example.com/greenhouse/internal/domain"
+)
+
+const goodFile = `{
+  "site": "north house",
+  "pump_litres_per_minute": 30,
+  "zones": [
+    {"name": "tomatoes", "litres_per_minute": 4, "minutes": 20, "first": "05:30", "every_hours": 6}
+  ]
+}`
+
+func writeSettings(t *testing.T, text string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "site.json")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLoadReadsEveryKey(t *testing.T) {
+	got, err := Files{}.Load(writeSettings(t, goodFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := domain.Zone{Name: "tomatoes", LitresPerMinute: 4, Minutes: 20, First: 330, EveryHours: 6}
+	if got.Site != "north house" || got.PumpLimit != 30 || len(got.Zones) != 1 || got.Zones[0] != want {
+		t.Fatalf("Load() = %+v", got)
+	}
+}
+
+func TestLoadRefusesBadFiles(t *testing.T) {
+	tests := map[string]string{
+		"JSON":           `{"site": `,
+		"zones[0].first": strings.Replace(goodFile, "05:30", "5am", 1),
+		"zones[0].name":  strings.Replace(goodFile, "tomatoes", "", 1),
+	}
+	for want, text := range tests {
+		if _, err := (Files{}).Load(writeSettings(t, text)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Load() = %v, want an error with %q", err, want)
+		}
+	}
+	if _, err := (Files{}).Load(filepath.Join(t.TempDir(), "none.json")); err == nil {
+		t.Error("a missing file was accepted")
+	}
+}

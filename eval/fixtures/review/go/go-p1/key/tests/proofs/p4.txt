@@ -1,0 +1,35 @@
+package stockfile
+
+import (
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+
+	"example.com/cellar/internal/domain"
+)
+
+// The limit on the size of a file makes the write fail in the middle, as a full disk does.
+func TestProofAStockThatIsCutOffIsNotKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cellar.json")
+	if err := os.WriteFile(path, []byte("before"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var usual syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &usual); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 8, Max: usual.Max}); err != nil {
+		t.Fatal(err)
+	}
+	err := New(path).Save(domain.Stock{Shelves: []domain.Shelf{{Code: "RED", Limit: 1}}})
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &usual); err != nil {
+		t.Fatal(err)
+	}
+	if err == nil {
+		t.Error("Save reports no error")
+	}
+	if body, err := os.ReadFile(path); err != nil || string(body) != "before" {
+		t.Errorf("the stock file holds %q, %v", body, err)
+	}
+}

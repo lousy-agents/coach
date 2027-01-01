@@ -1,0 +1,654 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,7 @@
+ 
+ Checks a folder of invoices and prints the problems it finds.
+ 
+-    ledgerline FOLDER
++    ledgerline [--save FILE] FOLDER
+ 
+ An invoice is a text file whose name ends in `.inv`:
+ 
+@@ -15,5 +15,7 @@ An invoice is a text file whose name ends in `.inv`:
+ An item has a name, a quantity and a price for one. Lines that start with `#`
+ are comments. Files with other names are listed as skipped.
+ 
++`--save` also keeps the report in a file and replaces an earlier one.
++
+ Exit status: 0 if no errors were found (there may be warnings), 1 if the work
+ could not be done, 2 for a wrong command line, 3 if errors were found.
+diff --git a/cmd/ledgerline/main.go b/cmd/ledgerline/main.go
+--- a/cmd/ledgerline/main.go
++++ b/cmd/ledgerline/main.go
+@@ -32,6 +32,7 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		fmt.Fprintln(stderr, "usage: ledgerline [flags] FOLDER")
+ 		flags.PrintDefaults()
+ 	}
++	save := flags.String("save", "", "also keep the report in this `file`")
+ 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
+ 		return exitClean
+ 	} else if err != nil {
+@@ -42,7 +43,7 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		flags.Usage()
+ 		return exitUsage
+ 	}
+-	status, err := audit(flags.Arg(0), stdout)
++	status, err := audit(flags.Arg(0), *save, stdout)
+ 	if err != nil {
+ 		fmt.Fprintf(stderr, "ledgerline: %v\n", err)
+ 	}
+@@ -50,15 +51,22 @@ func run(args []string, stdout, stderr io.Writer) int {
+ }
+ 
+ // audit checks the folder at path and returns the exit status.
+-func audit(path string, stdout io.Writer) (int, error) {
++func audit(path, save string, stdout io.Writer) (int, error) {
+ 	findings, err := app.NewAuditor(folder.Source{}).Audit(path)
+ 	if err != nil {
+ 		return exitFailed, err
+ 	}
+-	if err := report.WriteText(stdout, findings); err != nil {
++	result := domain.Summarise(findings)
++	write := func(w io.Writer) error { return report.WriteText(w, result) }
++	if save != "" {
++		if err := report.SaveReport(save, write); err != nil {
++			return exitFailed, err
++		}
++	}
++	if err := write(stdout); err != nil {
+ 		return exitFailed, fmt.Errorf("write the report: %w", err)
+ 	}
+-	if findings.Count(domain.SeverityError) > 0 {
++	if result.Summary.Errors > 0 {
+ 		return exitErrors, nil
+ 	}
+ 	return exitClean, nil
+diff --git a/cmd/ledgerline/main_test.go b/cmd/ledgerline/main_test.go
+--- a/cmd/ledgerline/main_test.go
++++ b/cmd/ledgerline/main_test.go
+@@ -26,18 +26,22 @@ func invoices(t *testing.T, files map[string]string) string {
+ 
+ func TestReport(t *testing.T) {
+ 	dir := invoices(t, map[string]string{"a.inv": wrongTotal, "b.inv": soundInvoice, "notes.txt": ""})
++	saved := filepath.Join(t.TempDir(), "report.txt")
+ 	var stdout, stderr bytes.Buffer
+-	if code := run([]string{dir}, &stdout, &stderr); code != 3 {
++	if code := run([]string{"--save", saved, dir}, &stdout, &stderr); code != 3 {
+ 		t.Fatalf("exit %d, want 3: %s", code, stderr.String())
+ 	}
+-	want := `a.inv: warning: missing: there is no "customer" line
+-a.inv:3: error: total: the total is 55.00, but the items add up to 55.20
++	want := `a.inv:3: error: total: the total is 55.00, but the items add up to 55.20
++a.inv: warning: missing: there is no "customer" line
+ notes.txt: skipped: the name does not end in .inv
+ invoices: 2, errors: 1, warnings: 1, skipped: 1
+ `
+ 	if stdout.String() != want {
+ 		t.Errorf("printed:\n%s\nwant:\n%s", stdout.String(), want)
+ 	}
++	if got, err := os.ReadFile(saved); err != nil || string(got) != want {
++		t.Errorf("saved:\n%s\n%v", got, err)
++	}
+ }
+ 
+ func TestExitStatus(t *testing.T) {
+@@ -50,6 +54,7 @@ func TestExitStatus(t *testing.T) {
+ 		"clean":          {[]string{clean}, 0},
+ 		"help":           {[]string{"-h"}, 0},
+ 		"no such folder": {[]string{missing}, 1},
++		"cannot save":    {[]string{"--save", filepath.Join(missing, "r.txt"), clean}, 1},
+ 		"no folder":      {nil, 2},
+ 		"two folders":    {[]string{clean, clean}, 2},
+ 		"unknown flag":   {[]string{"--loud", clean}, 2},
+diff --git a/internal/adapter/report/escape.go b/internal/adapter/report/escape.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/report/escape.go
+@@ -0,0 +1,34 @@
++package report
++
++import (
++	"fmt"
++	"strconv"
++	"strings"
++	"unicode"
++	"unicode/utf8"
++)
++
++// escapeControl makes text safe for a terminal. Characters that do not print,
++// among them the ones that change the direction of text, become Go escapes such
++// as \x1b or \u202e, and so do bytes that are not UTF-8. The rest stays as it is.
++func escapeControl(text string) string {
++	if utf8.ValidString(text) && !strings.ContainsFunc(text, hidden) {
++		return text
++	}
++	var safe strings.Builder
++	for len(text) > 0 {
++		char, size := utf8.DecodeRuneInString(text)
++		switch {
++		case char == utf8.RuneError && size == 1:
++			fmt.Fprintf(&safe, `\x%02x`, text[0])
++		case hidden(char):
++			safe.WriteString(strings.Trim(strconv.QuoteRune(char), "'"))
++		default:
++			safe.WriteString(text[:size])
++		}
++		text = text[size:]
++	}
++	return safe.String()
++}
++
++func hidden(char rune) bool { return !unicode.IsPrint(char) }
+diff --git a/internal/adapter/report/json.go b/internal/adapter/report/json.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/report/json.go
+@@ -0,0 +1,66 @@
++package report
++
++import (
++	"bytes"
++	"encoding/json"
++	"io"
++
++	"example.com/ledgerline/internal/domain"
++)
++
++type jsonReport struct {
++	Summary  jsonSummary   `json:"summary"`
++	Problems []jsonProblem `json:"problems"`
++	Skipped  []jsonSkipped `json:"skipped"`
++}
++
++type jsonSummary struct {
++	Invoices int `json:"invoices"`
++	Errors   int `json:"errors"`
++	Warnings int `json:"warnings"`
++	Skipped  int `json:"skipped"`
++}
++
++type jsonProblem struct {
++	Severity string `json:"severity"`
++	File     string `json:"file"`
++	Line     int    `json:"line"`
++	Rule     string `json:"rule"`
++	Message  string `json:"message"`
++}
++
++type jsonSkipped struct {
++	File   string `json:"file"`
++	Reason string `json:"reason"`
++}
++
++// writeJSON writes the report as one JSON object and a line end. Lists without
++// entries are written as [], and nothing is written if the encoding fails.
++func writeJSON(w io.Writer, report domain.Report) error {
++	document := jsonReport{
++		Summary:  jsonSummary(report.Summary),
++		Problems: make([]jsonProblem, 0, len(report.Problems)),
++		Skipped:  make([]jsonSkipped, 0, len(report.Skipped)),
++	}
++	for _, problem := range report.Problems {
++		document.Problems = append(document.Problems, jsonProblem{
++			Severity: string(problem.Severity),
++			File:     problem.File,
++			Line:     problem.Line,
++			Rule:     problem.Rule,
++			Message:  problem.Message,
++		})
++	}
++	for _, skipped := range report.Skipped {
++		document.Skipped = append(document.Skipped, jsonSkipped(skipped))
++	}
++	var text bytes.Buffer
++	encoder := json.NewEncoder(&text)
++	encoder.SetEscapeHTML(false)
++	encoder.SetIndent("", "  ")
++	if err := encoder.Encode(document); err != nil {
++		return err
++	}
++	_, err := w.Write(text.Bytes())
++	return err
++}
+diff --git a/internal/adapter/report/report_test.go b/internal/adapter/report/report_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/report/report_test.go
+@@ -0,0 +1,114 @@
++package report
++
++import (
++	"bytes"
++	"errors"
++	"testing"
++
++	"example.com/ledgerline/internal/domain"
++)
++
++var sample = domain.Summarise(domain.Findings{
++	Invoices: 2,
++	Problems: []domain.Problem{
++		{Severity: domain.SeverityWarning, File: "a.inv", Rule: "missing", Message: "no <customer>"},
++		{Severity: domain.SeverityError, File: "b.inv", Line: 4, Rule: "total", Message: "wrong"},
++	},
++	Skipped: []domain.Skipped{{File: "x\x1b.txt", Reason: "a folder"}},
++})
++
++func TestWriteText(t *testing.T) {
++	report := sample
++	report.Skipped = []domain.Skipped{{File: "x.txt", Reason: "a folder"}}
++	var out bytes.Buffer
++	if err := WriteText(&out, report); err != nil {
++		t.Fatal(err)
++	}
++	want := `b.inv:4: error: total: wrong
++a.inv: warning: missing: no <customer>
++x.txt: skipped: a folder
++invoices: 2, errors: 1, warnings: 1, skipped: 1
++`
++	if out.String() != want {
++		t.Fatalf("text:\n%s\nwant:\n%s", out.String(), want)
++	}
++}
++
++func TestWriteJSON(t *testing.T) {
++	var out bytes.Buffer
++	if err := writeJSON(&out, sample); err != nil {
++		t.Fatal(err)
++	}
++	want := `{
++  "summary": {
++    "invoices": 2,
++    "errors": 1,
++    "warnings": 1,
++    "skipped": 1
++  },
++  "problems": [
++    {
++      "severity": "error",
++      "file": "b.inv",
++      "line": 4,
++      "rule": "total",
++      "message": "wrong"
++    },
++    {
++      "severity": "warning",
++      "file": "a.inv",
++      "line": 0,
++      "rule": "missing",
++      "message": "no <customer>"
++    }
++  ],
++  "skipped": [
++    {
++      "file": "x\u001b.txt",
++      "reason": "a folder"
++    }
++  ]
++}
++`
++	if out.String() != want {
++		t.Fatalf("JSON:\n%s\nwant:\n%s", out.String(), want)
++	}
++}
++
++func TestWriteJSONWritesEmptyLists(t *testing.T) {
++	var out bytes.Buffer
++	if err := writeJSON(&out, domain.Report{}); err != nil {
++		t.Fatal(err)
++	}
++	for _, want := range []string{`"summary": {`, `"problems": []`, `"skipped": []`} {
++		if !bytes.Contains(out.Bytes(), []byte(want)) {
++			t.Errorf("no %s in:\n%s", want, out.String())
++		}
++	}
++}
++
++type closedPipe struct{}
++
++func (closedPipe) Write([]byte) (int, error) { return 0, errors.New("closed pipe") }
++
++func TestWriteTextReturnsWriteErrors(t *testing.T) {
++	if err := WriteText(closedPipe{}, sample); err == nil {
++		t.Error("WriteText did not fail")
++	}
++}
++
++func TestEscapeControl(t *testing.T) {
++	for text, want := range map[string]string{
++		"":                  "",
++		"Bäckerei 1.inv":    "Bäckerei 1.inv",
++		`a\b'c".inv`:        `a\b'c".inv`,
++		"a\x1b[31mb.inv":    `a\x1b[31mb.inv`,
++		"two\nlines\t\x7f":  `two\nlines\t\x7f`,
++		"not \xff UTF-8 é":  `not \xff UTF-8 é`,
++		"kept \ufffd as is": "kept \ufffd as is",
++	} {
++		if got := escapeControl(text); got != want {
++			t.Errorf("escapeControl(%q) = %q, want %q", text, got, want)
++		}
++	}
++}
+diff --git a/internal/adapter/report/save.go b/internal/adapter/report/save.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/report/save.go
+@@ -0,0 +1,34 @@
++package report
++
++import (
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"path/filepath"
++)
++
++// SaveReport puts what write produces into the file at path. Readers see the
++// earlier file or the complete new one. After an error the earlier file is still
++// there and nothing else is left behind.
++func SaveReport(path string, write func(io.Writer) error) error {
++	temp, err := os.CreateTemp(filepath.Dir(path), ".ledgerline-*")
++	if err != nil {
++		return fmt.Errorf("save the report: %w", err)
++	}
++	err = write(temp)
++	if err == nil {
++		err = temp.Chmod(0o644)
++	}
++	if err == nil {
++		err = temp.Sync()
++	}
++	err = errors.Join(err, temp.Close())
++	if err == nil {
++		err = os.Rename(temp.Name(), path)
++	}
++	if err != nil {
++		return fmt.Errorf("save the report: %w", errors.Join(err, os.Remove(temp.Name())))
++	}
++	return nil
++}
+diff --git a/internal/adapter/report/save_test.go b/internal/adapter/report/save_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/report/save_test.go
+@@ -0,0 +1,54 @@
++package report
++
++import (
++	"errors"
++	"io"
++	"os"
++	"path/filepath"
++	"testing"
++)
++
++func writes(text string, err error) func(io.Writer) error {
++	return func(w io.Writer) error {
++		_, writeErr := io.WriteString(w, text)
++		return errors.Join(writeErr, err)
++	}
++}
++
++func checkOnlyFile(t *testing.T, path, want string) {
++	t.Helper()
++	if got, err := os.ReadFile(path); err != nil || string(got) != want {
++		t.Errorf("saved %q, %v; want %q", got, err, want)
++	}
++	if entries, err := os.ReadDir(filepath.Dir(path)); err != nil || len(entries) != 1 {
++		t.Errorf("files left behind: %v, %v", entries, err)
++	}
++}
++
++func TestSaveReport(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "report.txt")
++	for _, text := range []string{"a long first report\n", "second\n"} {
++		if err := SaveReport(path, writes(text, nil)); err != nil {
++			t.Fatal(err)
++		}
++		checkOnlyFile(t, path, text)
++	}
++	broken := errors.New("broken")
++	if err := SaveReport(path, writes("half", broken)); !errors.Is(err, broken) {
++		t.Errorf("SaveReport() = %v, want %v", err, broken)
++	}
++	checkOnlyFile(t, path, "second\n")
++}
++
++func TestSaveReportDoesNotReplaceAFolder(t *testing.T) {
++	dir := t.TempDir()
++	if err := os.MkdirAll(filepath.Join(dir, "taken", "x"), 0o700); err != nil {
++		t.Fatal(err)
++	}
++	if err := SaveReport(filepath.Join(dir, "taken"), writes("text", nil)); err == nil {
++		t.Error("a folder was replaced")
++	}
++	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
++		t.Errorf("files left behind: %v, %v", entries, err)
++	}
++}
+diff --git a/internal/adapter/report/text.go b/internal/adapter/report/text.go
+--- a/internal/adapter/report/text.go
++++ b/internal/adapter/report/text.go
+@@ -1,4 +1,4 @@
+-// Package report writes the findings of an audit.
++// Package report writes the report of an audit.
+ package report
+ 
+ import (
+@@ -11,16 +11,17 @@ import (
+ 
+ // WriteText writes one line for each problem and skipped file, and a last line
+ // with the counts.
+-func WriteText(w io.Writer, findings domain.Findings) error {
++func WriteText(w io.Writer, report domain.Report) error {
+ 	var text bytes.Buffer
+-	for _, problem := range findings.Problems {
++	for _, problem := range report.Problems {
+ 		fmt.Fprintf(&text, "%s: %s: %s: %s\n", position(problem), problem.Severity, problem.Rule, problem.Message)
+ 	}
+-	for _, skipped := range findings.Skipped {
++	for _, skipped := range report.Skipped {
+ 		fmt.Fprintf(&text, "%s: skipped: %s\n", skipped.File, skipped.Reason)
+ 	}
+-	fmt.Fprintf(&text, "invoices: %d, errors: %d, warnings: %d, skipped: %d\n", findings.Invoices,
+-		findings.Count(domain.SeverityError), findings.Count(domain.SeverityWarning), len(findings.Skipped))
++	summary := report.Summary
++	fmt.Fprintf(&text, "invoices: %d, errors: %d, warnings: %d, skipped: %d\n",
++		summary.Invoices, summary.Errors, summary.Warnings, summary.Skipped)
+ 	_, err := w.Write(text.Bytes())
+ 	return err
+ }
+diff --git a/internal/app/audit.go b/internal/app/audit.go
+--- a/internal/app/audit.go
++++ b/internal/app/audit.go
+@@ -1,6 +1,7 @@
+ package app
+ 
+ import (
++	"errors"
+ 	"fmt"
+ 
+ 	"example.com/ledgerline/internal/domain"
+@@ -33,3 +34,23 @@ func (a *Auditor) Audit(folder string) (domain.Findings, error) {
+ 	problems = append(problems, domain.CheckNumbers(invoices)...)
+ 	return domain.Findings{Invoices: len(invoices), Problems: problems, Skipped: skipped}, nil
+ }
++
++// AuditAll audits several folders and returns their findings as one, in the
++// order of the folders.
++func AuditAll(source InvoiceSource, folders []string) (domain.Findings, error) {
++	if source == nil {
++		return domain.Findings{}, errors.New("no source of invoices")
++	}
++	auditor := NewAuditor(source)
++	var all domain.Findings
++	for _, folder := range folders {
++		found, err := auditor.Audit(folder)
++		if err != nil {
++			return domain.Findings{}, fmt.Errorf("%s: %w", folder, err)
++		}
++		all.Invoices += found.Invoices
++		all.Problems = append(all.Problems, found.Problems...)
++		all.Skipped = append(all.Skipped, found.Skipped...)
++	}
++	return all, nil
++}
+diff --git a/internal/app/audit_test.go b/internal/app/audit_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/audit_test.go
+@@ -0,0 +1,34 @@
++package app
++
++import (
++	"errors"
++	"testing"
++
++	"example.com/ledgerline/internal/domain"
++)
++
++type shelf map[string][]domain.Invoice
++
++var errNoFolder = errors.New("no such folder")
++
++func (s shelf) ReadFolder(path string) ([]domain.Invoice, []domain.Problem, []domain.Skipped, error) {
++	invoices, known := s[path]
++	if !known {
++		return nil, nil, nil, errNoFolder
++	}
++	return invoices, nil, []domain.Skipped{{File: path + "/notes.txt", Reason: "not an invoice"}}, nil
++}
++
++func TestAuditAllAddsUp(t *testing.T) {
++	source := shelf{"may": {{File: "may/1.inv"}, {File: "may/2.inv"}}, "june": {{File: "june/1.inv"}}}
++	found, err := AuditAll(source, []string{"may", "june"})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if found.Invoices != 3 || len(found.Skipped) != 2 || found.Skipped[0].File != "may/notes.txt" {
++		t.Errorf("AuditAll() = %+v", found)
++	}
++	if _, err := AuditAll(source, []string{"may", "july"}); !errors.Is(err, errNoFolder) {
++		t.Errorf("a folder that is not there: %v", err)
++	}
++}
+diff --git a/internal/domain/report.go b/internal/domain/report.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/report.go
+@@ -0,0 +1,69 @@
++package domain
++
++import (
++	"cmp"
++	"slices"
++)
++
++// Summary counts what a report contains.
++type Summary struct {
++	Invoices int
++	Errors   int
++	Warnings int
++	Skipped  int
++}
++
++// Report is what the writers show. Its lists are sorted and never nil.
++type Report struct {
++	Summary  Summary
++	Problems []Problem
++	Skipped  []Skipped
++}
++
++// Summarise turns findings into a report. The same findings give the same report
++// in whatever order they were found.
++func Summarise(findings Findings) Report {
++	skipped := make([]Skipped, len(findings.Skipped))
++	copy(skipped, findings.Skipped)
++	slices.SortFunc(skipped, func(a, b Skipped) int {
++		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Reason, b.Reason))
++	})
++	return Report{
++		Summary: Summary{
++			Invoices: findings.Invoices,
++			Errors:   findings.Count(SeverityError),
++			Warnings: findings.Count(SeverityWarning),
++			Skipped:  len(skipped),
++		},
++		Problems: sortProblems(findings.Problems),
++		Skipped:  skipped,
++	}
++}
++
++// sortProblems returns a sorted copy: errors before warnings, then by file and
++// line. Rule and message settle the order of problems on the same line.
++func sortProblems(problems []Problem) []Problem {
++	sorted := make([]Problem, len(problems))
++	copy(sorted, problems)
++	slices.SortFunc(sorted, func(a, b Problem) int {
++		return cmp.Or(
++			cmp.Compare(a.Severity.rank(), b.Severity.rank()),
++			cmp.Compare(a.File, b.File),
++			cmp.Compare(a.Line, b.Line),
++			cmp.Compare(a.Rule, b.Rule),
++			cmp.Compare(a.Message, b.Message),
++		)
++	})
++	return sorted
++}
++
++func (s Severity) rank() int {
++	switch s {
++	case SeverityError:
++		return 0
++	case SeverityWarning:
++		return 1
++	default:
++		return 2
++	}
++}
+diff --git a/internal/domain/report_test.go b/internal/domain/report_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/report_test.go
+@@ -0,0 +1,39 @@
++package domain
++
++import (
++	"slices"
++	"testing"
++)
++
++func TestSummariseSortsACopy(t *testing.T) {
++	found := []Problem{
++		{SeverityWarning, "a.inv", 1, "quantity", "x"},
++		{SeverityError, "b.inv", 10, "total", "x"},
++		{SeverityError, "b.inv", 9, "syntax", "y"},
++		{SeverityError, "b.inv", 9, "syntax", "x"},
++		{SeverityError, "b.inv", 9, "duplicate", "z"},
++		{SeverityError, "a.inv", 12, "total", "x"},
++	}
++	want := []Problem{found[5], found[4], found[3], found[2], found[1], found[0]}
++	before := slices.Clone(found)
++
++	report := Summarise(Findings{Invoices: 2, Problems: found, Skipped: []Skipped{{"z", "r"}, {"y", "r"}}})
++	if !slices.Equal(report.Problems, want) {
++		t.Errorf("problems = %+v\nwant %+v", report.Problems, want)
++	}
++	if !slices.Equal(found, before) {
++		t.Errorf("the findings were reordered: %+v", found)
++	}
++	if !slices.Equal(report.Skipped, []Skipped{{"y", "r"}, {"z", "r"}}) {
++		t.Errorf("skipped = %+v", report.Skipped)
++	}
++	if report.Summary != (Summary{Invoices: 2, Errors: 5, Warnings: 1, Skipped: 2}) {
++		t.Errorf("summary = %+v", report.Summary)
++	}
++}
++
++func TestSummariseHasNoNilLists(t *testing.T) {
++	if report := Summarise(Findings{}); report.Problems == nil || report.Skipped == nil {
++		t.Fatalf("report = %#v", report)
++	}
++}

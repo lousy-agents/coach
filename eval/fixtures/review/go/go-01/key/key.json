@@ -1,0 +1,81 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [],
+  "problems": [
+    {
+      "id": "p1",
+      "class": "cognitive_complexity",
+      "group": "inside",
+      "language": "go",
+      "proof": "gocognit",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/domain/extfilter.go",
+          "symbol": "ExtFilter.Match",
+          "start_line": 34,
+          "end_line": 52
+        }
+      ],
+      "patch": "problems/1-cognitive_complexity.patch"
+    },
+    {
+      "id": "p2",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p2.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/app/merge.go",
+          "symbol": "mergePages",
+          "start_line": 13,
+          "end_line": 30
+        }
+      ],
+      "patch": "problems/2-parameter_mutation.patch",
+      "proof_command": "sh tests/proof.sh p2 internal/app"
+    },
+    {
+      "id": "p3",
+      "class": "wrong_boundary_condition_or_argument",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p3.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/domain/budget.go",
+          "symbol": "Budget.Add",
+          "start_line": 29,
+          "end_line": 48
+        }
+      ],
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/domain"
+    },
+    {
+      "id": "p4",
+      "class": "unreleased_resource",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p4.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/adapter/store/page.go",
+          "symbol": "Client.Page",
+          "start_line": 26,
+          "end_line": 52
+        }
+      ],
+      "patch": "problems/4-unreleased_resource.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/adapter/store"
+    }
+  ]
+}

@@ -1,0 +1,340 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -4,6 +4,7 @@ Keeps the stock list of a wine cellar in one JSON file.
+ 
+     cellar [--file cellar.json] stock [--shelf RED]
+     cellar [--file cellar.json] take [--count 2] RED-0001
++    cellar [--file cellar.json] import [--dry-run] note.csv
+ 
+ The part of a SKU before the dash names the shelf the wine lies on. The stock
+ file holds the shelves with their limits, and the wines:
+@@ -13,5 +14,9 @@ file holds the shelves with their limits, and the wines:
+       "wines": [{"sku": "RED-0001", "name": "Barolo", "vintage": "2016", "count": 4}]
+     }
+ 
++A delivery note is a CSV file with the columns `sku,name,vintage,count`. It is
++imported as a whole or not at all, and the first import of a day keeps a copy
++of the old stock beside it, such as `cellar-2026-03-14.json`.
++
+ Exit codes: 0 done, 1 the cellar refused the change, 2 wrong usage or a file
+ that cannot be read or written.
+diff --git a/cmd/cellar/commands.go b/cmd/cellar/commands.go
+--- a/cmd/cellar/commands.go
++++ b/cmd/cellar/commands.go
+@@ -9,9 +9,10 @@ import (
+ )
+ 
+ type commands struct {
+-	cellar *app.Cellar
+-	stdout io.Writer
+-	stderr io.Writer
++	cellar   *app.Cellar
++	importer *app.Importer
++	stdout   io.Writer
++	stderr   io.Writer
+ }
+ 
+ func (c commands) dispatch(name string, args []string) error {
+@@ -20,6 +21,8 @@ func (c commands) dispatch(name string, args []string) error {
+ 		return c.stock(args)
+ 	case "take":
+ 		return c.take(args)
++	case "import":
++		return c.importNote(args)
+ 	default:
+ 		return fmt.Errorf("%w: unknown command %q", errUsage, name)
+ 	}
+@@ -66,3 +69,20 @@ func (c commands) take(args []string) error {
+ 	_, err = fmt.Fprintf(c.stdout, "%s: %d left\n", wine.SKU, wine.Count)
+ 	return err
+ }
++
++func (c commands) importNote(args []string) error {
++	flags := flag.NewFlagSet("import", flag.ContinueOnError)
++	dryRun := flags.Bool("dry-run", false, "print what would change and write nothing")
++	if err := c.parse(flags, args, 1); err != nil {
++		return err
++	}
++	add := c.importer.Import
++	if *dryRun {
++		add = c.importer.Preview
++	}
++	changes, err := add(flags.Arg(0))
++	if err != nil {
++		return err
++	}
++	return printChanges(c.stdout, changes)
++}
+diff --git a/cmd/cellar/import_test.go b/cmd/cellar/import_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/cellar/import_test.go
+@@ -0,0 +1,50 @@
++package main
++
++import (
++	"bytes"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++func importBody(t *testing.T, stock, body string, flags ...string) (int, string, string) {
++	t.Helper()
++	note := filepath.Join(t.TempDir(), "note.csv")
++	if err := os.WriteFile(note, []byte(body), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	args := append([]string{"--file", stock, "import"}, flags...)
++	var out, errOut bytes.Buffer
++	code := run(append(args, note), &out, &errOut)
++	return code, out.String(), errOut.String()
++}
++
++func TestImportPrintsChanges(t *testing.T) {
++	const body = "sku,name,vintage,count\nWHITE-0002,Sancerre,,4\nRED-0001,Barolo,2016,8\n"
++	const want = "RED-0001: 4 -> 12\nWHITE-0002: 0 -> 4\n"
++	path := writeStock(t)
++	for _, flags := range [][]string{{"--dry-run"}, nil} {
++		code, out, errOut := importBody(t, path, body, flags...)
++		if code != exitOK || out != want {
++			t.Errorf("import %v = %d, %q, %q", flags, code, out, errOut)
++		}
++	}
++	if code, _, errOut := importBody(t, path, body); code != exitRefused || !strings.Contains(errOut, "line 2") {
++		t.Errorf("import on full shelves = %d, %q", code, errOut)
++	}
++}
++
++func TestImportExitCodes(t *testing.T) {
++	path := writeStock(t)
++	if code, _, _ := importBody(t, path, "sku,name\n"); code != exitTrouble {
++		t.Errorf("wrong columns: exit %d", code)
++	}
++	if code, _, _ := importBody(t, path, "sku,name,vintage,count\nRED-0001\n"); code != exitRefused {
++		t.Errorf("short row: exit %d", code)
++	}
++	after, err := os.ReadFile(path)
++	if err != nil || string(after) != sampleStock {
++		t.Errorf("the stock changed (%v)", err)
++	}
++}
+diff --git a/cmd/cellar/main.go b/cmd/cellar/main.go
+--- a/cmd/cellar/main.go
++++ b/cmd/cellar/main.go
+@@ -7,7 +7,9 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"os"
++	"time"
+ 
++	"example.com/cellar/internal/adapter/notecsv"
+ 	"example.com/cellar/internal/adapter/stockfile"
+ 	"example.com/cellar/internal/app"
+ 	"example.com/cellar/internal/domain"
+@@ -24,6 +26,8 @@ const usage = `usage: cellar [--file cellar.json] <command>
+ commands:
+   stock [--shelf CODE]      print the wines
+   take [--count N] <sku>    take bottles out
++  import [--dry-run] <file.csv>
++                            add a delivery note to the stock
+ `
+ 
+ var errUsage = errors.New("wrong usage")
+@@ -48,10 +52,12 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		return exitTrouble
+ 	}
+ 
++	stock := stockfile.New(*path)
+ 	c := commands{
+-		cellar: app.NewCellar(stockfile.New(*path)),
+-		stdout: stdout,
+-		stderr: stderr,
++		cellar:   app.NewCellar(stock),
++		importer: app.NewImporter(notecsv.Reader{}, stock, time.Now),
++		stdout:   stdout,
++		stderr:   stderr,
+ 	}
+ 	err := c.dispatch(flags.Arg(0), flags.Args()[1:])
+ 	if err != nil {
+@@ -61,12 +67,14 @@ func run(args []string, stdout, stderr io.Writer) int {
+ }
+ 
+ func exitCode(err error) int {
++	var wrongRow *domain.RowError
+ 	switch {
+ 	case err == nil:
+ 		return exitOK
+ 	case errors.Is(err, domain.ErrUnknownWine),
+ 		errors.Is(err, domain.ErrNotEnoughBottles),
+-		errors.Is(err, domain.ErrUnknownShelf):
++		errors.Is(err, domain.ErrUnknownShelf),
++		errors.As(err, &wrongRow):
+ 		return exitRefused
+ 	default:
+ 		return exitTrouble
+diff --git a/cmd/cellar/print.go b/cmd/cellar/print.go
+--- a/cmd/cellar/print.go
++++ b/cmd/cellar/print.go
+@@ -16,3 +16,13 @@ func printWines(w io.Writer, wines []domain.Wine) error {
+ 	}
+ 	return table.Flush()
+ }
++
++func printChanges(w io.Writer, changes []domain.Change) error {
++	for _, change := range changes {
++		_, err := fmt.Fprintf(w, "%s: %d -> %d\n", change.Wine.SKU, change.Before, change.Wine.Count)
++		if err != nil {
++			return err
++		}
++	}
++	return nil
++}
+diff --git a/internal/app/importer.go b/internal/app/importer.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/importer.go
+@@ -0,0 +1,66 @@
++package app
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"time"
++
++	"example.com/cellar/internal/domain"
++)
++
++// NoteReader reads the rows of a delivery note.
++type NoteReader interface {
++	ReadNote(path string) ([]domain.NoteRow, error)
++}
++
++// BackupStore is a StockStore that can also keep a dated copy of the stock.
++type BackupStore interface {
++	StockStore
++	Backup(day time.Time) (string, error)
++}
++
++// Importer adds delivery notes to the stock.
++type Importer struct {
++	notes NoteReader
++	store BackupStore
++	now   func() time.Time
++}
++
++func NewImporter(notes NoteReader, store BackupStore, now func() time.Time) *Importer {
++	return &Importer{notes: notes, store: store, now: now}
++}
++
++// Preview returns what the note would change.
++func (im *Importer) Preview(path string) ([]domain.Change, error) {
++	_, changes, err := im.merge(path)
++	return changes, err
++}
++
++// Import adds the whole note to the stock, or nothing of it.
++func (im *Importer) Import(path string) ([]domain.Change, error) {
++	merged, changes, err := im.merge(path)
++	if err != nil || len(changes) == 0 {
++		return nil, err
++	}
++	// The first backup of a day shows the stock as the day began, so it stays.
++	if _, err := im.store.Backup(im.now()); err != nil && !errors.Is(err, fs.ErrExist) {
++		return nil, err
++	}
++	if err := im.store.Save(merged); err != nil {
++		return nil, fmt.Errorf("keep the new stock: %w", err)
++	}
++	return changes, nil
++}
++
++func (im *Importer) merge(path string) (domain.Stock, []domain.Change, error) {
++	rows, err := im.notes.ReadNote(path)
++	if err != nil {
++		return domain.Stock{}, nil, err
++	}
++	stock, err := im.store.Load()
++	if err != nil {
++		return domain.Stock{}, nil, err
++	}
++	return domain.MergeStock(stock, rows)
++}
+diff --git a/internal/app/importer_test.go b/internal/app/importer_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/importer_test.go
+@@ -0,0 +1,70 @@
++package app
++
++import (
++	"errors"
++	"io/fs"
++	"testing"
++	"time"
++
++	"example.com/cellar/internal/domain"
++)
++
++type fixedNote []domain.NoteRow
++
++func (n fixedNote) ReadNote(string) ([]domain.NoteRow, error) { return n, nil }
++
++type backupStore struct {
++	*memoryStore
++	backups   int
++	backupErr error
++}
++
++func (b *backupStore) Backup(time.Time) (string, error) {
++	if b.backupErr != nil {
++		return "", b.backupErr
++	}
++	b.backups++
++	return "copy", nil
++}
++
++func chinon(count int) fixedNote {
++	return fixedNote{{Line: 2, Wine: domain.Wine{SKU: "RED-1", Name: "Chinon", Vintage: "2020", Count: count}}}
++}
++
++func TestImport(t *testing.T) {
++	for _, tc := range []struct {
++		name         string
++		note         fixedNote
++		backupErr    error
++		saves, count int
++		fails        bool
++	}{
++		{name: "fills the shelf", note: chinon(4), saves: 1, count: 10},
++		{name: "one too many", note: chinon(5), count: 6, fails: true},
++		{name: "empty note", count: 6},
++		{name: "day has a backup", note: chinon(1), backupErr: fs.ErrExist, saves: 1, count: 7},
++		{name: "backup fails", note: chinon(1), backupErr: errors.New("disk full"), count: 6, fails: true},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			store := &backupStore{memoryStore: twoShelves(), backupErr: tc.backupErr}
++			_, err := NewImporter(tc.note, store, time.Now).Import("note.csv")
++			if (err != nil) != tc.fails {
++				t.Errorf("error = %v", err)
++			}
++			if got := store.stock.Wines[1].Count; store.saves != tc.saves || got != tc.count {
++				t.Errorf("%d saves and a count of %d, want %d and %d", store.saves, got, tc.saves, tc.count)
++			}
++		})
++	}
++}
++
++func TestPreviewWritesNothing(t *testing.T) {
++	store := &backupStore{memoryStore: twoShelves()}
++	changes, err := NewImporter(chinon(2), store, time.Now).Preview("note.csv")
++	if err != nil || len(changes) != 1 || changes[0].Before != 6 || changes[0].Wine.Count != 8 {
++		t.Errorf("Preview = %v, %v", changes, err)
++	}
++	if store.saves != 0 || store.backups != 0 {
++		t.Errorf("%d saves and %d backups", store.saves, store.backups)
++	}
++}

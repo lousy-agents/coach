@@ -1,0 +1,730 @@
+diff --git a/internal/adapter/notecsv/reader.go b/internal/adapter/notecsv/reader.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/notecsv/reader.go
+@@ -0,0 +1,90 @@
++// Package notecsv reads delivery notes from CSV files.
++package notecsv
++
++import (
++	"encoding/csv"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"slices"
++	"strings"
++
++	"example.com/cellar/internal/domain"
++)
++
++const byteOrderMark = "\ufeff"
++
++// Reader opens delivery notes.
++type Reader struct{}
++
++// ReadNote returns the rows of the note at path. When rows are wrong, the error
++// holds a *domain.RowError for each of them; any other error means that the
++// file is not a delivery note at all.
++func (Reader) ReadNote(path string) ([]domain.NoteRow, error) {
++	file, err := os.Open(path)
++	if err != nil {
++		return nil, fmt.Errorf("read note: %w", err)
++	}
++	defer file.Close()
++
++	records := csv.NewReader(file)
++	records.FieldsPerRecord = -1 // a row of the wrong length gets its own message
++	if err := readHeader(records); err != nil {
++		return nil, fmt.Errorf("note %s: %w", path, err)
++	}
++	var rows []domain.NoteRow
++	var wrong []error
++	for {
++		row, err := readRow(records)
++		if errors.Is(err, io.EOF) {
++			break
++		}
++		var mistake *domain.RowError
++		if err != nil && !errors.As(err, &mistake) {
++			return nil, fmt.Errorf("note %s: %w", path, err)
++		}
++		if err != nil {
++			wrong = append(wrong, err)
++			continue
++		}
++		rows = append(rows, row)
++	}
++	if len(wrong) > 0 {
++		return nil, errors.Join(wrong...)
++	}
++	return rows, nil
++}
++
++func readHeader(records *csv.Reader) error {
++	header, err := records.Read()
++	if errors.Is(err, io.EOF) {
++		return errors.New("the file is empty")
++	}
++	if err != nil {
++		return err
++	}
++	columns := make([]string, 0, len(header))
++	for _, name := range header {
++		// Spreadsheets like to put a byte order mark before the first column.
++		name = strings.TrimPrefix(name, byteOrderMark)
++		columns = append(columns, strings.ToLower(strings.TrimSpace(name)))
++	}
++	if !slices.Equal(columns, domain.NoteColumns[:]) {
++		return fmt.Errorf("the columns are %q, want %q", columns, domain.NoteColumns)
++	}
++	return nil
++}
++
++func readRow(records *csv.Reader) (domain.NoteRow, error) {
++	fields, err := records.Read()
++	var syntax *csv.ParseError
++	if errors.As(err, &syntax) {
++		return domain.NoteRow{}, &domain.RowError{Line: syntax.StartLine, Err: syntax.Err}
++	}
++	if err != nil {
++		return domain.NoteRow{}, err
++	}
++	line, _ := records.FieldPos(0)
++	return domain.ParseRow(line, fields)
++}
+diff --git a/internal/adapter/notecsv/reader_test.go b/internal/adapter/notecsv/reader_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/notecsv/reader_test.go
+@@ -0,0 +1,67 @@
++package notecsv
++
++import (
++	"errors"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"example.com/cellar/internal/domain"
++)
++
++func note(t *testing.T, body string) string {
++	t.Helper()
++	path := filepath.Join(t.TempDir(), "note.csv")
++	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	return path
++}
++
++func TestReadNoteKeepsLineNumbers(t *testing.T) {
++	path := note(t, "\ufeffsku,name,vintage,count\r\nRED-1,\"Barolo, Riserva\",2016,2\r\n\r\nRED-2,Rioja,,1\r\n")
++	rows, err := Reader{}.ReadNote(path)
++	if err != nil || len(rows) != 2 {
++		t.Fatalf("ReadNote = %v, %v", rows, err)
++	}
++	if rows[0].Wine.Name != "Barolo, Riserva" || rows[0].Line != 2 {
++		t.Errorf("first row = %v", rows[0])
++	}
++	if rows[1].Line != 4 || rows[1].Wine.Vintage != "NV" {
++		t.Errorf("second row = %v", rows[1])
++	}
++}
++
++func TestReadNoteReportsEveryWrongRow(t *testing.T) {
++	path := note(t, "sku,name,vintage,count\nRED-1,Barolo,2016,none\nRED-2,Rioja,2018,1\nRED-3,Chi\"anti,2019,1\nRED-4\n")
++	rows, err := Reader{}.ReadNote(path)
++	var wrong *domain.RowError
++	if rows != nil || !errors.As(err, &wrong) {
++		t.Fatalf("ReadNote = %v, %v", rows, err)
++	}
++	for _, line := range []string{"line 2:", "line 4:", "line 5:"} {
++		if !strings.Contains(err.Error(), line) {
++			t.Errorf("%q is missing in %q", line, err)
++		}
++	}
++	if strings.Contains(err.Error(), "line 3:") {
++		t.Errorf("a good row is reported: %q", err)
++	}
++}
++
++func TestReadNoteThatIsNone(t *testing.T) {
++	var wrong *domain.RowError
++	for _, body := range []string{"", "RED-1,Barolo,2016,1\n", "sku,name,count,vintage\n", "sku,name,vintage\n"} {
++		if _, err := (Reader{}).ReadNote(note(t, body)); err == nil || errors.As(err, &wrong) {
++			t.Errorf("%q: error = %v", body, err)
++		}
++	}
++	if _, err := (Reader{}).ReadNote(filepath.Join(t.TempDir(), "none.csv")); !errors.Is(err, fs.ErrNotExist) {
++		t.Errorf("missing file: %v", err)
++	}
++	if _, err := (Reader{}).ReadNote(t.TempDir()); err == nil || errors.As(err, &wrong) {
++		t.Errorf("a folder: %v", err)
++	}
++}
+diff --git a/internal/adapter/stockfile/backup.go b/internal/adapter/stockfile/backup.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/stockfile/backup.go
+@@ -0,0 +1,37 @@
++package stockfile
++
++import (
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"path/filepath"
++	"strings"
++	"time"
++)
++
++// Backup copies the stock file to a file beside it that carries the day, such
++// as cellar-2026-03-14.json, and returns that name. A backup is never replaced:
++// when the day has one already, the error is fs.ErrExist.
++func (f StockFile) Backup(day time.Time) (string, error) {
++	src, err := os.Open(f.path)
++	if err != nil {
++		return "", fmt.Errorf("back up stock: %w", err)
++	}
++	defer src.Close()
++
++	ext := filepath.Ext(f.path)
++	target := strings.TrimSuffix(f.path, ext) + "-" + day.Format(time.DateOnly) + ext
++	dst, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
++	if err != nil {
++		return "", fmt.Errorf("back up stock: %w", err)
++	}
++	_, err = io.Copy(dst, src)
++	if err == nil {
++		err = dst.Sync()
++	}
++	if err := errors.Join(err, dst.Close()); err != nil {
++		return "", errors.Join(fmt.Errorf("back up stock: %w", err), os.Remove(target))
++	}
++	return target, nil
++}
+diff --git a/internal/adapter/stockfile/backup_test.go b/internal/adapter/stockfile/backup_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/stockfile/backup_test.go
+@@ -0,0 +1,82 @@
++package stockfile
++
++import (
++	"bytes"
++	"errors"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"testing"
++	"time"
++
++	"example.com/cellar/internal/domain"
++)
++
++var piDay = time.Date(2026, time.March, 14, 9, 30, 0, 0, time.UTC)
++
++func TestBackupCopiesOncePerDay(t *testing.T) {
++	dir := t.TempDir()
++	file := New(filepath.Join(dir, "cellar.json"))
++	if err := file.Save(portCellar()); err != nil {
++		t.Fatal(err)
++	}
++	name, err := file.Backup(piDay)
++	if err != nil || name != filepath.Join(dir, "cellar-2026-03-14.json") {
++		t.Fatalf("Backup() = %q, %v", name, err)
++	}
++	first, err := os.ReadFile(name)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	smaller := portCellar()
++	smaller.Wines = smaller.Wines[:1]
++	if err := file.Save(smaller); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := file.Backup(piDay.Add(time.Hour)); !errors.Is(err, fs.ErrExist) {
++		t.Errorf("second backup of the day: %v", err)
++	}
++	if again, err := os.ReadFile(name); err != nil || !bytes.Equal(again, first) {
++		t.Errorf("the first backup changed (%v)", err)
++	}
++	if _, err := file.Backup(piDay.AddDate(0, 0, 1)); err != nil {
++		t.Errorf("backup of the next day: %v", err)
++	}
++}
++
++func TestBackupWithoutStockLeavesNothing(t *testing.T) {
++	dir := t.TempDir()
++	if _, err := New(filepath.Join(dir, "cellar.json")).Backup(piDay); !errors.Is(err, fs.ErrNotExist) {
++		t.Errorf("error = %v", err)
++	}
++	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
++		t.Errorf("left behind: %v, %v", entries, err)
++	}
++}
++
++func TestSaveKeepsModeAndChecksFirst(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "cellar.json")
++	file := New(path)
++	if err := file.Save(portCellar()); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.Chmod(path, 0o640); err != nil {
++		t.Fatal(err)
++	}
++	if err := file.Save(portCellar()); err != nil {
++		t.Fatal(err)
++	}
++	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o640 {
++		t.Errorf("mode after Save: %v, %v", info.Mode(), err)
++	}
++
++	bad := portCellar()
++	bad.Wines = append(bad.Wines, domain.Wine{SKU: "GIN-1", Count: 1})
++	if err := file.Save(bad); !errors.Is(err, domain.ErrUnknownShelf) {
++		t.Errorf("inconsistent stock: %v", err)
++	}
++	if got, err := file.Load(); err != nil || len(got.Wines) != 2 {
++		t.Errorf("stock after a refused Save: %v, %v", got, err)
++	}
++}
+diff --git a/internal/adapter/stockfile/save.go b/internal/adapter/stockfile/save.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/stockfile/save.go
+@@ -0,0 +1,61 @@
++package stockfile
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++
++	"example.com/cellar/internal/domain"
++)
++
++const newFileMode fs.FileMode = 0o644
++
++// Save replaces the file in one step and keeps its permissions, so a reader
++// sees the old stock or the new one and never a part of it.
++func (f StockFile) Save(stock domain.Stock) error {
++	if err := stock.Validate(); err != nil {
++		return fmt.Errorf("save stock: %w", err)
++	}
++	body, err := encode(stock)
++	if err != nil {
++		return err
++	}
++	mode := newFileMode
++	info, err := os.Stat(f.path)
++	switch {
++	case err == nil:
++		mode = info.Mode().Perm()
++	case !errors.Is(err, fs.ErrNotExist):
++		return fmt.Errorf("save stock: %w", err)
++	}
++
++	tmp, err := writeTemp(filepath.Dir(f.path), body, mode)
++	if err != nil {
++		return fmt.Errorf("save stock: %w", err)
++	}
++	if err := os.Rename(tmp, f.path); err != nil {
++		return errors.Join(fmt.Errorf("save stock: %w", err), os.Remove(tmp))
++	}
++	return nil
++}
++
++// writeTemp puts body on disk under a passing name in dir and returns that name.
++func writeTemp(dir string, body []byte, mode fs.FileMode) (string, error) {
++	tmp, err := os.CreateTemp(dir, ".stock-*")
++	if err != nil {
++		return "", err
++	}
++	_, err = tmp.Write(body)
++	if err == nil {
++		err = tmp.Chmod(mode)
++	}
++	if err == nil {
++		err = tmp.Sync()
++	}
++	if err := errors.Join(err, tmp.Close()); err != nil {
++		return "", errors.Join(err, os.Remove(tmp.Name()))
++	}
++	return tmp.Name(), nil
++}
+diff --git a/internal/adapter/stockfile/stockfile.go b/internal/adapter/stockfile/stockfile.go
+--- a/internal/adapter/stockfile/stockfile.go
++++ b/internal/adapter/stockfile/stockfile.go
+@@ -1,10 +1,8 @@
+ package stockfile
+ 
+ import (
+-	"errors"
+ 	"fmt"
+ 	"os"
+-	"path/filepath"
+ 
+ 	"example.com/cellar/internal/domain"
+ )
+@@ -31,23 +29,3 @@ func (f StockFile) Load() (domain.Stock, error) {
+ 	}
+ 	return stock, nil
+ }
+-
+-// Save replaces the file in one step.
+-func (f StockFile) Save(stock domain.Stock) error {
+-	body, err := encode(stock)
+-	if err != nil {
+-		return err
+-	}
+-	tmp, err := os.CreateTemp(filepath.Dir(f.path), ".stock-*")
+-	if err != nil {
+-		return fmt.Errorf("save stock: %w", err)
+-	}
+-	_, writeErr := tmp.Write(body)
+-	if err := errors.Join(writeErr, tmp.Close()); err != nil {
+-		return errors.Join(fmt.Errorf("save stock: %w", err), os.Remove(tmp.Name()))
+-	}
+-	if err := os.Rename(tmp.Name(), f.path); err != nil {
+-		return errors.Join(fmt.Errorf("save stock: %w", err), os.Remove(tmp.Name()))
+-	}
+-	return nil
+-}
+diff --git a/internal/domain/merge.go b/internal/domain/merge.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/merge.go
+@@ -0,0 +1,76 @@
++package domain
++
++import (
++	"cmp"
++	"errors"
++	"fmt"
++	"slices"
++)
++
++// Change is what a delivery does to one wine.
++type Change struct {
++	Wine   Wine // as it is after the delivery
++	Before int
++}
++
++// MergeStock adds the rows of a note to the stock and lists the changed wines
++// by SKU. When a row does not go with the stock, the error holds a *RowError
++// for each such row and there is no new stock.
++func MergeStock(stock Stock, rows []NoteRow) (Stock, []Change, error) {
++	merged := Stock{Shelves: slices.Clone(stock.Shelves), Wines: slices.Clone(stock.Wines)}
++	changes := make(map[string]Change)
++	var wrong []error
++	for _, row := range rows {
++		i, err := place(merged, row.Wine)
++		if err != nil {
++			wrong = append(wrong, &RowError{Line: row.Line, Err: err})
++			continue
++		}
++		if i == len(merged.Wines) {
++			added := row.Wine
++			added.Count = 0
++			merged.Wines = append(merged.Wines, added)
++		}
++		change, again := changes[row.Wine.SKU]
++		if !again {
++			change.Before = merged.Wines[i].Count
++		}
++		merged.Wines[i].Count += row.Wine.Count
++		change.Wine = merged.Wines[i]
++		changes[row.Wine.SKU] = change
++	}
++	if len(wrong) > 0 {
++		return Stock{}, nil, errors.Join(wrong...)
++	}
++	list := make([]Change, 0, len(changes))
++	for _, change := range changes {
++		list = append(list, change)
++	}
++	slices.SortFunc(list, func(a, b Change) int { return cmp.Compare(a.Wine.SKU, b.Wine.SKU) })
++	return merged, list, nil
++}
++
++// place finds where a delivered wine goes in the list; a new one goes to the end.
++func place(stock Stock, delivered Wine) (int, error) {
++	code, err := ShelfCode(delivered.SKU)
++	if err != nil {
++		return 0, err
++	}
++	shelf, err := stock.Shelf(code)
++	if err != nil {
++		return 0, err
++	}
++	if err := shelf.Fits(stock.Wines, delivered.Count); err != nil {
++		return 0, err
++	}
++	i := slices.IndexFunc(stock.Wines, func(w Wine) bool { return w.SKU == delivered.SKU })
++	if i < 0 {
++		return len(stock.Wines), nil
++	}
++	known := stock.Wines[i]
++	if known.Name != delivered.Name || known.Vintage != delivered.Vintage {
++		return 0, fmt.Errorf("%s is %s %s, not %s %s",
++			known.SKU, known.Name, known.Vintage, delivered.Name, delivered.Vintage)
++	}
++	return i, nil
++}
+diff --git a/internal/domain/merge_test.go b/internal/domain/merge_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/merge_test.go
+@@ -0,0 +1,79 @@
++package domain
++
++import (
++	"errors"
++	"reflect"
++	"slices"
++	"testing"
++)
++
++func TestFitsUpToTheLimit(t *testing.T) {
++	stock := smallCellar()
++	red, err := stock.Shelf("RED") // holds 7 of 12
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := red.Fits(stock.Wines, 5); err != nil {
++		t.Errorf("filling the shelf: %v", err)
++	}
++	var full *ShelfFullError
++	if red.Fits(stock.Wines, -1) == nil {
++		t.Error("a negative number of bottles fits")
++	}
++	red.Limit = 3
++	if err := red.Fits(stock.Wines, 0); err != nil {
++		t.Errorf("nothing on an overfull shelf: %v", err)
++	}
++	if err := red.Fits(stock.Wines, 1); !errors.As(err, &full) || full.Room != 0 {
++		t.Errorf("a bottle on an overfull shelf: %v", err)
++	}
++}
++
++func TestMergeStock(t *testing.T) {
++	stock := smallCellar()
++	delivered := []NoteRow{
++		{2, Wine{"WHITE-08", "Chablis", "2022", 1}},
++		{3, Wine{"RED-0001", "Barolo", "2016", 2}},
++		{4, Wine{"WHITE-08", "Chablis", "2022", 3}},
++	}
++	merged, changes, err := MergeStock(stock, delivered)
++	if err != nil {
++		t.Fatal(err)
++	}
++	want := []Change{
++		{Wine{"RED-0001", "Barolo", "2016", 6}, 4},
++		{Wine{"WHITE-08", "Chablis", "2022", 4}, 0},
++	}
++	if !slices.Equal(changes, want) {
++		t.Errorf("changes = %v, want %v", changes, want)
++	}
++	if len(merged.Wines) != 4 || merged.Wines[2].Count != 6 || merged.Wines[3].Count != 4 {
++		t.Errorf("merged = %v", merged.Wines)
++	}
++	if !reflect.DeepEqual(stock, smallCellar()) {
++		t.Errorf("the old stock changed: %v", stock)
++	}
++}
++
++func TestMergeStockNamesEachWrongRow(t *testing.T) {
++	_, _, err := MergeStock(smallCellar(), []NoteRow{
++		{2, Wine{"RED-0001", "Barolo", "2016", 5}},
++		{3, Wine{"RED-0003", "Chianti", "2019", 1}}, // the shelf is full now
++		{4, Wine{"GIN-1", "Dry", "NV", 1}},
++		{5, Wine{"WHITE-07", "Riesling", "2020", 1}},
++	})
++	joined, ok := err.(interface{ Unwrap() []error })
++	if !ok {
++		t.Fatalf("error = %v", err)
++	}
++	var lines []int
++	for _, e := range joined.Unwrap() {
++		var wrong *RowError
++		if errors.As(e, &wrong) {
++			lines = append(lines, wrong.Line)
++		}
++	}
++	if !slices.Equal(lines, []int{3, 4, 5}) {
++		t.Errorf("wrong lines = %v in %v", lines, err)
++	}
++}
+diff --git a/internal/domain/note.go b/internal/domain/note.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/note.go
+@@ -0,0 +1,66 @@
++package domain
++
++import (
++	"errors"
++	"fmt"
++	"strconv"
++	"strings"
++	"unicode"
++)
++
++// NoteColumns are the columns of a delivery note, in order.
++var NoteColumns = [...]string{"sku", "name", "vintage", "count"}
++
++// MaxDelivery is the largest count that one row of a note may carry.
++const MaxDelivery = 9999
++
++// NoteRow is one row of a delivery note. The count of Wine is what was delivered.
++type NoteRow struct {
++	Line int
++	Wine Wine
++}
++
++// RowError is a mistake in one row of a delivery note.
++type RowError struct {
++	Line int
++	Err  error
++}
++
++func (e *RowError) Error() string { return fmt.Sprintf("line %d: %v", e.Line, e.Err) }
++
++func (e *RowError) Unwrap() error { return e.Err }
++
++// ParseRow turns the fields of a row into a NoteRow. Its errors are *RowError.
++func ParseRow(line int, fields []string) (NoteRow, error) {
++	if len(fields) != len(NoteColumns) {
++		return NoteRow{}, &RowError{line, fmt.Errorf("%d fields, want %d", len(fields), len(NoteColumns))}
++	}
++	sku := strings.TrimSpace(fields[0])
++	if _, err := ShelfCode(sku); err != nil {
++		return NoteRow{}, &RowError{line, err}
++	}
++	name := strings.TrimSpace(fields[1])
++	if name == "" || strings.ContainsFunc(name, unicode.IsControl) {
++		return NoteRow{}, &RowError{line, fmt.Errorf("%q is not a name", name)}
++	}
++	vintage, err := parseVintage(strings.TrimSpace(fields[2]))
++	if err != nil {
++		return NoteRow{}, &RowError{line, err}
++	}
++	count, err := strconv.ParseUint(strings.TrimSpace(fields[3]), 10, 32)
++	if err != nil || count < 1 || count > MaxDelivery {
++		return NoteRow{}, &RowError{line, fmt.Errorf("count %q is not a number from 1 to %d", fields[3], MaxDelivery)}
++	}
++	return NoteRow{Line: line, Wine: Wine{SKU: sku, Name: name, Vintage: vintage, Count: int(count)}}, nil
++}
++
++func parseVintage(s string) (string, error) {
++	if s == "" || s == NoVintage {
++		return NoVintage, nil
++	}
++	year, err := strconv.ParseUint(s, 10, 16)
++	if err != nil || len(s) != 4 || year < 1800 {
++		return "", errors.New("vintage " + strconv.Quote(s) + " is neither a year nor " + NoVintage)
++	}
++	return s, nil
++}
+diff --git a/internal/domain/note_test.go b/internal/domain/note_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/note_test.go
+@@ -0,0 +1,41 @@
++package domain
++
++import (
++	"errors"
++	"testing"
++)
++
++func TestParseRow(t *testing.T) {
++	row, err := ParseRow(3, []string{" RED-0001", "Barolo ", "", "9999"})
++	want := NoteRow{Line: 3, Wine: Wine{SKU: "RED-0001", Name: "Barolo", Vintage: "NV", Count: 9999}}
++	if err != nil || row != want {
++		t.Errorf("ParseRow = %v, %v; want %v", row, err, want)
++	}
++	row, err = ParseRow(2, []string{"RED-0001", "Barolo", "2016", "1"})
++	if err != nil || row.Wine.Vintage != "2016" || row.Wine.Count != 1 {
++		t.Errorf("ParseRow = %v, %v", row, err)
++	}
++}
++
++func TestParseRowRejects(t *testing.T) {
++	for name, fields := range map[string][]string{
++		"too few fields": {"RED-1", "Barolo", "2016"},
++		"extra field":    {"RED-1", "Barolo", "2016", "1", ""},
++		"bad SKU":        {"RED", "Barolo", "2016", "1"},
++		"no name":        {"RED-1", " ", "2016", "1"},
++		"name in lines":  {"RED-1", "Bar\nolo", "2016", "1"},
++		"short year":     {"RED-1", "Barolo", "16", "1"},
++		"year in words":  {"RED-1", "Barolo", "last", "1"},
++		"no count":       {"RED-1", "Barolo", "2016", ""},
++		"zero":           {"RED-1", "Barolo", "2016", "0"},
++		"negative":       {"RED-1", "Barolo", "2016", "-2"},
++		"fraction":       {"RED-1", "Barolo", "2016", "1.5"},
++		"too many":       {"RED-1", "Barolo", "2016", "10000"},
++	} {
++		_, err := ParseRow(7, fields)
++		var wrong *RowError
++		if !errors.As(err, &wrong) || wrong.Line != 7 {
++			t.Errorf("%s: error = %v", name, err)
++		}
++	}
++}
+diff --git a/internal/domain/shelf.go b/internal/domain/shelf.go
+--- a/internal/domain/shelf.go
++++ b/internal/domain/shelf.go
+@@ -1,7 +1,44 @@
+ package domain
+ 
++import "fmt"
++
+ // Shelf is a place in the cellar with room for Limit bottles.
+ type Shelf struct {
+ 	Code  string
+ 	Limit int
+ }
++
++// Held counts the bottles that lie on the shelf.
++func (s Shelf) Held(wines []Wine) int {
++	held := 0
++	for _, w := range wines {
++		if code, err := ShelfCode(w.SKU); err == nil && code == s.Code {
++			held += w.Count
++		}
++	}
++	return held
++}
++
++// ShelfFullError says that bottles do not fit on a shelf.
++type ShelfFullError struct {
++	Shelf string
++	Room  int
++	Extra int
++}
++
++func (e *ShelfFullError) Error() string {
++	return fmt.Sprintf("shelf %s has room for %d more bottles, not for %d", e.Shelf, e.Room, e.Extra)
++}
++
++// Fits reports whether extra bottles can join the wines already on the shelf.
++// Filling it up to its limit is fine. The error for too many is a *ShelfFullError.
++func (s Shelf) Fits(wines []Wine, extra int) error {
++	if extra < 0 {
++		return fmt.Errorf("cannot put %d bottles on shelf %s", extra, s.Code)
++	}
++	room := s.Limit - s.Held(wines)
++	if extra == 0 || extra <= room {
++		return nil
++	}
++	return &ShelfFullError{Shelf: s.Code, Room: max(room, 0), Extra: extra}
++}

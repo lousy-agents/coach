@@ -1,0 +1,17 @@
+diff --git a/internal/adapter/store/page.go b/internal/adapter/store/page.go
+--- a/internal/adapter/store/page.go
++++ b/internal/adapter/store/page.go
+@@ -32,11 +32,11 @@ func (c *Client) Page(ctx context.Context, bucket, cursor string) (page domain.P
+ 	if err != nil {
+ 		return domain.Page{}, err
+ 	}
+-	defer func() { err = errors.Join(err, resp.Body.Close()) }()
+-
+ 	if err := statusError(resp); err != nil {
+ 		return domain.Page{}, err
+ 	}
++	defer func() { err = errors.Join(err, resp.Body.Close()) }()
++
+ 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes+1))
+ 	if err != nil {
+ 		return domain.Page{}, fmt.Errorf("read page: %w", err)

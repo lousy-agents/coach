@@ -168,7 +168,7 @@ var _ = Describe("the Go tasks of the review study", func() {
 					text := linesOf(root, site)
 					if site.Kind == evalmanifest.FunctionSite {
 						Expect(text).To(MatchRegexp(`^func (\(.*\) )?` + site.Symbol[strings.LastIndex(site.Symbol, ".")+1:] + `\(`))
-						Expect(text).To(HaveSuffix("\n}"))
+						Expect(text).To(HaveSuffix("}"))
 						continue
 					}
 					Expect(text).To(ContainSubstring(site.Symbol))

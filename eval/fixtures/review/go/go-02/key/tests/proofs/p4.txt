@@ -1,0 +1,31 @@
+package process
+
+import (
+	"sync"
+	"testing"
+)
+
+func TestProofWritersAtTheSameTimeStayUnderTheLimit(t *testing.T) {
+	for range 50 {
+		buffer := &cappedBuffer{limit: 1000, onOverrun: func() {}}
+		var group sync.WaitGroup
+		for range 8 {
+			group.Go(func() {
+				defer func() {
+					if reason := recover(); reason != nil {
+						t.Errorf("Write panics: %v", reason)
+					}
+				}()
+				for range 50 {
+					if n, err := buffer.Write([]byte("0123456")); n != 7 || err != nil {
+						t.Errorf("Write = %d, %v", n, err)
+					}
+				}
+			})
+		}
+		group.Wait()
+		if kept := len(buffer.Bytes()); kept != 1000 {
+			t.Errorf("kept %d of 1000 bytes", kept)
+		}
+	}
+}

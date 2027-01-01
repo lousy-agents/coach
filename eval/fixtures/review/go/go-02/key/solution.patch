@@ -1,0 +1,482 @@
+diff --git a/cmd/nightshift/main.go b/cmd/nightshift/main.go
+--- a/cmd/nightshift/main.go
++++ b/cmd/nightshift/main.go
+@@ -12,8 +12,14 @@ import (
+ )
+ 
+ const usage = `usage:
+-  nightshift run [--only NAMES] FILE   run the jobs of FILE in order
+-  nightshift check FILE                check FILE and print its jobs
++  nightshift run [flags] FILE   run the jobs of FILE in order
++  nightshift check FILE         check FILE and print its jobs
++
++flags of run:
++  --only NAMES         run only these jobs, separated by commas
++  --timeout DURATION   stop a job after this time, such as 90s (default 10m)
++  --max-output BYTES   stop a job that prints more than this (default 1048576)
++  --journal FILE       append how each job ended to FILE, as a line of JSON
+ 
+ Each line of FILE is a job: "name: program arguments".
+ 
+diff --git a/cmd/nightshift/main_test.go b/cmd/nightshift/main_test.go
+--- a/cmd/nightshift/main_test.go
++++ b/cmd/nightshift/main_test.go
+@@ -31,6 +31,23 @@ func TestRunReportsEveryJob(t *testing.T) {
+ 	}
+ }
+ 
++func TestRunStopsJobsAtTheirLimits(t *testing.T) {
++	path := writeJobs(t, "stuck: sleep 60", "chatty: yes", "good: true")
++	journalPath := filepath.Join(t.TempDir(), "journal")
++	var stdout, stderr bytes.Buffer
++	code := run([]string{"run", "--timeout", "500ms", "--max-output", "100", "--journal", journalPath, path}, &stdout, &stderr)
++	if code != 1 || stdout.String() != "stuck: timeout\nchatty: overrun\ngood: ok\n" {
++		t.Errorf("exit %d, stdout %q", code, stdout.String())
++	}
++	content, err := os.ReadFile(journalPath)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got := strings.Count(string(content), "\n"); got != 3 {
++		t.Errorf("journal has %d lines:\n%s", got, content)
++	}
++}
++
+ func TestExitCodes(t *testing.T) {
+ 	path := writeJobs(t, "good: true", "bad: false")
+ 	for name, tc := range map[string]struct {
+@@ -45,6 +62,10 @@ func TestExitCodes(t *testing.T) {
+ 		"no command":      {nil, 2},
+ 		"unknown command": {[]string{"sleep"}, 2},
+ 		"unknown flag":    {[]string{"run", "--fast", path}, 2},
++		"no time":         {[]string{"run", "--timeout", "0s", path}, 2},
++		"bad time":        {[]string{"run", "--timeout", "soon", path}, 2},
++		"no output":       {[]string{"run", "--max-output", "0", path}, 2},
++		"bad journal":     {[]string{"run", "--only", "good", "--journal", filepath.Dir(path), path}, 1},
+ 		"no file":         {[]string{"run"}, 2},
+ 		"unknown job":     {[]string{"run", "--only", "good,ugly", path}, 2},
+ 		"missing file":    {[]string{"check", path + "-none"}, 2},
+diff --git a/cmd/nightshift/run.go b/cmd/nightshift/run.go
+--- a/cmd/nightshift/run.go
++++ b/cmd/nightshift/run.go
+@@ -9,20 +9,34 @@ import (
+ 	"os/signal"
+ 	"strings"
+ 	"syscall"
++	"time"
+ 
+ 	"example.com/nightshift/internal/adapter/jobsfile"
++	"example.com/nightshift/internal/adapter/journal"
+ 	"example.com/nightshift/internal/adapter/process"
+ 	"example.com/nightshift/internal/app"
+ 	"example.com/nightshift/internal/domain"
+ )
+ 
++const (
++	defaultTimeout   = 10 * time.Minute
++	defaultMaxOutput = 1 << 20
++)
++
+ func runJobs(args []string, stdout, stderr io.Writer) error {
+ 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
+ 	only := flags.String("only", "", "comma-separated names of the jobs to run")
++	timeout := flags.Duration("timeout", defaultTimeout, "time limit of each job")
++	maxOutput := flags.Int64("max-output", defaultMaxOutput, "output limit of each job in bytes")
++	journalPath := flags.String("journal", "", "file to append the end of each job to")
+ 	path, err := parseFile(flags, args)
+ 	if err != nil {
+ 		return err
+ 	}
++	limits := domain.Limits{Timeout: *timeout, MaxOutput: *maxOutput}
++	if err := limits.Validate(); err != nil {
++		return fmt.Errorf("%w: %w", errUsage, err)
++	}
+ 	jobs, err := loadJobs(path, *only)
+ 	if err != nil {
+ 		return err
+@@ -30,7 +44,10 @@ func runJobs(args []string, stdout, stderr io.Writer) error {
+ 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+ 	defer stop()
+ 
+-	shift := app.Shift{Launcher: process.Launcher{}, Reporter: terminal{stdout, stderr}}
++	shift := app.Shift{Runner: process.Exec{}, Limits: limits, Reporter: terminal{stdout, stderr}}
++	if *journalPath != "" {
++		shift.Journal = journal.New(*journalPath)
++	}
+ 	unsuccessful, err := shift.Run(ctx, jobs)
+ 	if err != nil {
+ 		return err
+diff --git a/cmd/nightshift/terminal.go b/cmd/nightshift/terminal.go
+--- a/cmd/nightshift/terminal.go
++++ b/cmd/nightshift/terminal.go
+@@ -16,15 +16,15 @@ type terminal struct {
+ 	out, diagnostics io.Writer
+ }
+ 
+-func (t terminal) Report(job, ending string, output []byte) error {
+-	if _, err := fmt.Fprintf(t.out, "%s: %s\n", job, ending); err != nil {
++func (t terminal) Report(job string, finish domain.Finish) error {
++	if _, err := fmt.Fprintf(t.out, "%s: %s\n", job, finish.Describe()); err != nil {
+ 		return err
+ 	}
+-	if ending == "ok" {
++	if finish.Outcome == domain.Succeeded {
+ 		return nil
+ 	}
+ 	var text strings.Builder
+-	for _, line := range domain.LastLines(output, shownLines) {
++	for _, line := range domain.LastLines(finish.Output, shownLines) {
+ 		fmt.Fprintf(&text, "%s| %s\n", job, line)
+ 	}
+ 	_, err := io.WriteString(t.diagnostics, text.String())
+diff --git a/internal/adapter/process/launcher.go b/internal/adapter/process/launcher.go
+deleted file mode 100644
+--- a/internal/adapter/process/launcher.go
++++ /dev/null
+@@ -1,29 +0,0 @@
+-package process
+-
+-import (
+-	"context"
+-	"errors"
+-	"os/exec"
+-
+-	"example.com/nightshift/internal/domain"
+-)
+-
+-// Launcher starts a program and waits for it.
+-type Launcher struct{}
+-
+-// Launch collects what the program prints on both of its streams. A program
+-// that a signal ended has exit code -1.
+-func (Launcher) Launch(ctx context.Context, job domain.Job) (domain.Exit, error) {
+-	if err := job.Validate(); err != nil {
+-		return domain.Exit{}, err
+-	}
+-	output, err := exec.CommandContext(ctx, job.Command[0], job.Command[1:]...).CombinedOutput()
+-	var exit *exec.ExitError
+-	if errors.As(err, &exit) {
+-		return domain.Exit{Code: exit.ExitCode(), Output: output}, nil
+-	}
+-	if err != nil {
+-		return domain.Exit{}, err
+-	}
+-	return domain.Exit{Output: output}, nil
+-}
+diff --git a/internal/adapter/process/launcher_test.go b/internal/adapter/process/launcher_test.go
+deleted file mode 100644
+--- a/internal/adapter/process/launcher_test.go
++++ /dev/null
+@@ -1,24 +0,0 @@
+-package process
+-
+-import (
+-	"testing"
+-
+-	"example.com/nightshift/internal/domain"
+-)
+-
+-func TestLaunch(t *testing.T) {
+-	exit, err := Launcher{}.Launch(t.Context(), shell("echo out; echo err >&2; exit 3"))
+-	if err != nil || exit.Code != 3 || string(exit.Output) != "out\nerr\n" {
+-		t.Errorf("Launch = %d %q, %v", exit.Code, exit.Output, err)
+-	}
+-	if exit, err := (Launcher{}).Launch(t.Context(), shell("exit 0")); err != nil || exit.Code != 0 {
+-		t.Errorf("Launch = %+v, %v", exit, err)
+-	}
+-}
+-
+-func TestLaunchOfAMissingProgram(t *testing.T) {
+-	job := domain.Job{Name: "job", Command: []string{t.TempDir() + "/none"}}
+-	if _, err := (Launcher{}).Launch(t.Context(), job); err == nil {
+-		t.Error("a missing program started")
+-	}
+-}
+diff --git a/internal/app/shift.go b/internal/app/shift.go
+--- a/internal/app/shift.go
++++ b/internal/app/shift.go
+@@ -5,6 +5,7 @@ import (
+ 	"context"
+ 	"errors"
+ 	"fmt"
++	"time"
+ 
+ 	"example.com/nightshift/internal/domain"
+ )
+@@ -12,43 +13,75 @@ import (
+ // ErrInterrupted reports that the run was cancelled before its last job ended.
+ var ErrInterrupted = errors.New("interrupted")
+ 
+-// Launcher runs one job to its end. Its error means that the program did not
+-// start.
+-type Launcher interface {
+-	Launch(ctx context.Context, job domain.Job) (domain.Exit, error)
++// Runner runs one job until it ends or reaches a limit. Its error means that
++// the job could not be tried at all.
++type Runner interface {
++	Run(ctx context.Context, job domain.Job, limits domain.Limits) (domain.Finish, error)
++}
++
++// Recorder keeps the end of a job for later.
++type Recorder interface {
++	Append(entry domain.Entry) error
+ }
+ 
+ // Reporter shows how a job ended.
+ type Reporter interface {
+-	Report(job, ending string, output []byte) error
++	Report(job string, finish domain.Finish) error
+ }
+ 
+-// Shift runs jobs one at a time.
++// Shift runs jobs one at a time, each under the same limits. Journal may be
++// nil.
+ type Shift struct {
+-	Launcher Launcher
++	Runner   Runner
++	Limits   domain.Limits
+ 	Reporter Reporter
++	Journal  Recorder
+ }
+ 
+-// Run goes through all jobs, whether or not one fails, and returns how many did
+-// not succeed.
++// Run goes through all jobs, however each one ends, and returns how many did
++// not succeed. Only the end of ctx stops it early.
+ func (s Shift) Run(ctx context.Context, jobs []domain.Job) (int, error) {
++	if err := s.Limits.Validate(); err != nil {
++		return 0, err
++	}
+ 	unsuccessful := 0
+ 	var problems []error
+ 	for _, job := range jobs {
+-		exit, err := s.Launcher.Launch(ctx, job)
+ 		if ctx.Err() != nil {
+-			return unsuccessful, errors.Join(append(problems, fmt.Errorf("%w at job %s", ErrInterrupted, job.Name))...)
++			problems = append(problems, fmt.Errorf("%w before job %s", ErrInterrupted, job.Name))
++			break
+ 		}
+-		ending := exit.Describe()
++		finish, err := s.runOne(ctx, job)
+ 		if err != nil {
+-			ending = fmt.Sprintf("not-started (%v)", err)
++			problems = append(problems, fmt.Errorf("job %s: %w", job.Name, err))
+ 		}
+-		if err != nil || exit.Code != 0 {
++		if finish.Outcome != domain.Succeeded {
+ 			unsuccessful++
+ 		}
+-		if err := s.Reporter.Report(job.Name, ending, exit.Output); err != nil {
+-			problems = append(problems, fmt.Errorf("report job %s: %w", job.Name, err))
++		if finish.Outcome == domain.Cancelled {
++			problems = append(problems, fmt.Errorf("%w at job %s", ErrInterrupted, job.Name))
++			break
+ 		}
+ 	}
+ 	return unsuccessful, errors.Join(problems...)
+ }
++
++// runOne runs a job, then records and reports its end. A journal that cannot be
++// written does not keep the end from being reported.
++func (s Shift) runOne(ctx context.Context, job domain.Job) (domain.Finish, error) {
++	started := time.Now()
++	finish, err := s.Runner.Run(ctx, job, s.Limits)
++	if err != nil {
++		return domain.Finish{}, err
++	}
++	var journalErr error
++	if s.Journal != nil {
++		journalErr = s.Journal.Append(domain.Entry{
++			Job:     job.Name,
++			Started: started,
++			Elapsed: time.Since(started),
++			Finish:  finish,
++		})
++	}
++	return finish, errors.Join(journalErr, s.Reporter.Report(job.Name, finish))
++}
+diff --git a/internal/app/shift_test.go b/internal/app/shift_test.go
+--- a/internal/app/shift_test.go
++++ b/internal/app/shift_test.go
+@@ -5,72 +5,124 @@ import (
+ 	"errors"
+ 	"slices"
+ 	"testing"
++	"time"
+ 
+ 	"example.com/nightshift/internal/domain"
+ )
+ 
+-type launcherFunc func(ctx context.Context, job domain.Job) (domain.Exit, error)
++var limits = domain.Limits{Timeout: time.Second, MaxOutput: 10}
+ 
+-func (f launcherFunc) Launch(ctx context.Context, job domain.Job) (domain.Exit, error) {
+-	return f(ctx, job)
++type runnerFunc func(job domain.Job, limits domain.Limits) (domain.Finish, error)
++
++func (f runnerFunc) Run(_ context.Context, job domain.Job, limits domain.Limits) (domain.Finish, error) {
++	return f(job, limits)
++}
++
++// endings gives each job the outcome listed under its name.
++func endings(byName map[string]domain.Outcome) runnerFunc {
++	return func(job domain.Job, _ domain.Limits) (domain.Finish, error) {
++		return domain.Finish{Outcome: byName[job.Name]}, nil
++	}
+ }
+ 
+-type reportLog struct {
++type record struct {
+ 	lines []string
+ 	err   error
+ }
+ 
+-func (r *reportLog) Report(job, ending string, _ []byte) error {
+-	r.lines = append(r.lines, job+" "+ending)
++func (r *record) Report(job string, finish domain.Finish) error {
++	r.lines = append(r.lines, job+" "+string(finish.Outcome))
+ 	return r.err
+ }
+ 
+-var threeJobs = []domain.Job{{Name: "a"}, {Name: "b"}, {Name: "c"}}
++func (r *record) Append(entry domain.Entry) error {
++	return r.Report(entry.Job, entry.Finish)
++}
++
++func jobs(names ...string) []domain.Job {
++	var list []domain.Job
++	for _, name := range names {
++		list = append(list, domain.Job{Name: name})
++	}
++	return list
++}
++
++func TestRunGoesOnAfterEveryOutcome(t *testing.T) {
++	runner := endings(map[string]domain.Outcome{
++		"a": domain.TimedOut, "b": domain.Overran, "c": domain.Failed, "d": domain.NotStarted, "e": domain.Succeeded,
++	})
++	reports, journal := &record{}, &record{}
++	n, err := Shift{Runner: runner, Limits: limits, Reporter: reports, Journal: journal}.Run(t.Context(), jobs("a", "b", "c", "d", "e"))
++	if n != 4 || err != nil {
++		t.Errorf("Run = %d, %v", n, err)
++	}
++	want := []string{"a timeout", "b overrun", "c failed", "d not-started", "e ok"}
++	if !slices.Equal(reports.lines, want) || !slices.Equal(journal.lines, want) {
++		t.Errorf("reports %q, journal %q", reports.lines, journal.lines)
++	}
++}
+ 
+-func TestRunGoesOnAfterAFailure(t *testing.T) {
+-	log := &reportLog{}
+-	launcher := launcherFunc(func(_ context.Context, job domain.Job) (domain.Exit, error) {
+-		switch job.Name {
+-		case "a":
+-			return domain.Exit{Code: 4}, nil
+-		case "b":
+-			return domain.Exit{}, errors.New("no such file")
++func TestRunHandsTheLimitsToEachJob(t *testing.T) {
++	runner := runnerFunc(func(job domain.Job, got domain.Limits) (domain.Finish, error) {
++		if got != limits {
++			t.Errorf("job %s ran under %+v", job.Name, got)
+ 		}
+-		return domain.Exit{}, nil
++		return domain.Finish{Outcome: domain.Succeeded}, nil
+ 	})
+-	n, err := Shift{Launcher: launcher, Reporter: log}.Run(t.Context(), threeJobs)
+-	if n != 2 || err != nil {
++	if n, err := (Shift{Runner: runner, Limits: limits, Reporter: &record{}}).Run(t.Context(), jobs("a", "b")); n != 0 || err != nil {
++		t.Errorf("Run = %d, %v", n, err)
++	}
++}
++
++func TestRunStopsAtACancelledJobAndRecordsIt(t *testing.T) {
++	reports, journal := &record{}, &record{}
++	runner := endings(map[string]domain.Outcome{"a": domain.Succeeded, "b": domain.Cancelled})
++	n, err := Shift{Runner: runner, Limits: limits, Reporter: reports, Journal: journal}.Run(t.Context(), jobs("a", "b", "c"))
++	if n != 1 || !errors.Is(err, ErrInterrupted) {
+ 		t.Errorf("Run = %d, %v", n, err)
+ 	}
+-	if want := []string{"a failed (exit 4)", "b not-started (no such file)", "c ok"}; !slices.Equal(log.lines, want) {
+-		t.Errorf("reports %q", log.lines)
++	if want := []string{"a ok", "b cancelled"}; !slices.Equal(reports.lines, want) || !slices.Equal(journal.lines, want) {
++		t.Errorf("reports %q, journal %q", reports.lines, journal.lines)
+ 	}
+ }
+ 
+-func TestRunStopsWhenCancelled(t *testing.T) {
++func TestRunStartsNothingAfterTheEndOfItsContext(t *testing.T) {
+ 	ctx, cancel := context.WithCancel(t.Context())
+-	log := &reportLog{}
+-	launcher := launcherFunc(func(_ context.Context, job domain.Job) (domain.Exit, error) {
+-		if job.Name == "b" {
+-			cancel()
+-		}
+-		return domain.Exit{}, nil
++	reports := &record{}
++	runner := runnerFunc(func(domain.Job, domain.Limits) (domain.Finish, error) {
++		cancel()
++		return domain.Finish{Outcome: domain.Succeeded}, nil
+ 	})
+-	if _, err := (Shift{Launcher: launcher, Reporter: log}).Run(ctx, threeJobs); !errors.Is(err, ErrInterrupted) {
++	shift := Shift{Runner: runner, Limits: limits, Reporter: reports}
++	if _, err := shift.Run(ctx, jobs("a", "b")); !errors.Is(err, ErrInterrupted) {
+ 		t.Errorf("Run: %v", err)
+ 	}
+-	if !slices.Equal(log.lines, []string{"a ok"}) {
+-		t.Errorf("reports %q", log.lines)
++	if !slices.Equal(reports.lines, []string{"a ok"}) {
++		t.Errorf("reports %q", reports.lines)
++	}
++	if n, err := shift.Run(ctx, nil); n != 0 || err != nil {
++		t.Errorf("nothing left to do: %d, %v", n, err)
+ 	}
+ }
+ 
+-func TestRunKeepsReportErrors(t *testing.T) {
+-	log := &reportLog{err: errors.New("broken pipe")}
+-	launcher := launcherFunc(func(context.Context, domain.Job) (domain.Exit, error) { return domain.Exit{}, nil })
+-	if n, err := (Shift{Launcher: launcher, Reporter: log}).Run(t.Context(), threeJobs); n != 0 || !errors.Is(err, log.err) {
++func TestRunKeepsGoingWhenAnEndCannotBeWritten(t *testing.T) {
++	journal, reports := &record{err: errors.New("disk full")}, &record{err: errors.New("broken pipe")}
++	runner := endings(map[string]domain.Outcome{"a": domain.Succeeded, "b": domain.Succeeded})
++	n, err := Shift{Runner: runner, Limits: limits, Reporter: reports, Journal: journal}.Run(t.Context(), jobs("a", "b"))
++	if n != 0 || !errors.Is(err, journal.err) || !errors.Is(err, reports.err) {
+ 		t.Errorf("Run = %d, %v", n, err)
+ 	}
+-	if len(log.lines) != 3 {
+-		t.Errorf("reports %q", log.lines)
++	if len(reports.lines) != 2 || len(journal.lines) != 2 {
++		t.Errorf("reports %q, journal %q", reports.lines, journal.lines)
++	}
++}
++
++func TestRunChecksItsLimitsFirst(t *testing.T) {
++	runner := runnerFunc(func(domain.Job, domain.Limits) (domain.Finish, error) {
++		t.Error("a job ran")
++		return domain.Finish{}, nil
++	})
++	if _, err := (Shift{Runner: runner, Reporter: &record{}}).Run(t.Context(), jobs("a")); err == nil {
++		t.Error("no error")
+ 	}
+ }
+diff --git a/internal/domain/exit.go b/internal/domain/exit.go
+deleted file mode 100644
+--- a/internal/domain/exit.go
++++ /dev/null
+@@ -1,16 +0,0 @@
+-package domain
+-
+-import "fmt"
+-
+-// Exit is what a program left behind when it ended.
+-type Exit struct {
+-	Code   int
+-	Output []byte
+-}
+-
+-func (e Exit) Describe() string {
+-	if e.Code == 0 {
+-		return "ok"
+-	}
+-	return fmt.Sprintf("failed (exit %d)", e.Code)
+-}

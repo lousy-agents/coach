@@ -1,0 +1,33 @@
+diff --git a/internal/app/audit.go b/internal/app/audit.go
+--- a/internal/app/audit.go
++++ b/internal/app/audit.go
+@@ -1,9 +1,9 @@
+ package app
+ 
+ import (
+-	"errors"
+ 	"fmt"
+ 
++	"example.com/ledgerline/internal/adapter/folder"
+ 	"example.com/ledgerline/internal/domain"
+ )
+ 
+@@ -39,14 +39,14 @@ func (a *Auditor) Audit(folder string) (domain.Findings, error) {
+ // order of the folders.
+ func AuditAll(source InvoiceSource, folders []string) (domain.Findings, error) {
+ 	if source == nil {
+-		return domain.Findings{}, errors.New("no source of invoices")
++		source = folder.Source{}
+ 	}
+ 	auditor := NewAuditor(source)
+ 	var all domain.Findings
+-	for _, folder := range folders {
+-		found, err := auditor.Audit(folder)
++	for _, path := range folders {
++		found, err := auditor.Audit(path)
+ 		if err != nil {
+-			return domain.Findings{}, fmt.Errorf("%s: %w", folder, err)
++			return domain.Findings{}, fmt.Errorf("%s: %w", path, err)
+ 		}
+ 		all.Invoices += found.Invoices
+ 		all.Problems = append(all.Problems, found.Problems...)

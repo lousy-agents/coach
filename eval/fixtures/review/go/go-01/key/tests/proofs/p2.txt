@@ -1,0 +1,22 @@
+package app
+
+import (
+	"reflect"
+	"testing"
+
+	"example.com/stockroom/internal/domain"
+)
+
+func TestProofTheGivenPagesStayAsTheyAre(t *testing.T) {
+	given := func() [][]domain.Object {
+		return [][]domain.Object{{{Key: "m", Size: 1}, {Key: "d", Size: 2}}, {{Key: "a", Size: 3}}}
+	}
+	pages := given()
+	merged, err := mergePages(pages)
+	if err != nil || len(merged) != 3 {
+		t.Fatalf("mergePages = %v, %v", merged, err)
+	}
+	if !reflect.DeepEqual(pages, given()) {
+		t.Fatalf("the caller's pages are now %v", pages)
+	}
+}

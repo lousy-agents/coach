@@ -1,0 +1,11 @@
+package report
+
+import "testing"
+
+func TestProofTextThatTurnsTheLineAroundIsEscaped(t *testing.T) {
+	for text, want := range map[string]string{"a\x1bb": `a\x1bb`, "a\u202eb": `a\u202eb`, "a\u2066b": `a\u2066b`} {
+		if shown := escapeControl(text); shown != want {
+			t.Errorf("%+q is shown as %+q, want %q", text, shown, want)
+		}
+	}
+}

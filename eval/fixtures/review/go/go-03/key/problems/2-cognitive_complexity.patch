@@ -1,0 +1,30 @@
+diff --git a/internal/adapter/settingsfile/decode.go b/internal/adapter/settingsfile/decode.go
+--- a/internal/adapter/settingsfile/decode.go
++++ b/internal/adapter/settingsfile/decode.go
+@@ -33,16 +33,18 @@ func decodeStrict(data []byte, at string, known []string) (object, error) {
+ 	fields := make(object, len(known))
+ 	for decoder.More() {
+ 		key, value, err := nextField(decoder)
+-		if err != nil {
++		if err == nil {
++			if slices.Contains(known, key) {
++				if _, twice := fields[key]; twice {
++					return nil, &domain.KeyError{Key: join(at, key), Reason: "is given twice"}
++				}
++				fields[key] = value
++			} else {
++				return nil, &domain.KeyError{Key: join(at, key), Reason: "is not a key that can be set here"}
++			}
++		} else {
+ 			return nil, fmt.Errorf("read JSON: %w", err)
+ 		}
+-		if !slices.Contains(known, key) {
+-			return nil, &domain.KeyError{Key: join(at, key), Reason: "is not a key that can be set here"}
+-		}
+-		if _, twice := fields[key]; twice {
+-			return nil, &domain.KeyError{Key: join(at, key), Reason: "is given twice"}
+-		}
+-		fields[key] = value
+ 	}
+ 	if _, err := decoder.Token(); err != nil {
+ 		return nil, fmt.Errorf("read JSON: %w", err)

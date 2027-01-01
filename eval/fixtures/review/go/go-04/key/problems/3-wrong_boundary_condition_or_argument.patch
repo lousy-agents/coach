@@ -1,0 +1,9 @@
+diff --git a/internal/adapter/report/escape.go b/internal/adapter/report/escape.go
+--- a/internal/adapter/report/escape.go
++++ b/internal/adapter/report/escape.go
+@@ -31,4 +31,4 @@ func escapeControl(text string) string {
+ 	return safe.String()
+ }
+ 
+-func hidden(char rune) bool { return !unicode.IsPrint(char) }
++func hidden(char rune) bool { return unicode.IsControl(char) }

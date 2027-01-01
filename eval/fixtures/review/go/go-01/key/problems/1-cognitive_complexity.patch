@@ -1,0 +1,36 @@
+diff --git a/internal/domain/extfilter.go b/internal/domain/extfilter.go
+--- a/internal/domain/extfilter.go
++++ b/internal/domain/extfilter.go
+@@ -32,17 +32,21 @@ func ParseExtFilter(list string) (ExtFilter, error) {
+ // The dot that starts a hidden file's name does not start an extension, so
+ // "env" does not select ".env".
+ func (f ExtFilter) Match(key string) bool {
+-	if len(f.suffixes) == 0 {
+-		return true
+-	}
+-	if strings.HasSuffix(key, "/") {
+-		return false
+-	}
+-	name := strings.ToLower(strings.TrimLeft(path.Base(key), "."))
+-	for _, suffix := range f.suffixes {
+-		if len(name) > len(suffix) && strings.HasSuffix(name, suffix) {
+-			return true
++	if len(f.suffixes) > 0 {
++		if !strings.HasSuffix(key, "/") {
++			name := strings.ToLower(path.Base(key))
++			for strings.HasPrefix(name, ".") {
++				name = name[1:]
++			}
++			for _, suffix := range f.suffixes {
++				if len(name) > len(suffix) {
++					if strings.HasSuffix(name, suffix) {
++						return true
++					}
++				}
++			}
+ 		}
++		return false
+ 	}
+-	return false
++	return true
+ }

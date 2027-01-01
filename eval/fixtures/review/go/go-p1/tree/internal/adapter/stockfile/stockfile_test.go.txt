@@ -1,0 +1,58 @@
+package stockfile
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"example.com/cellar/internal/domain"
+)
+
+func portCellar() domain.Stock {
+	return domain.Stock{
+		Shelves: []domain.Shelf{{Code: "PORT", Limit: 8}},
+		Wines: []domain.Wine{
+			{SKU: "PORT-1", Name: "Tawny, 10 years", Vintage: "NV", Count: 3},
+			{SKU: "PORT-2", Name: "Vintage", Vintage: "2011", Count: 1},
+		},
+	}
+}
+
+func TestSaveThenLoad(t *testing.T) {
+	dir := t.TempDir()
+	file := New(filepath.Join(dir, "cellar.json"))
+	for range 2 {
+		if err := file.Save(portCellar()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := file.Load()
+	if err != nil || !reflect.DeepEqual(got, portCellar()) {
+		t.Errorf("Load() = %v, %v", got, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("the folder holds %v, %v; want the stock file only", entries, err)
+	}
+}
+
+func TestLoadRejects(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cellar.json")
+	if _, err := New(path).Load(); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("missing file: %v", err)
+	}
+	for _, body := range []string{
+		``, `{"shelfs": []}`, `{} {}`,
+		`{"wines": [{"sku": "PORT-1", "count": 1}]}`,
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := New(path).Load(); err == nil {
+			t.Errorf("Load accepted %q", body)
+		}
+	}
+}
