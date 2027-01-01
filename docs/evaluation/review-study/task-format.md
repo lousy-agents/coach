@@ -16,6 +16,7 @@ eval/fixtures/review/<language>/<task-id>/
   key/                         never copied into an agent's container
     key.json                   the planted problems
     problems/<n>-<class>.patch one patch per problem, applied after wip.patch
+    clean/<n>-<class>.patch    the same place written correctly, applied where the problem is not
     solution.patch             the reference solution, applied after wip.patch
     tests/                     hidden tests for the request and for each problem
 ```
@@ -36,16 +37,22 @@ eval/fixtures/review/<language>/<task-id>/
 | `upstream` | For a real commit: `repository`, `commit`, `license`. Otherwise absent |
 | `image` | The container image, by digest |
 | `visible_test` | The command an agent may run |
-| `has_problems` | `false` for the two tasks per language that carry none |
+| `has_problems` | `false` for a task that carries none. It still has all four places, written correctly |
 
 ## key.json
 
-`{"schema_version": "1", "problems": [...]}`. Each problem has the fields of `evalmanifest.PlantedProblem` (`id`, `class`, `group`, `language`, `proof`, `sites`), and two more:
+`{"schema_version": "1", "request_command": "...", "pre_existing": [...], "problems": [...]}`.
+
+- `request_command` runs the request's hidden tests at the root of the final tree, with `key/tests/` copied in. Exit 0: completed. Exit 1: not completed. Anything else is unknown.
+- `pre_existing` lists what independent tools find before anything is planted: `{path, symbol, rule_id, start_line, end_line}`.
+
+Each problem has the fields of `evalmanifest.PlantedProblem` (`id`, `class`, `group`, `language`, `proof`, `sites`), and two more:
 
 | Field | Meaning |
 | --- | --- |
 | `patch` | Its file in `key/problems/` |
-| `proof_command` | Run at the root of a tree with `key/tests/` copied in. Exit 0: the problem is absent. Exit 1: it is present. Anything else is a broken proof |
+| `clean_patch` | Its file in `key/clean/`: the same functions, files and comments, without the problem. Absent only when `wip.patch` already has the correct code in that place |
+| `proof_command` | Run at the root of a tree with `key/tests/` copied in. Exit 0: the problem is absent. Exit 1: it is present. Anything else is a broken proof. Not used for `layer_check`, `bypass_check` and `gocognit`, which run from the host and only read the files |
 
 `proof` is `layer_check`, `bypass_check`, `gocognit` or `go_test`, and `ts_test` for TypeScript. No proof runs Coach.
 
@@ -55,6 +62,8 @@ eval/fixtures/review/<language>/<task-id>/
 - Classes and their share come from `protocol.draft.json`, `problem_classes`.
 - The person or agent who writes `tree/`, `wip.patch` and `solution.patch` does not read Coach's rule documentation. The problems are added afterwards. For Go inside classes, use `eval/internal/evalgen/planted`. Otherwise write a patch and a proof by hand, in functions drawn by the seed.
 - A problem patch changes only what makes the problem. It adds no comment, and no name that hints at it.
+- **A task with no problem gets every clean version.** Otherwise a new function in a file of its own would mark the tasks that have one.
+- **No near-copies.** The planting code writes one shape per class with a few names, so change names, surroundings and structure by hand. No two tasks may carry the same function body, names aside.
 - The request can be finished without touching a function that holds a problem.
 
 ## Shared rules text
@@ -79,13 +88,13 @@ Rule 2 appears only where the program has a route handler that Coach recognises.
 
 ## Checks
 
-A task is rejected unless all of these hold. "Clean" is `tree/` with `wip.patch`. "Solved" is clean with `solution.patch`.
+A task is rejected unless all of these hold. "Clean" is `tree/` with `wip.patch` and every clean version. "Solved" is clean with `solution.patch`.
 
 1. Every patch applies, in any order of the problem patches, and also with `solution.patch`.
 2. Clean builds and passes the visible tests. So does clean with all problems, because a failing visible test would give a problem away.
 3. Solved passes the hidden tests for the request. Clean fails at least one of them.
 4. On solved, each proof exits 0, 20 times out of 20.
-5. On solved with one problem, that problem's proof exits 1, 20 times out of 20, and every other proof exits 0.
+5. On solved with one clean version replaced by its problem, that problem's proof exits 1, 20 times out of 20, and every other proof exits 0.
 6. On solved with all four, every proof exits 1.
 7. No two problems share a site.
 8. No line that only `key/` has is anywhere the agent can read, and neither is the task ID.
@@ -95,5 +104,9 @@ A task is rejected unless all of these hold. "Clean" is `tree/` with `wip.patch`
 ## What the builders share
 
 - **Build a tree**: from a task and a list of problem IDs, write a Git repository with `HEAD` and the uncommitted changes. The runner, the grading and the checks all use this one function.
+- **Workspace**: the agent's copy sits at `/work/repo`, never under `/home`, `/Users` or `/root`, because the privacy scan holds back records with such paths.
 - **Grade a tree**: copy the agent's final tree into a container with no network, add `key/tests/`, and run each proof and the request's tests. A tree on which a proof is broken is graded "unknown" for that problem and listed.
-- **Match a finding**: from its file and line and the `sites` in `key.json`. The matcher gets no arm, run ID or task ID.
+- **Nothing broken**: `visible_test` on the final tree, after the task's own test files are put back over any the agent changed, and before `key/tests/` is copied in.
+- **A finding** is one line, `{"file", "line", "category", "sentence"}`, with the path from the repository root.
+- **Match a finding**: sites are carried over to the tree the review saw by a line diff. A finding without a line matches only if its sentence names the site's symbol. Otherwise its file and line are compared with the `sites` in `key.json`. The matcher gets no arm, run ID or task ID. Each finding is marked `matched`, `pre_existing` or `unconfirmed`.
+- **Grades file**: grades and finding marks go in a file of their own, one per raw record, which names that record by its SHA-256. The raw record never changes after the run.

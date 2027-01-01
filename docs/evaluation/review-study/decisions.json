@@ -122,38 +122,37 @@
   },
   {
    "id": "D3",
-   "title": "Half generated programs, half real commits with planted problems, reported together and apart",
+   "title": "Go: two synthetic tasks for every real commit, shown together and apart. TypeScript: synthetic tasks only",
+   "changed_by_review": "zach asked for synthetic tasks based on past work. Before that, half generated programs and half real commits.",
+   "reversible_by": "Before the tasks are frozen",
    "premises": [
     {
-     "premise": "Coach's scan time depends on repository size",
+     "premise": "The catalog's shapes come from public history",
      "verified": true,
-     "evidence": "measured: 2.5 to 4.0 s on generated programs; 49 and 81 s on this repository, machine busy"
+     "evidence": "tasks/, PR #1585"
     },
     {
-     "premise": "The generator can produce checked programs in both languages",
+     "premise": "The Go shapes come from Coach's codebase alone",
      "verified": true,
-     "evidence": "TypeScript works on main; Go works, mutation gate included, once Gremlins v0.6.0 is restored in eval/go.mod (tried in a scratch clone)"
+     "evidence": "the same"
     },
     {
-     "premise": "Enough commits qualify in a typical repository",
-     "verified": true,
-     "evidence": "this repository: 201 of 1,350 commits since 2026-09-01 pass the size and test filter"
-    },
-    {
-     "premise": "Enough permissively licensed Go and TypeScript repositories qualify",
+     "premise": "One unrelated Go project gives enough real commits in time",
      "verified": false,
-     "evidence": "not checked: this environment may read only lousy-agents/coach"
+     "evidence": "tried while the tasks are built; otherwise all are synthetic"
     }
    ],
    "sources_for": [
-    "directive: balance generated tasks with real code",
-    "arXiv 2610.13668: agents lose up to 25.5% on proprietary repositories, so one source does not stand for another"
+    "zach, 2026-12-31: synthetic tasks based on work done in Coach and similar projects",
+    "directive: balance generated tasks with real code"
    ],
-   "sources_against": [],
+   "sources_against": [
+    "Coach was tuned on its own repository, so tasks like it may favor it"
+   ],
    "requirements": [
     {
-     "requirement": "Balance generated tasks with real code and say what each shows",
-     "met": true
+     "requirement": "Balance synthetic tasks with real code and say what each shows",
+     "met": false
     },
     {
      "requirement": "Claim nothing beyond the tested tasks",
@@ -162,7 +161,7 @@
    ],
    "alternatives": [
     {
-     "option": "Generated programs only",
+     "option": "Synthetic tasks only",
      "criteria_chosen_at_least_equal": 3,
      "criteria_total": 5
     },
@@ -172,12 +171,12 @@
      "criteria_total": 5
     }
    ],
-   "score": 0.766,
-   "status": "supported"
+   "score": 0.545,
+   "status": "low_confidence"
   },
   {
    "id": "D4",
-   "title": "Match findings to problems by code on place, print the result with the category required beside it, and measure the error on 100 labelled findings",
+   "title": "Match findings to problems by code on place, print the result with the category required beside it, and measure the error on 50 labelled findings",
    "changed_by_review": "Rewritten for the snapshot that zach asked for on 2026-12-31. The earlier version and its score are in the history of this file.",
    "reversible_by": "Match the published findings again",
    "premises": [
@@ -342,27 +341,24 @@
   },
   {
    "id": "D7",
-   "title": "Choose the blind reviewer in the pilot: the study's prompt or /code-review, whichever reports more planted problems",
+   "title": "The blind reviewer is the study's own published prompt, fixed before the pilot",
+   "changed_by_review": "Was: choose between that prompt and /code-review by pilot result. One pilot task per language cannot decide that.",
+   "reversible_by": "Rerun with another reviewer",
    "premises": [
     {
-     "premise": "Claude Code ships a review command that runs on the current diff",
+     "premise": "The reviewer has the author's model and effort, the rules and the request",
      "verified": true,
-     "evidence": "https://code.claude.com/docs/en/code-review-local"
+     "evidence": "design section 4"
     },
     {
-     "premise": "It accepts an effort level, so effort can be held equal",
+     "premise": "The prompt is published in full",
      "verified": true,
-     "evidence": "the same page"
+     "evidence": "design section 4"
     },
     {
-     "premise": "It can run in print mode",
-     "verified": true,
-     "evidence": "the same page: non-interactive -p runs"
-    },
-    {
-     "premise": "It can be made to write the study's findings list",
+     "premise": "It is as strong as the bundled /code-review",
      "verified": false,
-     "evidence": "needs an agent call"
+     "evidence": "not tested"
     }
    ],
    "sources_for": [
@@ -371,78 +367,65 @@
    "sources_against": [],
    "requirements": [
     {
-     "requirement": "As strong as a competent team would use",
+     "requirement": "Pilot data stay out of confirmatory results",
      "met": true
     },
     {
-     "requirement": "Pilot data stay out of confirmatory results",
+     "requirement": "A fresh reviewer that sees no author messages",
      "met": true
     }
    ],
    "alternatives": [
     {
-     "option": "The study's prompt only",
-     "criteria_chosen_at_least_equal": 4,
+     "option": "/code-review",
+     "criteria_chosen_at_least_equal": 3,
      "criteria_total": 5
     },
     {
-     "option": "/code-review only",
-     "criteria_chosen_at_least_equal": 4,
+     "option": "Both, chosen by pilot result",
+     "criteria_chosen_at_least_equal": 3,
      "criteria_total": 5
     }
    ],
-   "score": 0.739,
+   "score": 0.67,
    "status": "low_confidence"
   },
   {
    "id": "D8",
-   "title": "50 tasks per language, one run per arm, and two more runs of the main arms on ten of them",
-   "changed_by_review": "Rewritten for the snapshot that zach asked for on 2026-12-31. Before that, a miscount was corrected: the first plan said about 3,300 runs, and its own inputs give 4,650 (see review-findings.md).",
-   "reversible_by": "Add tasks or repeats before the protocol is frozen",
+   "title": "12 tasks per language and one run per arm, set in the protocol and open to the owner's choice",
+   "changed_by_review": "Sized by zach's 24-hour deadline. Earlier: 1,220 runs from public benchmarks, 4,650 for corrected tests, and before that 3,300, which was a miscount (review-findings.md).",
+   "reversible_by": "Before the protocol is frozen",
    "premises": [
     {
-     "premise": "Princeton's SWE-bench Verified Mini uses 50 tasks, mostly one run",
+     "premise": "The run count follows from the protocol",
+     "verified": true,
+     "evidence": "sample-size.mjs"
+    },
+    {
+     "premise": "Princeton's SWE-bench Verified Mini also runs most agents once per task",
      "verified": true,
      "evidence": "https://hal.cs.princeton.edu/swebench_verified_mini"
     },
     {
-     "premise": "Martian's offline set has 50 pull requests with 173 known problems",
-     "verified": true,
-     "evidence": "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md"
-    },
-    {
-     "premise": "Artificial Analysis runs 66 to 132 tasks three times each",
-     "verified": true,
-     "evidence": "https://artificialanalysis.ai/methodology/coding-agents-benchmarking"
-    },
-    {
-     "premise": "14% to 53% of score variance was between runs of one task",
-     "verified": true,
-     "evidence": "https://arxiv.org/pdf/2612.06816"
-    },
-    {
-     "premise": "The interval behind the gap-rate label is about 0.12 to 0.18 either way",
+     "premise": "A block takes about an hour of agent time",
      "verified": false,
-     "evidence": "planning variances in sample-size.mjs; the pilot measures them"
+     "evidence": "the pilot"
     },
     {
-     "premise": "The caps cover about 1,220 runs",
+     "premise": "The plan's usage limits allow it",
      "verified": false,
-     "evidence": "the 15.15 record does not exist"
+     "evidence": "no figure found"
     }
    ],
    "sources_for": [
-    "zach, 2026-12-31: a snapshot of the current state, sized like public benchmarks",
-    "https://hal.cs.princeton.edu/swebench_verified_mini",
-    "https://github.com/withmartian/code-review-benchmark/blob/main/methodology/full.md"
+    "zach, 2026-12-31: a report within 24 hours, with a small budget"
    ],
    "sources_against": [
-    "https://artificialanalysis.ai/methodology/coding-agents-benchmarking runs every task three times",
-    "https://arxiv.org/pdf/2601.11868 runs every task at least five times"
+    "every benchmark in design section 8 uses at least 50 tasks"
    ],
    "requirements": [
     {
-     "requirement": "Sized like public benchmarks",
+     "requirement": "Finished within 24 hours",
      "met": true
     },
     {
@@ -450,23 +433,23 @@
      "met": true
     },
     {
-     "requirement": "Size committed before the confirmatory runs",
+     "requirement": "Size fixed before the confirmatory runs",
      "met": true
     }
    ],
    "alternatives": [
     {
-     "option": "Three runs of the main arms on every task, 2,020 runs",
+     "option": "50 tasks per language, 1,220 runs",
      "criteria_chosen_at_least_equal": 3,
      "criteria_total": 5
     },
     {
-     "option": "The earlier 4,650 runs, sized for corrected tests",
-     "criteria_chosen_at_least_equal": 3,
+     "option": "6 tasks per language",
+     "criteria_chosen_at_least_equal": 4,
      "criteria_total": 5
     }
    ],
-   "score": 0.643,
+   "score": 0.545,
    "status": "low_confidence"
   },
   {
@@ -1036,7 +1019,7 @@
   },
   {
    "id": "D20",
-   "title": "Publish tasks, keys, prompts, records and scripts after the last run, with a kit for rerunning part of it on published or new tasks",
+   "title": "Publish tasks, keys, prompts, records and scripts, with a page for rerunning part of it on published or new tasks",
    "changed_by_review": "New.",
    "reversible_by": "Publishing cannot be undone; everything before it can",
    "premises": [
