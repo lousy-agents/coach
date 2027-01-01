@@ -64,3 +64,12 @@ One new run often differs from ours, and that alone does not make either wrong. 
 ## Use your own tasks
 
 Copy the layout in [task-format.md](task-format.md). Use new tasks when your model is newer than this study, because it may have seen ours.
+
+## Check the plan's history
+
+Coach was run on the TypeScript tasks before the plan was final. [protocol-changes.md](protocol-changes.md) lists every change made after that, and the commit to compare with:
+
+```sh
+git fetch origin refs/pull/<number>/head
+git show ab8584a1:docs/evaluation/review-study/protocol.draft.json | diff - eval/protocol/coach-vs-blind-review.json
+```
