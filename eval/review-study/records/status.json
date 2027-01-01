@@ -4,9 +4,9 @@
   "state": "confirmatory",
   "reasons": null,
   "blocks": 24,
-  "finished": 6,
+  "finished": 7,
   "failed": 0,
-  "updated_at": "2027-01-01T23:17:11.546795Z",
+  "updated_at": "2027-01-01T23:20:15.677137Z",
   "study_commit": "974e4a31048c5a6118263bb409b7edef2f384707",
   "protocol": {
     "sha256": "9ba6b9378efc3897d5a09cacf8f07efac937e7cf7b519769d3506a9514194cb1",
@@ -19,8 +19,8 @@
     "larger": false
   },
   "used_under_permission": {
-    "trials": 45,
-    "tokens": 33227585,
-    "run_hours": 0.5489680434722217
+    "trials": 50,
+    "tokens": 33881061,
+    "run_hours": 0.6001152499769447
   }
 }
