@@ -118,6 +118,15 @@ var _ = Describe("the program that @lousy-agents/noshow-scan names", func() {
 		Expect(got.Path).To(HavePrefix(machine.project))
 	})
 
+	It("is not taken from a folder above the install, such as a repository that holds a package cache", func() {
+		cache := filepath.Join(machine.scanned, ".cache", "node_modules")
+		installNoshow(cache, noshowPackage)
+
+		got := machine.resolve(filepath.Join(machine.scanned, ".cache", "resolve.js"))
+
+		Expect(got.Code).To(Equal("NOSHOW_SCAN_NOT_INSTALLED"), got.Path)
+	})
+
 	It("is missing, with the cause and a next step, when optional packages were left out", func() {
 		got := machine.resolve(machine.script())
 
