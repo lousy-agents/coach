@@ -234,7 +234,10 @@
     "effort": null,
     "prompts_sha256": {},
     "generator_version": null,
-    "detectors": {},
+    "detectors": {
+      "gocognit": "v1.3.0",
+      "review-grade": "1"
+    },
     "real_repositories_sha256": null,
     "images": {
       "go": null,
@@ -243,7 +246,7 @@
   },
   "caps_ref": "eval/protocol/decisions/15.15.json",
   "seeds": {
-    "order": null,
+    "order": "coach-vs-blind-review-1",
     "tasks_sha256": {
       "go": {},
       "typescript": {}
@@ -419,5 +422,9 @@
     "rule": "session total minus the calls before the hook's first start",
     "unknown_when": "the calls in the transcript differ from the session total by more than 2%, in uncached or in cached tokens"
   },
-  "parallel_runs": 2
+  "parallel_runs": 2,
+  "clock": {
+    "last_start": "2027-01-01T18:00:00Z",
+    "stop_open_runs": "2027-01-01T18:30:00Z"
+  }
 }
