@@ -29,3 +29,21 @@ A commit can still be refused while the task is built, for a reason that is writ
 ## What is not a reason
 
 Nobody runs Coach on a candidate or on a task, and nobody asks what Coach would find. No candidate is refused or taken for that.
+
+## The search
+
+The search ran on 1 January 2027. It asked GitHub for each license and five ranges of stars, at most the 300 most recently updated projects for each pair, and found 3,435 projects. 189 had a `go.mod` at the root that needs no other module. 81 of those had the right size, no tie to Coach's dependencies, and a commit that meets the numeric rules.
+
+In the fixed order, the first projects were:
+
+| Project | Kind | Commit | State |
+| --- | --- | --- | --- |
+| flanglet/kanzi-go | any | | Refused: its module is in `v2`, not at the root |
+| shogo82148/androidbinary | any | `e5b6a13a3ade` | Its tests have not been run yet |
+| phuslu/log | any | `d96eaf9f5a5f` | Its tests have not been run yet. The newer `1c0852a2274b` was refused: it replaces one queue with another, and is neither a feature nor a fix |
+| skylink9119/DaeStudio | program | `1fd85d85ae10` | Its tests have not been run yet |
+| go-telegram/bot | any | `4af1ef50b611` | Its tests have not been run yet |
+| robinson/gos7 | any | `619ce8bf6384` | Its tests have not been run yet |
+| huderlem/poryscript | program | `c32481161c76` | Its tests have not been run yet |
+| dlclark/regexp2 | program | `ebe9471cfbc4` | Its tests have not been run yet |
+| cubicdaiya/nginx-build | program | `048ded05be8a` | Its tests have not been run yet |
