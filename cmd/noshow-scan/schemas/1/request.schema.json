@@ -32,7 +32,7 @@
     "limits": {
       "type": "object",
       "additionalProperties": false,
-      "description": "noshow.Limits. A field that is absent or 0 takes noshow's default.",
+      "description": "noshow.Limits. A field that is absent or 0 takes noshow's default. Write each as a plain integer, such as 35 and not 35.0.",
       "properties": {
         "max_depth": {
           "type": "integer",

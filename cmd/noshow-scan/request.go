@@ -114,7 +114,7 @@ func checkMembers(object []byte, prefix string, shape reflect.Type) *failure {
 			return refused("unknown field " + strconv.Quote(prefix+name))
 		case slices.Contains(seen, name):
 			return refused("the field " + strconv.Quote(prefix+name) + " is given twice")
-		case string(value) == "null" && name != "ignored":
+		case string(value) == "null":
 			return refused("the field " + strconv.Quote(prefix+name) + " is null")
 		}
 		seen = append(seen, name)
@@ -172,6 +172,9 @@ type ignoredList struct{ files, folders map[string]bool }
 func newIgnoredList(entries []string) (ignoredList, *failure) {
 	list := ignoredList{files: map[string]bool{}, folders: map[string]bool{}}
 	for i, entry := range entries {
+		if entry == "./" {
+			return ignoredList{}, refusedIgnoredRoot()
+		}
 		path, isFolder := strings.CutSuffix(entry, "/")
 		if !fs.ValidPath(path) || path == "." || strings.ContainsRune(path, 0) {
 			return ignoredList{}, refused("ignored[" + strconv.Itoa(i) + "] " + strconv.Quote(entry) + " is not a path below the root")

@@ -33,6 +33,11 @@ func refusedArgument(argument string) *failure {
 	return &failure{exitRefused, "the argument " + strconv.Quote(argument) + " is not accepted", "run noshow-scan with no argument and send the request on stdin"}
 }
 
+func refusedIgnoredRoot() *failure {
+	return &failure{exitRefused, "ignored holds \"./\": git ignores the whole root, so there is nothing to scan",
+		"scan a folder that git does not ignore, or send disable_ignore true and no ignored list"}
+}
+
 func cannotScan(root string, err error) *failure {
 	return &failure{exitFailed, "the root " + strconv.Quote(root) + " could not be scanned: " + err.Error(),
 		"check that root is a folder that this user may list, then run again"}

@@ -4,6 +4,7 @@ Runs [noshow](../../docs/noshow/spec.md) over one repository for a program that 
 argument. It reads one JSON request on stdin and prints one JSON answer on stdout.
 
 ```sh
+# macOS: use date -u -v+30S in place of date -u -d '+30 seconds'.
 printf '{"schema_version":"1","root":"%s","ignored":[],"deadline":"%s"}' "$PWD" "$(date -u -d '+30 seconds' +%FT%TZ)" |
   go run ./cmd/noshow-scan
 ```
@@ -21,6 +22,10 @@ The command runs no git. Ask git yourself, from `root`, and send each entry of t
 ```sh
 git ls-files -z --others --ignored --exclude-standard --directory
 ```
+
+Run from a folder that git ignores, or one that holds only ignored files, git prints `./`. The command refuses that
+entry: there is nothing git keeps to scan. git also does not list what a submodule ignores; ask each submodule too and
+put its path before its entries.
 
 Only the listed paths are left out. The command reads no `.gitignore`, exclude file or global excludes file, even when
 the list is empty. Two things follow:
