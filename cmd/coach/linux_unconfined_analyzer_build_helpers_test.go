@@ -19,10 +19,12 @@ func buildUnconfinedAnalyzerCoach() string {
 
 	vfsSrc := filepath.Join(root, "internal", "codesignalcli", "tsanalyzerasset", "project-sidecar", "vfs.js")
 	analyzeSrc := filepath.Join(root, "internal", "codesignalcli", "tsanalyzerasset", "project-sidecar", "analyze.js")
+	sessionSrc := filepath.Join(root, "internal", "codesignalcli", "tsanalyzerasset", "project-sidecar", "compiler-session.js")
 	runtimeSrc := filepath.Join(root, "internal", "codesignalcli", "ts_runtime.go")
 
 	vfsDst := filepath.Join(tmp, "vfs.js")
 	analyzeDst := filepath.Join(tmp, "analyze.js")
+	sessionDst := filepath.Join(tmp, "compiler-session.js")
 	runtimeDst := filepath.Join(tmp, "ts_runtime.go")
 
 	vfs, err := os.ReadFile(vfsSrc)
@@ -51,9 +53,13 @@ func buildUnconfinedAnalyzerCoach() string {
 
 	analyze, err := os.ReadFile(analyzeSrc)
 	Expect(err).NotTo(HaveOccurred())
-	patchedAnalyze := strings.Replace(string(analyze), "return new ApiCtor({ fs: snapshot.fs, tsserverPath });", "return new ApiCtor({ fs: snapshot.fs });", 1)
-	Expect(patchedAnalyze).NotTo(Equal(string(analyze)), "unconfined analyzer must omit tsserverPath")
-	snapshotLine := "    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));\n"
+	session, err := os.ReadFile(sessionSrc)
+	Expect(err).NotTo(HaveOccurred())
+	patchedSession := strings.Replace(string(session), "const api = new ApiCtor({ fs, tsserverPath });", "const api = new ApiCtor({ fs });", 1)
+	Expect(patchedSession).NotTo(Equal(string(session)), "unconfined analyzer must omit tsserverPath")
+	Expect(os.WriteFile(sessionDst, []byte(patchedSession), 0o644)).To(Succeed())
+
+	snapshotLine := "    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.confineFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));\n"
 	typeRootsWalk := snapshotLine + `    for (const f of opts.files) {
         if (!f.path.endsWith("tsconfig.json")) continue;
         try {
@@ -64,8 +70,8 @@ func buildUnconfinedAnalyzerCoach() string {
         } catch { }
     }
 `
-	Expect(strings.Contains(patchedAnalyze, snapshotLine)).To(BeTrue())
-	patchedAnalyze = strings.Replace(patchedAnalyze, snapshotLine, typeRootsWalk, 1)
+	Expect(strings.Contains(string(analyze), snapshotLine)).To(BeTrue())
+	patchedAnalyze := strings.Replace(string(analyze), snapshotLine, typeRootsWalk, 1)
 	Expect(os.WriteFile(analyzeDst, []byte(patchedAnalyze), 0o644)).To(Succeed())
 
 	runtimeBytes, err := os.ReadFile(runtimeSrc)
@@ -82,6 +88,7 @@ func buildUnconfinedAnalyzerCoach() string {
 	}{Replace: map[string]string{
 		vfsSrc:     vfsDst,
 		analyzeSrc: analyzeDst,
+		sessionSrc: sessionDst,
 		runtimeSrc: runtimeDst,
 	}}
 	overlayPath := filepath.Join(tmp, "overlay.json")

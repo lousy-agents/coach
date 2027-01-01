@@ -4,6 +4,8 @@ import { describeErrorWithoutPaths } from "./describe-error.js";
 import { CompilerLoadError } from "./compiler-load-error.js";
 import { requireInsidePackage, resolveExportURL } from "./compiler-exports.js";
 import { requirePackageImports } from "./compiler-imports.js";
+import { unstableApiSession } from "./compiler-session.js";
+import { confinedBy } from "./vfs.js";
 export { CompilerLoadError };
 /**
  * Every `ast.<name>` this sidecar calls, so version skew that drops one
@@ -56,12 +58,12 @@ export async function loadCompiler(rootURL) {
     for (const name of AST_REQUIRED_EXPORTS)
         requireExport(ast, name);
     return {
-        api: requireExport(sync, "API"),
+        startSession: unstableApiSession(requireExport(sync, "API")),
         symbolFlags: requireExport(sync, "SymbolFlags"),
         signatureKind: requireExport(sync, "SignatureKind"),
         typeFlags: requireExport(sync, "TypeFlags"),
         ast: ast,
-        createVirtualFileSystem: requireExport(fsMod, "createVirtualFileSystem"),
+        confineFileSystem: confinedBy(requireExport(fsMod, "createVirtualFileSystem")),
     };
 }
 async function readCompilerPackageJson(rootURL) {

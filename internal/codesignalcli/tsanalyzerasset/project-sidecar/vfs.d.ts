@@ -4,6 +4,8 @@ import { isRecord, type PackageJsonInfo } from "./vfs-package-mirror.js";
 export { isRecord, type PackageJsonInfo };
 export { fromVirtualPath, toVirtualPath, VIRTUAL_ROOT } from "./vfs-paths.js";
 type CreateVirtualFileSystem = typeof import("typescript/unstable/fs").createVirtualFileSystem;
+/** Builds the filesystem a compiler reads a snapshot through. */
+export type ConfineFileSystem = (record: Record<string, string>, readStandardLibrary: (fileName: string) => string | null) => FileSystem;
 export interface ProjectSnapshot {
     fs: FileSystem;
     nonMirrorVirtualPaths: ReadonlySet<string>;
@@ -18,5 +20,6 @@ export interface ProjectSnapshot {
     canonicalizeVirtualPath(virtualPath: string): string;
     toRepoPath(virtualPath: string): string | undefined;
 }
-export declare function buildProjectSnapshot(files: readonly ProjectFile[], createVirtualFileSystem: CreateVirtualFileSystem, listingPaths?: readonly string[], readStandardLibrary?: (fileName: string) => string | null): ProjectSnapshot;
+export declare function buildProjectSnapshot(files: readonly ProjectFile[], confineFileSystem: ConfineFileSystem, listingPaths?: readonly string[], readStandardLibrary?: (fileName: string) => string | null): ProjectSnapshot;
+export declare function confinedBy(createVirtualFileSystem: CreateVirtualFileSystem): ConfineFileSystem;
 //# sourceMappingURL=vfs.d.ts.map

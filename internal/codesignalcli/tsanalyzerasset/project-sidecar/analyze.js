@@ -14,7 +14,7 @@ import { buildProjectSnapshot, toVirtualPath } from "./vfs.js";
 export { SidecarBackendError };
 export function analyzeProject(opts) {
     const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.createVirtualFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));
+    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.confineFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));
     const discovery = discoverProjectConfigs(opts.files, opts.roots);
     const tsconfigPaths = discovery.paths;
     const counts = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
@@ -26,12 +26,12 @@ export function analyzeProject(opts) {
     if (deadline !== undefined && Date.now() >= deadline) {
         return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot, opts.files);
     }
-    const api = startAnalysisAPI(snapshot, opts.compiler.api, opts.tsserverPath);
+    const session = startAnalysisSession(snapshot, opts.compiler.startSession, opts.tsserverPath);
     try {
-        return runProjects(api, snapshot, discovery, opts, deadline, counts);
+        return runProjects(session, snapshot, discovery, opts, deadline, counts);
     }
     finally {
-        api.close();
+        session.close();
     }
 }
 function emptyComplete(counts, files, roots, snapshot) {
@@ -71,18 +71,17 @@ function timeoutBeforeStart(counts, timeoutMs, roots, snapshot, files) {
         diagnostics: [{ code: "ts_sidecar_timeout", message: "timeout_ms exceeded before analysis started" }],
     }, roots, snapshot, files);
 }
-function startAnalysisAPI(snapshot, ApiCtor, tsserverPath) {
+function startAnalysisSession(snapshot, startSession, tsserverPath) {
     try {
-        return new ApiCtor({ fs: snapshot.fs, tsserverPath });
+        return startSession(snapshot.fs, tsserverPath);
     }
     catch (err) {
         throw new SidecarBackendError(`failed to start ts sidecar analysis backend: ${describeErrorWithoutPaths(err)}`);
     }
 }
-function runProjects(api, snapshot, discovery, opts, deadline, counts) {
-    const snap = api.updateSnapshot({ openProjects: discovery.paths.map(toVirtualPath) });
+function runProjects(session, snapshot, discovery, opts, deadline, counts) {
     // Sorted by config path, so a file that several projects list is read once, by the first of them.
-    const projects = [...snap.getProjects()].sort((a, b) => (a.configFileName < b.configFileName ? -1 : a.configFileName > b.configFileName ? 1 : 0));
+    const projects = [...session.openProjects(discovery.paths.map(toVirtualPath))].sort((a, b) => (a.configFileName < b.configFileName ? -1 : a.configFileName > b.configFileName ? 1 : 0));
     const visited = new Set();
     const reachVisited = new Set();
     const reachSourcesVisited = new Set();
