@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "aa840f48ebd8a7528f99546a964e5a07c870081b882a846addd5e2812c12889b",
+  "records_sha256": "9e40900ca4fb792d23ec0e8a42efd66a38844e3a8141c72362b7c78d9b8c2a95",
   "files": [
     {
       "name": "go-01.author.1.1.json",
@@ -51,6 +51,30 @@
     {
       "name": "go-02.none.1.1.json",
       "sha256": "dab9538dc9a41e4525ccc44071dce9b6949278207941d8bd220463522677691b"
+    },
+    {
+      "name": "go-03.author.1.1.json",
+      "sha256": "86a8b49035b7e8a2959cee10ffa4e82720dc8a5cc6c64ae6fec4a949bf6a2828"
+    },
+    {
+      "name": "go-03.author_with_hook.1.1.json",
+      "sha256": "c44b9148ce92b3baeeba94e4b8127ed8869895cce256986a3e644ec8e99f2ca2"
+    },
+    {
+      "name": "go-03.blind.study_prompt.1.1.json",
+      "sha256": "81840b2ebd9b3216bfa282dc45aa05c263bf8e8c4d54c299e35ec947b271f47a"
+    },
+    {
+      "name": "go-03.coach_hook.1.1.json",
+      "sha256": "9612ffb9895b73766e8b29a4f7dca0902d53a24cb5c7a2643c63abdb5910c2c7"
+    },
+    {
+      "name": "go-03.coach_tool.1.1.json",
+      "sha256": "d0167fa39fa9c4b89c580dfb9a06924c544b76facad83d77907941d30017a895"
+    },
+    {
+      "name": "go-03.none.1.1.json",
+      "sha256": "120f320d2df9d5046aaa0c7cf4e6f66b7c4241c71d9f96b9b307af3fcd534827"
     },
     {
       "name": "go-04.author.1.1.json",
@@ -269,6 +293,18 @@
       "sha256": "b423c42b931b49a46b55b5b7f27105e5ef12ffb6013f0e23480d24047451b74d"
     },
     {
+      "name": "ts-03.author.1.1.json",
+      "sha256": "b0fc09a50b617d24b793edf831abfc818914119ca15b6896296c535dcf8192e0"
+    },
+    {
+      "name": "ts-03.coach_tool.1.1.json",
+      "sha256": "991e25603ec8945de624705c9934a38be792e1d5e8f20b18b2a077342dbd4716"
+    },
+    {
+      "name": "ts-03.none.1.1.json",
+      "sha256": "d839a49b61189b981c66b16c3d2cb93091ac893ac27f9892127a119824276c59"
+    },
+    {
       "name": "ts-05.author.1.1.json",
       "sha256": "e5ecabc3f493a26249cbdc66dcbeb66f80187ff7097a7d86e2506f8476d69ad9"
     },
@@ -472,15 +508,15 @@
     },
     {
       "block_id": "go-03",
-      "status": "unfinished",
+      "status": "finished",
       "attempts": [
         {
           "started_at": "2027-01-01T23:46:03.709823Z",
-          "ended_at": null,
-          "outcome": "",
+          "ended_at": "2027-01-01T23:49:20.81808Z",
+          "outcome": "finished",
           "step": "",
           "trials": 5,
-          "tokens": 25000000
+          "tokens": 430091
         }
       ]
     },
@@ -607,6 +643,20 @@
           "step": "",
           "trials": 5,
           "tokens": 397857
+        }
+      ]
+    },
+    {
+      "block_id": "ts-03",
+      "status": "unfinished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:46:06.612402Z",
+          "ended_at": null,
+          "outcome": "",
+          "step": "",
+          "trials": 5,
+          "tokens": 25000000
         }
       ]
     },
