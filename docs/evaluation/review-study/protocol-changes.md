@@ -37,6 +37,16 @@ b0125b9087164e27f7cb822023ec38d2c1eff3b9fe532dd9fef3b35af214cf00
 
 and a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) announced it. Only these may still change: the status, the dates and clock times, the number of tasks with the counts that follow from it, the number of parallel runs, and the pilot's hash. The size and the parallel runs follow from the pilot by the rule in `sample.settings`.
 
+## Revision 2, after the scan and before any agent run
+
+The owner saw the first report on 1 January 2027 and asked for two changes: a blind review that uses no more of the model than a reasonably sure answer needs, and Go tasks that do not come from Coach's own code. No agent has run on a task. The first plan, its hash above and the scan that followed it stay on record. The new hash is announced the same way, before Coach runs on any new task.
+
+| Change | Reason | Could it favor Coach? |
+| --- | --- | --- |
+| `budget`, and a `{{steps}}` place in four prompts: each agent is told how many steps it has, and is stopped at 50 turns instead of 80 | The owner asked for it. The first plan told no agent a budget | It can. A shorter blind review may find less, and it also costs less, which is a point against Coach. The sum of the steps for a review and its fixes is the same with Coach. The pilot checks the budget over all arms together, and can only enlarge it |
+| `sample.settings`: how the size follows when the pilot enlarges the budget | The rule would otherwise use the minutes and tokens of the smaller budget | No |
+| `problem_classes.not_planted` is corrected | It was wrong for the first Go problems, as described below. It is true of the new ones | No |
+
 ## The scan
 
 It ran after that comment. The first try stopped without output, because Node was not on the path. The first complete one, at commit `91bcaba3`, counted signals that Coach marks as `resolved`, which means that the change removed the finding. Four of its 25 findings on correct Go code were of that kind. The command now leaves them out, and the scan ran again. What Coach printed was the same byte for byte, and so was which problems it found.

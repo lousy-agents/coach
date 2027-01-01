@@ -12,4 +12,6 @@ Find the real problems in the change: behavior that is wrong, and rules of this 
 
 Check each problem against the code before you report it. Leave out formatting, naming and matters of taste.
 
+You have about {{steps}} steps for this, where a step is one reply of yours with any number of tool calls in it. Read and run several things in one step where you can: the change, both rule files and the changed files fit in the first two or three. Start with what can do the most harm. Write a problem to the list as soon as you have confirmed it, so that nothing is lost. Stop when you have looked at every changed function, or when the steps are used up, whichever comes first.
+
 {{findings_list}}

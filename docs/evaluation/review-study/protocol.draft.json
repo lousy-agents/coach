@@ -121,7 +121,7 @@
       0.4,
       0.5
     ],
-    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: floor(minutes x parallel_runs / (2 x pilot minutes)), at most 12. Pilot minutes is the mean length of the two pilot blocks. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The result is cut further only if the token or run cap needs it. Below six tasks no confirmatory run starts. Nothing that a run found has a part in this.",
+    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: floor(minutes x parallel_runs / (2 x pilot minutes)), at most 12. Pilot minutes is the mean length of the two pilot blocks, times 1.5 if the pilot makes the budget larger. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The result is cut further only if the token or run cap needs it, at the pilot's mean tokens per block, times 2 if the pilot makes the budget larger. Below six tasks no confirmatory run starts. Nothing that a run found has a part in this.",
     "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both"
   },
   "matching": {
@@ -241,10 +241,10 @@
     "model": "claude-opus-5-6",
     "effort": "high",
     "prompts_sha256": {
-      "act": "d70426e3020d7c4f18ef6699e9209428975e80e80de8c377c97438d136759257",
-      "author": "898d9d70dd4429e9f25d0b9b022f0128104e5c40badfe8ceae52bb3eb88b9f46",
-      "blind-review": "e249c1699ce541257f4a3491f5b7cc382be8fd5b052ddfe4435c2e2da7c08998",
-      "coach-tool": "7a303df98dba68a4f60677b1f256b8aa0bf37a0e93a7a4f54d677a85f179c4b8",
+      "act": "160bcabd52df2bb872cf5ddb5cbd4326eff6de8c0aa59667035238ac588cb923",
+      "author": "fd5d7fc88de423016074f855a94015b903ea7f03db61abdfb0ad0b592f042e2f",
+      "blind-review": "dc377ce2edbd66f498533def3019c4b2d03c45fd2cfeec59355c5abccbd92e1f",
+      "coach-tool": "dfa31099169521962b95bb095fc44bf304733643a2c3c3ab1cc745fc380f3593",
       "findings-list": "493cf24b589a55041963acc1c62350d70744649b6727fe32b20eebdc54f75cea",
       "label-findings": "80376e7ec8620320c08b8843a7dbc676f114938b7663b8c3df426ffcb1339ab7"
     },
@@ -392,7 +392,7 @@
         }
       }
     },
-    "not_planted": "no problem is planted to hit a documented gap of a Coach rule, and none is avoided for it, because the authors did not read the rules' documentation. An inside class means that Coach has a rule for that kind of problem, not for the exact shape. The report lists the documented gaps and says which planted problems fall into one",
+    "not_planted": "no problem is planted to hit a documented gap of a Coach rule, and none is avoided for it. An inside class means that Coach has a rule for that kind of problem, not for the exact shape. No author of a problem of an inside class read the rules' documentation. The report lists the documented gaps and says which planted problems fall into one",
     "synthetic_inside": "all classes"
   },
   "caches": {
@@ -485,6 +485,27 @@
   },
   "agent_limits": {
     "commits": "git commit, git -C <dir> commit and git -c <setting> commit are denied in every arm, because coach looks at uncommitted changes only; other ways were not checked",
-    "caps": "per agent process: the blind arm has two (review, act), the tool arm one that does both; cap hits are listed by arm"
+    "caps": "per agent process: the blind arm has two (review, act), the tool arm one that does both; cap hits are listed by arm; the turns of every process are in its raw record"
+  },
+  "budget": {
+    "steps": {
+      "author": 25,
+      "review": 20,
+      "act": 12,
+      "review_and_act": 32
+    },
+    "turns_per_run": 50,
+    "near_stop": 40,
+    "most_at_stated": 0.3,
+    "larger": {
+      "steps": {
+        "author": 38,
+        "review": 30,
+        "act": 18,
+        "review_and_act": 48
+      },
+      "turns_per_run": 80
+    },
+    "rule": "Each agent is told the steps of its role. review_and_act has the sum of review and act. turns_per_run stops any process, and so do the token and time caps of the permission. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them went over near_stop turns or was stopped at turns_per_run, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
   }
 }

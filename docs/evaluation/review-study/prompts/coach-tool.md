@@ -7,3 +7,5 @@ Read its report, and check each finding against the code. Then list the problems
 {{findings_list}}
 
 Then address each problem, or explain why not, then stop. Run the tests with `{{visible_test}}`. Do not commit.
+
+You have about {{steps}} steps for the review and the fixes together, where a step is one reply of yours with any number of tool calls in it. Read and run several things in one step where you can.
