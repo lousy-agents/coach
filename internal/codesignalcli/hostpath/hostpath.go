@@ -16,7 +16,7 @@ import (
 var startedTools = []string{"git", "go", "node", "npm", "mise", "pnpm", "bun"}
 
 // childTools are the further names that the programs coach starts look up.
-var childTools = []string{"gcc", "g++", "cc", "c++", "clang", "clang++", "pkg-config", "gopackagesdriver", "sh", "bash", "env", "as", "ld", "ar", "ssh", "gfortran"}
+var childTools = []string{"gcc", "g++", "cc", "c++", "clang", "clang++", "pkg-config", "gopackagesdriver", "sh", "bash", "env", "as", "ld", "ar", "ssh", "gfortran", "swig"}
 
 // packageManagerVariables mark an environment a package manager built for a
 // script or command it runs, into which it exports the repository's .npmrc,
@@ -99,26 +99,46 @@ func (r repository) confineVariables() {
 	underManager := slices.ContainsFunc(packageManagerVariables, func(name string) bool { return os.Getenv(name) != "" })
 	for _, name := range slices.Concat(nodeVariables, programVariables) {
 		value := os.Getenv(name)
-		namesRepository := slices.ContainsFunc(namedPaths(value), r.holds)
-		if namesRepository || underManager && slices.Contains(nodeVariables, name) {
+		// A relative GOENV names a file of whichever directory go runs in,
+		// which can be a copy of the repository.
+		relativeGoEnv := name == "GOENV" && value != "" && value != "off" && !filepath.IsAbs(value)
+		if r.namedBy(value) || relativeGoEnv || underManager && slices.Contains(nodeVariables, name) {
 			_ = os.Unsetenv(name)
 		}
 	}
 }
 
-// namedPaths are the absolute paths in a variable's value, alone, in a list,
-// or joined to a flag as in -B/dir or -toolexec=/dir/wrap.
-func namedPaths(value string) []string {
-	var paths []string
-	fields := strings.FieldsFunc(value, func(c rune) bool {
+// namedBy reports whether a variable's value names a file of the repository:
+// as the whole value or an entry of a list, as a word of it, alone or joined
+// to a flag as in -B/dir, or as a repository directory written inside it,
+// which finds a path with a space in it.
+func (r repository) namedBy(value string) bool {
+	words := strings.FieldsFunc(value, func(c rune) bool {
 		return unicode.IsSpace(c) || c == '=' || c == filepath.ListSeparator
 	})
-	for _, field := range fields {
-		if filepath.IsAbs(field) {
-			paths = append(paths, field)
-		} else if at := strings.IndexByte(field, filepath.Separator); at >= 0 && strings.HasPrefix(field, "-") {
-			paths = append(paths, field[at:])
+	for _, candidate := range append(filepath.SplitList(value), words...) {
+		candidate = strings.Trim(candidate, `"'`)
+		if at := strings.IndexByte(candidate, filepath.Separator); at >= 0 && strings.HasPrefix(candidate, "-") {
+			candidate = candidate[at:]
+		}
+		if filepath.IsAbs(candidate) && r.holds(candidate) {
+			return true
 		}
 	}
-	return paths
+	return slices.ContainsFunc(r.roots, func(root string) bool { return writes(value, root) && r.holds(root) })
+}
+
+// writes reports whether value has root written in it as a whole path or as
+// the start of a longer one, and not as the start of a sibling's name.
+func writes(value, root string) bool {
+	for {
+		at := strings.Index(value, root)
+		if at < 0 {
+			return false
+		}
+		value = value[at+len(root):]
+		if value == "" || strings.ContainsRune(string([]rune{filepath.Separator, filepath.ListSeparator, '/', ' ', '\t', '"', '\''}), rune(value[0])) {
+			return true
+		}
+	}
 }

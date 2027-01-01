@@ -82,11 +82,13 @@ func (r *repository) addWorktrees(gitDir string) {
 	if filepath.Base(common) == ".git" {
 		r.add(filepath.Dir(common))
 	}
-	records, err := filepath.Glob(filepath.Join(common, "worktrees", "*", "gitdir"))
+	// Read, not globbed: the repository's own path may read as a pattern.
+	worktrees, err := os.ReadDir(filepath.Join(common, "worktrees"))
 	if err != nil {
 		return
 	}
-	for _, record := range records {
+	for _, worktree := range worktrees {
+		record := filepath.Join(common, "worktrees", worktree.Name(), "gitdir")
 		if line, ok := firstLine(record); ok {
 			r.add(filepath.Dir(absoluteFrom(filepath.Dir(record), line)))
 		}
@@ -133,7 +135,7 @@ func (r repository) holds(name string) bool {
 // dotfiles is.
 func personalInDotfiles(name, root string) bool {
 	home, err := os.UserHomeDir()
-	if err != nil || inNodeModules(name) || !sameDirectory(home, root) {
+	if err != nil || !sameDirectory(home, root) {
 		return false
 	}
 	return slices.ContainsFunc(personalDirectories, func(personal string) bool {
@@ -175,8 +177,4 @@ func under(name, root string) bool {
 		}
 		name = parent
 	}
-}
-
-func inNodeModules(name string) bool {
-	return slices.Contains(strings.Split(name, string(filepath.Separator)), "node_modules")
 }
