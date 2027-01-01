@@ -36,6 +36,8 @@ type state struct {
 	// LoginWorked is set by the first agent that got an answer. A refusal after that is an outage, not a wrong token.
 	LoginWorked bool   `json:"login_worked"`
 	PilotPushed string `json:"pilot_records_sha256_pushed,omitempty"`
+	// PilotBudget decides the budget of the confirmatory runs, also after the runner started again.
+	PilotBudget budgetUse `json:"pilot_budget"`
 }
 
 type frozen struct {

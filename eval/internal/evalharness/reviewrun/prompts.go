@@ -41,7 +41,7 @@ func (p Prompts) Hashes() map[string]string {
 
 // fill goes over the text once for the list and once for the rest, so that nothing inside a request or a finding is
 // taken for a marked place.
-func (p Prompts) fill(name string, task reviewtasks.Task, findings []reviewrecords.Finding) string {
+func (p Prompts) fill(name string, steps int, task reviewtasks.Task, findings []reviewrecords.Finding) string {
 	text := strings.ReplaceAll(p[name], "{{findings_list}}", strings.TrimSpace(p["findings-list"]))
 	var lines []string
 	for _, finding := range findings {
@@ -49,6 +49,6 @@ func (p Prompts) fill(name string, task reviewtasks.Task, findings []reviewrecor
 	}
 	return strings.NewReplacer(
 		"{{request}}", task.Request, "{{visible_test}}", task.VisibleTest,
-		"{{findings_path}}", findingsFile, "{{findings}}", strings.Join(lines, "\n"),
+		"{{steps}}", itoa(steps), "{{findings_path}}", findingsFile, "{{findings}}", strings.Join(lines, "\n"),
 	).Replace(text)
 }

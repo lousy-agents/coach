@@ -39,7 +39,7 @@ func (s *study) rehearse(ctx context.Context, draft Protocol, known []string) (s
 		RunID: "rehearsal", Phase: phasePilot, Protocol: reviewrecords.Protocol{ID: draft.ProtocolID, SHA256: draft.SHA256},
 		Versions: versions(draft, permission, s.images, s.prompts), Arms: draft.Arms, Seed: draft.Seeds.Order,
 		Marker: draft.Publication.MarkerString, Prompts: s.prompts, Token: reviewrun.NewSecret(rehearsalToken), Now: time.Now,
-		Caps: reviewrun.Caps{Tokens: 5_000_000, Turns: 80, Timeout: rehearsalCap},
+		Steps: draft.Budget.Steps, Caps: reviewrun.Caps{Tokens: 5_000_000, Turns: draft.Budget.TurnsPerRun, Timeout: rehearsalCap},
 	}
 	sandbox, err := reviewsandbox.Start(ctx, s.recipe.Docker, s.images, &reviewsandbox.StandIn{PlanUsed: "0.10"})
 	if err != nil {

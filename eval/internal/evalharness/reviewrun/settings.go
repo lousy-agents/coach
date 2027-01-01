@@ -21,9 +21,14 @@ type Settings struct {
 	Marker   string
 	Prompts  Prompts
 	Caps     Caps
-	Token    Secret
-	Now      func() time.Time
+	// Steps is the budget that each role is told, in model turns. Nothing stops an agent that goes over it.
+	Steps map[string]int
+	Token Secret
+	Now   func() time.Time
 }
+
+// Roles are what an agent process can be. Each is told its own budget.
+var Roles = []string{"author", "review", "act", "review_and_act"}
 
 // Caps stop one agent process. A process that reaches one has failed on its own account.
 type Caps struct {
@@ -75,6 +80,11 @@ func (s Settings) check() error {
 	}
 	if len(s.Arms) == 0 || !slices.Contains([]string{"pilot", "confirmatory"}, s.Phase) {
 		return errors.New("the run has no arms or no phase")
+	}
+	for _, role := range Roles {
+		if s.Steps[role] <= 0 {
+			return fmt.Errorf("the budget of the role %s is missing", role)
+		}
 	}
 	for _, name := range promptNames {
 		if strings.TrimSpace(s.Prompts[name]) == "" {
