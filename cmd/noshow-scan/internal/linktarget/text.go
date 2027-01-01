@@ -10,6 +10,8 @@ type Text struct {
 	Start string
 	// Segments are the names to walk, ".." included.
 	Segments []string
+	// Folder says that the text ends in a way that only a folder satisfies.
+	Folder bool
 }
 
 // Parse takes a link's text apart, for a root on volume, which is "" where paths have none. It reports false for text
@@ -20,7 +22,7 @@ func Parse(text, volume string, windows bool) (Text, bool) {
 		return Text{}, false
 	}
 	if !windows {
-		return Text{Start: startOf(strings.HasPrefix(text, "/"), "/"), Segments: segments(text)}, true
+		return Text{Start: startOf(strings.HasPrefix(text, "/"), "/"), Segments: segments(text), Folder: asksForFolder(text)}, true
 	}
 	text = strings.ReplaceAll(text, `\`, "/")
 	drive := ""
@@ -34,7 +36,11 @@ func Parse(text, volume string, windows bool) (Text, bool) {
 	case drive != "" && (!rooted || !strings.EqualFold(drive, volume)):
 		return Text{}, false
 	}
-	return Text{Start: startOf(rooted, volume+`\`), Segments: segments(text)}, true
+	return Text{Start: startOf(rooted, volume+`\`), Segments: segments(text), Folder: asksForFolder(text)}, true
+}
+
+func asksForFolder(text string) bool {
+	return strings.HasSuffix(text, "/") || strings.HasSuffix(text, "/.")
 }
 
 func isDrive(volume string) bool {
