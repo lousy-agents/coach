@@ -72,6 +72,8 @@ var _ = Describe("a request that noshow-scan refuses", func() {
 		Entry("the root as an ignored entry, which git prints when it ignores the whole folder", func(r map[string]any) {
 			r["ignored"] = []string{"a.log", "./"}
 		}, "git ignores the whole root"),
+		Entry("the root written without a slash as an ignored entry", func(r map[string]any) { r["ignored"] = []string{"."} }, "ignored[0]"),
+		Entry("an ignored entry that holds a NUL", func(r map[string]any) { r["ignored"] = []string{"a\x00b"} }, "ignored[0]"),
 		Entry("a list together with disable_ignore", func(r map[string]any) {
 			r["ignored"], r["disable_ignore"] = []string{"a"}, true
 		}, "disable_ignore"),
