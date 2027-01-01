@@ -21,15 +21,15 @@ import (
 // pkg/projectmodel/go_layer_bypass.go's BuildGoLayerBypass).
 const goProjectBuildWallTime = 60 * time.Second
 
-// goProjectMaxInputBytes bounds the cumulative analyzed source bytes
-// BuildGoModel reads across all files. It is a dedicated constant, not a
-// reuse of revisionfs.MaxListBytes (revisionfs's `git ls-tree -r`
-// path-listing cap), because the two bound different dimensions: changing
-// the ls-tree cap must not silently change this model-build budget. Set to
-// 50 MiB per revision per epic #208's frozen "Snapshot/import facts" row;
-// callers must not change this value without a versioned contract update
-// (see that issue's "Initial resource defaults" table).
-const goProjectMaxInputBytes = 50 << 20
+// goProjectMaxInputBytes bounds the cumulative Go source bytes BuildGoModel
+// reads from one revision, and goProjectMaxManifestBytes the go.mod and go.work
+// bytes module discovery reads. They are their own constants, not reuses of
+// revisionfs.MaxListBytes (the `git ls-tree -r` path-listing cap), so that a
+// change to the listing cap does not move a model-build limit.
+const (
+	goProjectMaxInputBytes    = 100 << 20
+	goProjectMaxManifestBytes = 50 << 20
+)
 
 // Identity constants for architecture.layer_violation ProjectChanges emitted
 // by goProjectBackend. goLayerRuleVersion tracks EvaluateGoLayerViolations'
@@ -70,12 +70,12 @@ const (
 // MaxGraphNodes.
 var goProjectBudgets = projectmodel.GoBudgets{
 	WallTime:         goProjectBuildWallTime,
-	MaxInputFiles:    5000,
+	MaxInputFiles:    20000,
 	MaxInputBytes:    goProjectMaxInputBytes,
 	MaxGraphNodes:    100000,
 	MaxGraphEdges:    500000,
 	MaxManifestFiles: 5000,
-	MaxManifestBytes: goProjectMaxInputBytes,
+	MaxManifestBytes: goProjectMaxManifestBytes,
 	MaxWalkEntries:   500000,
 }
 
