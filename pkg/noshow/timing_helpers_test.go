@@ -19,7 +19,7 @@ func leastUnder(limit time.Duration, measure func() time.Duration) time.Duration
 }
 
 // longestGap is the longest time run spends between two looks at the context it is given.
-func longestGap(run func(ctx context.Context)) time.Duration {
+func longestGap(run func(ctx context.Context), _ ...func()) time.Duration {
 	return leastUnder(longestCheckGap, func() time.Duration {
 		ctx := newGapContext()
 		run(ctx)
@@ -28,7 +28,7 @@ func longestGap(run func(ctx context.Context)) time.Duration {
 }
 
 // runTime is how long run takes, for a spec that wants it under limit.
-func runTime(limit time.Duration, run func()) time.Duration {
+func runTime(limit time.Duration, run func(), _ ...func()) time.Duration {
 	return leastUnder(limit, func() time.Duration {
 		start := time.Now()
 		run()
