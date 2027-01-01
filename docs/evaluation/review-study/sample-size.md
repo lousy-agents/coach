@@ -23,31 +23,31 @@ The labels use the corrected intervals: 3 primary claims in an experiment, each 
 
 | Comparison | Tasks | Corrected, for the label | Plain 95% |
 | --- | --- | --- | --- |
-| Gap rate, all problems | 10 | ±0.30 to ±0.43 | ±0.23 to ±0.33 |
-| Time or tokens, as a ratio | 12 | ×/÷ 1.94 | ×/÷ 1.67 |
-| Gap rate, inside or outside only | 10 | no label | ±0.30 to ±0.40 |
-| Gap rate, synthetic tasks only | 7 | no label | ±0.29 to ±0.41 |
-| Gap rate, real commits only | 3 | no label | ±0.78 to ±1.11 |
+| Gap rate, all problems | 10 | ±0.29 to ±0.41 | ±0.22 to ±0.32 |
+| Time or tokens, as a ratio | 12 | ×/÷ 1.92 | ×/÷ 1.66 |
+| Gap rate, inside or outside only | 10 | no label | ±0.29 to ±0.39 |
+| Gap rate, Go, synthetic tasks only | 7 | no label | ±0.29 to ±0.41 |
+| Gap rate, Go, real commits only | 3 | no label | ±0.78 to ±1.11 |
 
-Correcting over all 12 primary claims at once would give ±0.39 to ±0.56 on the gap rate and ×/÷ 2.35 on time and tokens.
+Correcting over all 12 primary claims at once would give ±0.38 to ±0.54 on the gap rate and ×/÷ 2.30 on time and tokens.
 
 How often a true difference in gap rate gets a label, at the high and at the low planning variance:
 
 | True difference | Labelled |
 | --- | --- |
-| 0.30 | 26% to 54% |
-| 0.40 | 47% to 82% |
-| 0.50 | 69% to 96% |
+| 0.30 | 27% to 56% |
+| 0.40 | 49% to 84% |
+| 0.50 | 72% to 96% |
 
 ## Other budgets
 
 | Tasks per language | Total runs | Gap rate, corrected | Time or tokens, corrected |
 | --- | --- | --- | --- |
-| 6 | 136 | ±0.68 to ±0.97 | ×/÷ 3.65 |
-| 8 | 172 | ±0.44 to ±0.63 | ×/÷ 2.53 |
-| **12** | 244 | ±0.30 to ±0.43 | ×/÷ 1.94 |
-| 16 | 316 | ±0.24 to ±0.34 | ×/÷ 1.72 |
-| 20 | 388 | ±0.21 to ±0.30 | ×/÷ 1.60 |
+| 6 | 136 | ±0.55 to ±0.79 | ×/÷ 3.17 |
+| 8 | 172 | ±0.41 to ±0.58 | ×/÷ 2.42 |
+| **12** | 244 | ±0.29 to ±0.41 | ×/÷ 1.92 |
+| 16 | 316 | ±0.24 to ±0.34 | ×/÷ 1.71 |
+| 20 | 388 | ±0.20 to ±0.29 | ×/÷ 1.60 |
 | 30 | 568 | ±0.16 to ±0.23 | ×/÷ 1.45 |
 | 50 | 928 | ±0.12 to ±0.17 | ×/÷ 1.32 |
 

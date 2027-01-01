@@ -122,7 +122,7 @@
   },
   {
    "id": "D3",
-   "title": "Two synthetic tasks modeled on past work for every real commit from an unrelated project, reported together and apart",
+   "title": "Go: two synthetic tasks for every real commit, shown together and apart. TypeScript: synthetic tasks only",
    "changed_by_review": "zach asked for synthetic tasks based on past work. Before that, half generated programs and half real commits.",
    "reversible_by": "Before the tasks are frozen",
    "premises": [
@@ -137,7 +137,7 @@
      "evidence": "the same"
     },
     {
-     "premise": "One unrelated project per language gives enough real commits in time",
+     "premise": "One unrelated Go project gives enough real commits in time",
      "verified": false,
      "evidence": "tried while the tasks are built; otherwise all are synthetic"
     }
@@ -152,7 +152,7 @@
    "requirements": [
     {
      "requirement": "Balance synthetic tasks with real code and say what each shows",
-     "met": true
+     "met": false
     },
     {
      "requirement": "Claim nothing beyond the tested tasks",
@@ -171,7 +171,7 @@
      "criteria_total": 5
     }
    ],
-   "score": 0.67,
+   "score": 0.545,
    "status": "low_confidence"
   },
   {

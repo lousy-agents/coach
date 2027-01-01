@@ -1,0 +1,26 @@
+# What each agent is told
+
+These are the complete prompts of the study. The harness adds nothing to them, apart from filling in the marked places.
+
+| File | Who gets it |
+| --- | --- |
+| [`author.md`](author.md) | The coding agent, in every arm |
+| [`blind-review.md`](blind-review.md) | The blind reviewer, in a new process |
+| [`act.md`](act.md) | The coding agent, with the blind reviewer's findings |
+| [`coach-tool.md`](coach-tool.md) | The coding agent, when it uses Coach as a tool |
+| [`label-findings.md`](label-findings.md) | Two new agents, after all reviews are done, to check the matching program |
+| [`findings-list.md`](findings-list.md) | Part of `blind-review.md` and `coach-tool.md` |
+
+| Place | Filled with |
+| --- | --- |
+| `{{request}}` | The task's `request.md` |
+| `{{visible_test}}` | The task's `visible_test` |
+| `{{findings_path}}` | A file outside the repository, the same path in every arm |
+| `{{findings_list}}` | `findings-list.md` |
+| `{{items}}` | Ten findings without their arm, each with its file, line, category and sentence, 30 lines of code to each side, and the known problems of its task |
+| `{{findings}}` | The reviewer's lines, as written, in the order it wrote them |
+
+- With Coach as a hook there is no prompt. The agent sees what the hook script prints.
+- When a review lists nothing, `act.md` is not sent, because there is nothing to act on.
+- The files do not mention a study, planted problems or another kind of review.
+- The prompts are fixed by hash before the first run that counts. The pilot may show that one does not work, for example that an agent does not write its list. Then the wording may change once, for that reason only, and both versions are published.

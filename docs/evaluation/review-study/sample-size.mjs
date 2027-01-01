@@ -47,17 +47,17 @@ const planted = (tasks) => (tasks * sample.tasks_with_problems_per_language) / s
 // Variance of one task's difference in gap rate, over the given number of planted problems.
 const taskVariance = (problems, i) =>
   (planning.problem_difference_variance[i] / problems) * (1 + (problems - 1) * planning.correlation_within_task[i]);
-const half = (tail, tasks, variance, strata = 2) => tCritical(tail, tasks - strata) * Math.sqrt(variance / tasks);
+const half = (tail, tasks, variance) => tCritical(tail, tasks - 1) * Math.sqrt(variance / tasks);
 const plain = alpha / 2, corrected = alpha / primary / 2;
 
 const chance = (difference, i) => {
-  const df = withProblems - 2, se = Math.sqrt(taskVariance(all, i) / withProblems);
+  const df = withProblems - 1, se = Math.sqrt(taskVariance(all, i) / withProblems);
   return `${Math.round(100 * (1 - tCdf(tCritical(corrected, df), df, difference / se)))}%`;
 };
 
 const f2 = (x) => x.toFixed(2), n0 = (x) => x.toLocaleString("en-US");
-const range = (tail, tasks, problems, strata) =>
-  [0, 1].map((i) => f2(half(tail, tasks, taskVariance(problems, i), strata))).map((x) => `±${x}`).join(" to ");
+const range = (tail, tasks, problems) =>
+  [0, 1].map((i) => f2(half(tail, tasks, taskVariance(problems, i)))).map((x) => `±${x}`).join(" to ");
 const ratio = (tail, tasks) => `×/÷ ${f2(Math.exp(half(tail, tasks, planning.cost_log_sd ** 2)))}`;
 const table = (head, rows) => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
 
@@ -94,8 +94,8 @@ ${table(["Comparison", "Tasks", "Corrected, for the label", "Plain 95%"], [
   ["Gap rate, all problems", withProblems, range(corrected, withProblems, all), range(plain, withProblems, all)],
   ["Time or tokens, as a ratio", tasks, ratio(corrected, tasks), ratio(plain, tasks)],
   ["Gap rate, inside or outside only", withProblems, "no label", range(plain, withProblems, perTask.inside)],
-  ["Gap rate, synthetic tasks only", sample.sources.synthetic.with_problems, "no label", range(plain, sample.sources.synthetic.with_problems, all, 1)],
-  ["Gap rate, real commits only", sample.sources.real_commit.with_problems, "no label", range(plain, sample.sources.real_commit.with_problems, all, 1)],
+  ["Gap rate, Go, synthetic tasks only", sample.sources.go.synthetic.with_problems, "no label", range(plain, sample.sources.go.synthetic.with_problems, all)],
+  ["Gap rate, Go, real commits only", sample.sources.go.real_commit.with_problems, "no label", range(plain, sample.sources.go.real_commit.with_problems, all)],
 ])}
 
 Correcting over all ${4 * primary} primary claims at once would give ${range(corrected / 4, withProblems, all)} on the gap rate and ${ratio(corrected / 4, tasks)} on time and tokens.

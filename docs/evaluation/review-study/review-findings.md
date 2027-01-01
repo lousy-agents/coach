@@ -97,4 +97,26 @@ A fresh general-purpose agent that had not seen this file reported 12 problems. 
 
 On 2026-12-31 zach asked for the finished report within 24 hours. The study went from 50 tasks per language to 12, without repeats or a choice of reviewer. The intervals are about two and a half times as wide.
 
-**The interval method changed too, before any run.** The plan was to resample tasks (bootstrap-t). A simulation with ten tasks and a gap rate that moves in quarters showed resampled intervals up to 20 times as wide as Student's t, because many resamples have almost no spread. Student's t covered 96.2% to 98.3% against a nominal 98.3%, so it is used instead, and the shortfall is reported.
+**The interval method changed too, before any run.** The plan was to resample tasks (bootstrap-t). A simulation with ten tasks and a gap rate that moves in quarters showed resampled intervals up to 20 times as wide as Student's t, because many resamples have almost no spread. Student's t came close to its nominal 98.3%, so it is used instead, and the shortfall is reported.
+
+**TypeScript lost its real commits.** They needed a package install that was not permitted. All twelve TypeScript tasks are synthetic, which departs from the goal's balance of generated tasks and real code. The scope says so, and the two languages are not compared.
+
+## Review of the analysis code
+
+Two reviewers, a blind one and `system-design-expert`, read the analysis at `8d08ebdd`, before any run. The statistics and the order of the labels held up. They showed that the code and this design disagreed, so both were settled before the freeze:
+
+- A lost token count is left out and listed. The design said it would be charged at the cap, which is an invented number.
+- A claim needs at least five tasks, an interval and checks that could be made. Otherwise it gets no verdict.
+- The analysis refuses a protocol whose rules differ from its own, and records of versions, tasks or arms that the protocol does not name.
+- The simulation had assumed that both methods vary alike. When one method varies far more than the other, the ranges hold the true value only 92% to 96% of the time. [`interval-check.md`](interval-check.md) replaces the earlier figures of 96.2% to 98.3%.
+- Three planned descriptions are dropped because nothing computes them: the whole-session difference between S0 and S1, cost at list prices, and whether a finding was in Coach's output. The outside problems that `coach_tool` names stand in for the last one.
+
+**The second round**, by two fresh reviewers at `7296cb70`, found faults that would have changed results. Most are fixed in the code:
+
+- A blind review that ended normally without a findings list counted as 100% missed, but was not listed as a failure. A hook that did not run was dropped as a fault of the setup, which hid a failure of Coach. Both now count and are listed.
+- A matching error that was not measured was read as zero.
+- The interval check was said to err against Coach only. It errs in favor of whichever method varies more, and two more rows show that.
+- Grades kept back for private data, and a language with fewer tasks than the other, would have stopped the report.
+- The hash of the raw records could be left out without a warning. It is now required, with its comment.
+
+Not changed: a block with a missing arm is left out whole, and a problem's group is taken from the answer key.
