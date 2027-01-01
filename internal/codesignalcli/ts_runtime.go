@@ -50,7 +50,7 @@ type tsRuntime struct {
 // given. The resolved compiler names a version; the scanned repository's own
 // bytes are never run.
 func ensureVerifiedCompiler(ctx context.Context, version, repositoryRoot string) (verifiedcompiler.Materialized, error) {
-	userCache, err := os.UserCacheDir()
+	userCache, err := userCacheRoot(os.Getenv("XDG_CACHE_HOME"), os.UserCacheDir)
 	if err != nil {
 		return verifiedcompiler.Materialized{}, &verifiedcompiler.FetchError{Message: fmt.Sprintf(
 			"cannot locate your user cache directory (%v); set XDG_CACHE_HOME or HOME to an absolute path, then rerun", err)}
