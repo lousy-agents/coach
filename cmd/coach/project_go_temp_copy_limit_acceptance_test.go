@@ -124,11 +124,11 @@ func commitManyEmptyFiles(repo string, directories, files int) {
 }
 
 var _ = Describe("coach codesignal's Go layer-bypass search does not multiply what the packages embed", func() {
-	It("leaves no more in the Go build cache for a file that every level of nested packages embeds", func() {
+	DescribeTable("leaves no more in the Go build cache for a file that every level of nested packages embeds", func(beforeDirective string) {
 		const assetBytes = 30 << 20
 		repo := noSourcesRepo(netHTTPHandlerFile)
 		for _, dir := range []string{"nest", "nest/a", "nest/a/b"} {
-			commitFile(repo, dir+"/embedded.go", "package nested\n\nimport \"embed\"\n\n//go:embed all:*\nvar Files embed.FS\n")
+			commitFile(repo, dir+"/embedded.go", "package nested\n\nimport \"embed\"\n\n"+beforeDirective+"//go:embed all:*\nvar Files embed.FS\n")
 		}
 		writeWorktreeFile(repo, "nest/a/b/asset.bin", strings.Repeat("x", assetBytes))
 		runGitInRepo(repo, "add", "-A")
@@ -140,7 +140,11 @@ var _ = Describe("coach codesignal's Go layer-bypass search does not multiply wh
 
 		Expect(exitCode).To(Equal(0), "stderr: %s\n%s", stderr, text)
 		Expect(filesOfAtLeast(cache, assetBytes)).To(BeEmpty(), "compiled packages that carry the embedded file")
-	})
+	},
+		Entry("with the directive at the start of the line", ""),
+		Entry("after a carriage return", "\r"),
+		Entry("after a space", " "),
+	)
 })
 
 func filesOfAtLeast(root string, size int64) (large []string) {

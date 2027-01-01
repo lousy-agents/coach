@@ -304,6 +304,43 @@ var _ = Describe("the programs coach starts when PATH reaches into the scanned r
 		Expect(string(recorded)).To(HavePrefix("set=\n"))
 	})
 
+	It("removes a flag that names a directory of a repository whose path has a space in it", func() {
+		spaced := filepath.Join(GinkgoT().TempDir(), "my repo")
+		runGitInRepo(repo, "clone", "--quiet", ".", spaced)
+		outside := GinkgoT().TempDir()
+		writeExecutable(filepath.Join(outside, "git"), "printf '%s\\n' \"set=${CGO_CFLAGS+yes}\" >> '"+ran+"'\nexec '"+onPath("git")+"' \"$@\"")
+
+		stderr, exitCode := scanFrom(spaced, searchPath(outside, host()), []string{"CGO_CFLAGS=-B" + spaced + "/tools"}, "--baseline")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		recorded, err := os.ReadFile(ran)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(recorded)).To(HavePrefix("set=\n"))
+	})
+
+	It("runs no Go package driver from outside the repository either, because one can run what the repository says", func() {
+		repo = noSourcesRepo(netHTTPHandlerFile)
+		driver := filepath.Join(GinkgoT().TempDir(), "gopackagesdriver")
+		writeExecutable(driver, ": > '"+ran+"'\necho '{\"NotHandled\":true}'")
+
+		stderr, _ := scanFrom(repo, searchPath(filepath.Dir(onPath("go")), host()), []string{"GOPACKAGESDRIVER=" + driver}, "--baseline", "--project-config", "project.json")
+
+		Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
+	})
+
+	It("finds npm in the person's own directory when their home is the scanned repository", func() {
+		skipWithoutRealTypeScriptCompiler()
+		project := repositoryWithPolicyRoots(".")
+		installRealTypescriptCompiler(project, true)
+		bin := filepath.Join(project, ".local", "bin")
+		writeExecutable(filepath.Join(bin, "npm"), "echo 6.0.0")
+
+		stderr, _ := scanFrom(project, searchPath(bin, nodeOnlyPath()), []string{"HOME=" + project, "XDG_CACHE_HOME=" + GinkgoT().TempDir()},
+			"--baseline", "--project-config", "project.json", "--project-language", "typescript")
+
+		Expect(stderr).To(ContainSubstring("npm 6.0.0"))
+	})
+
 	It("keeps a version manager's directory in a dotfiles home, whose npm is a link into node_modules", func() {
 		bin := filepath.Join(repo, ".nvm", "versions", "node", "v24", "bin")
 		cli := filepath.Join(repo, ".nvm", "versions", "node", "v24", "lib", "node_modules", "npm", "bin", "npm-cli.js")

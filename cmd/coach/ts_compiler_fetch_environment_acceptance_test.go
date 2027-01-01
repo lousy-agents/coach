@@ -48,6 +48,12 @@ var _ = Describe("what a surrounding tool and an earlier scan leave behind canno
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 	})
 
+	It("installs the native package even when the person's npm settings omit optional ones", func() {
+		_, stderr, exitCode := scan("npm_config_omit=optional")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+	})
+
 	It("does not hand NODE_PATH or a compile cache to npm", func() {
 		seen := filepath.Join(GinkgoT().TempDir(), "seen")
 		dir := nodeOnlyPath()
