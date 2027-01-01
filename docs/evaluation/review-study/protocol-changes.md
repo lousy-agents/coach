@@ -27,6 +27,12 @@ b0125b9087164e27f7cb822023ec38d2c1eff3b9fe532dd9fef3b35af214cf00
 
 and a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) announced it. Only these may still change: the status, the dates and clock times, the number of tasks with the counts that follow from it, the number of parallel runs, and the pilot's hash. The size and the parallel runs follow from the pilot by the rule in `sample.settings`.
 
+## The scan
+
+It ran after that comment. The first try stopped without output, because Node was not on the path. The first complete one, at commit `91bcaba3`, counted signals that Coach marks as `resolved`, which means that the change removed the finding. Four of its 25 findings on correct Go code were of that kind. The command now leaves them out, and the scan ran again. What Coach printed was the same byte for byte, and so was which problems it found.
+
+Two scans were not planned. They change no rule of the comparison. The code that grades agents' runs also reads Coach's signals and keeps the resolved ones; that has to be looked at before a run.
+
 ## Changes to the TypeScript tasks
 
 Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b66f`, which commits `7f4b03ef` and `8f70b981` hold. The frozen tasks are tree `c2a6735fc2ca`, at commit `7abd37c0` of [#1585](https://github.com/lousy-agents/coach/pull/1585).
@@ -50,4 +56,4 @@ To compare: `git diff 8f70b981 7abd37c0 -- eval/fixtures/review`.
 
 ## Changes to the Go tasks
 
-Coach has not run on them. Two agents who held the answers reviewed them for quality. Sentences that asked for the very behavior that a planted problem breaks were then taken out of the requests, before any agent ran on a task. That can make the problems harder to find, for every method. The [list](../../../eval/fixtures/review/go/README.md#changes-after-the-review) has the old and new wording.
+Coach did not run on them before the plan was fixed. Two agents who held the answers reviewed them for quality. Sentences that asked for the very behavior that a planted problem breaks were then taken out of the requests, before any agent ran on a task. That can make the problems harder to find, for every method. The [list](../../../eval/fixtures/review/go/README.md#changes-after-the-review) has the old and new wording.

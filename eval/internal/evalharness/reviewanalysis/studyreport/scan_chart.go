@@ -51,7 +51,7 @@ func (s scanResult) chart() string {
 	write(&svg, 644, 92, "19px", "missed")
 	svg.WriteString(body.String())
 	write(&svg, 40, height-58, "15px", fmt.Sprintf("Coach %s, a rule-based checker without an AI model. It was not compared with an AI review or another tool. The two languages had different tasks.", s.Coach.Version))
-	write(&svg, 40, height-32, "15px", "Small programs, mostly written for this study, which Coach’s maker ran. The counts are exact for these programs and no estimate for others.")
+	write(&svg, 40, height-32, "15px", "Coach’s maker ran the study, and most of these small programs were written for it. The counts hold for these programs and are no estimate for other code.")
 	svg.WriteString("</svg>\n")
 	return svg.String()
 }

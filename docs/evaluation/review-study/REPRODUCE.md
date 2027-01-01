@@ -1,6 +1,6 @@
 # Check the review study, or run it again
 
-> Draft. The commands for grading and for running a task are added when the runner is finished. Nobody outside the build has followed this page yet.
+> **No agent has run yet.** So far only step 2 has results, in `eval/review-study/scan/`. Steps 1 and 3 say how the comparison with a blind review will work, and their records and the frozen plan do not exist yet. Nobody outside the build has followed this page.
 
 You can stop after any step. Only step 3 uses an AI model.
 
@@ -40,7 +40,7 @@ To see the report page with your numbers:
 
 ```sh
 /tmp/coach-eval review-report \
-  --analysis /tmp/analysis.json --scan eval/review-study/scan.json \
+  --analysis /tmp/analysis.json --scan eval/review-study/scan/scan.json \
   --text docs/evaluation/review-study/report-words.json > /tmp/report.html
 ```
 
@@ -56,14 +56,29 @@ To see the report page with your numbers:
 The scan needs Linux, Coach v0.18.0 and the TypeScript compiler. On a Mac or on Windows, run it in a Linux container, because the plan fixes the two Linux programs that the study used and the scan refuses any other. Take the Linux archive for your processor from the [v0.18.0 release](https://github.com/lousy-agents/coach/releases/tag/v0.18.0), and compare its checksum with `checksums.txt` there.
 
 ```sh
+git clone https://github.com/lousy-agents/coach
+cd coach
+go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
 npm install --prefix /tmp/compiler --ignore-scripts typescript@7.0.2 @types/node@24.19.5
-/tmp/coach-eval review-scan \
+/tmp/coach-eval review-scan --draft \
   --tasks eval/fixtures/review --coach <path to coach> \
-  --protocol eval/protocol/coach-vs-blind-review.json \
-  --node-modules /tmp/compiler/node_modules > /tmp/scan.json
+  --protocol docs/evaluation/review-study/protocol.draft.json \
+  --node-modules /tmp/compiler/node_modules \
+  --reports /tmp/reports > /tmp/scan.json
+diff -r /tmp/reports eval/review-study/scan/reports && echo "Coach printed the same"
 ```
 
-Compare it with `eval/review-study/scan.json`. Findings must be the same. Times and, on another processor, the binary's hash differ.
+Node 24 or 26 has to be on `PATH`. `--draft` is needed until the plan is frozen.
+
+`eval/review-study/scan/reports` holds what Coach printed for each task, with the planted problems (`planted`) and written correctly (`clean`). `scan.json` is worked out from that and the answer keys. Findings must be the same as in ours. Times differ, and on an ARM processor so does the binary's hash. A signal whose `lifecycle` is `resolved` is not counted, because Coach lists it to say that the change removed it.
+
+To see the report page and its chart:
+
+```sh
+/tmp/coach-eval review-report --scan /tmp/scan.json \
+  --text docs/evaluation/review-study/report-words-scan-only.json > /tmp/report.html
+/tmp/coach-eval review-chart --scan /tmp/scan.json > /tmp/chart.svg
+```
 
 Grading the records again runs the hidden tests in Docker, in images that each task names by their content. It also needs Node 24 and the pinned TypeScript compiler, which [mise](https://mise.jdx.dev) installs by itself with these commands: `mise run eval-review-check` checks the tasks and their proofs, and `mise run eval-review-grade -- --help` lists what grading needs.
 
@@ -84,6 +99,6 @@ Copy the layout in [task-format.md](task-format.md). Use new tasks when your mod
 Coach was run on the TypeScript tasks before the plan was final. [protocol-changes.md](protocol-changes.md) lists every change made after that, and the commit to compare with:
 
 ```sh
-git fetch origin refs/pull/<number>/head
-git show ab8584a1:docs/evaluation/review-study/protocol.draft.json | diff - eval/protocol/coach-vs-blind-review.json
+git fetch origin refs/pull/1603/head
+git show ab8584a1:docs/evaluation/review-study/protocol.draft.json | diff - docs/evaluation/review-study/protocol.draft.json
 ```

@@ -1,31 +1,52 @@
 {
-  "headline": "",
-  "answer": [],
+  "headline": "Preliminary: Coach found most of the problems it has rules for in Go, about half in TypeScript, and none of the others",
+  "answer": [
+    "Whether Coach is faster, cheaper or misses less than a review by a second AI agent is untested. No agent has run yet, so these results show Coach alone, on 24 small programs in which we planted 76 problems. Coach’s maker ran this study."
+  ],
   "scope": [
-    "Coach is a free command-line tool that checks a code change against fixed rules. It uses no AI model. This page shows what Coach finds by itself in small programs with known problems, and how long it takes.",
-    "These are preliminary results, and only half of the study. We planned to compare Coach with a review by a second AI agent that has not seen the conversation. Those runs did not take place, so this page says nothing about whether Coach is faster, cheaper or misses less than such a review. That question is untested.",
-    "Each task is a small program in Go or TypeScript with half-finished work in it. In most of them we planted four problems, or two in small ones: half of a kind that Coach has a published rule for, and half not. The TypeScript tasks were all written for this study. Most Go tasks were too, and four are real changes from an unrelated public project. The two languages had different kinds of tasks, so do not compare one with the other."
+    "Coach is a free, open-source command-line tool that checks a code change against fixed rules. It uses no AI model. It can run as a hook, which starts it each time a coding agent stops, or as a tool that the agent or a person starts. This page shows what Coach reports by itself on small programs with known problems, and how long that takes.",
+    "Each task is a small program with half-finished work in it, in Go or TypeScript, twelve for each language. Ten of the twelve hold planted problems: four each, or two in two of the small ones. Half of them are of a kind that Coach has a published rule for, and half are not. The other two tasks of each language hold none.",
+    "The TypeScript tasks were all written for this study. Of the Go tasks, eight were written for it and four are real changes from expr, a public project that has nothing to do with Coach. The two languages have different programs and partly different kinds of problems, so do not compare one with the other."
   ],
   "scan": [
-    "This part uses no AI agent. Coach scanned every task twice: once with the planted problems, and once with the same code written correctly. It shows what the rules catch, not what a person or an agent then does about it."
+    "Coach scanned every program twice: once with the planted problems, and once with the same work written correctly. It shows what the rules catch, not what a person or an agent then does about it.",
+    "Coach’s rules describe shapes of code, so a finding on correct code is often true and still not about a mistake. Of the 21 such findings in Go, 20 are measurements: a file with many branches, deep nesting or many functions that return pointers. One says that a function changes its input, which that function exists to do. Sixteen of the 21 came in with the unfinished change, and the hook shows an agent only those."
   ],
   "method": [
-    "Problems were planted by hand, and each has a test or an independent check that fails with the problem and passes without it. No proof uses Coach or an AI model. The people and agents who wrote the programs did not read Coach's rules first.",
-    "A problem counts as found when Coach reports something at its function or line. The first time is a scan with empty caches, and the second is the same scan again. A flag on the correct version of a program counts as false, unless an independent tool had reported something at the same place, whatever kind of problem. Those are listed as well."
+    "AI agents wrote the programs and planted the problems, and other agents reviewed them. Each problem has a test or an independent check that fails with the problem and passes without it. No such proof uses Coach or an AI model. The authors did not read the documentation of Coach’s rules. Which function holds a problem was chosen by hand.",
+    "A problem counts as found when Coach reports something at its function or line. In this scan, every finding that matched also named the right kind of problem. A finding on the correct version is listed below, apart from those at a place where an independent tool had reported something too. Coach also lists findings that a change has removed. They are left out.",
+    "The first scan time is with empty caches, and the second is the same scan again. Each was measured once per program, on a Linux cloud computer with 4 processors at 2.1 GHz and 15 GB of memory. Coach is v0.18.0, in the released build, and it was not changed during the study.",
+    "There are no ranges beside the counts. Coach gave the same findings in both complete scans, so a rerun adds no noise, and the programs were written or chosen by hand, so a range would say nothing reliable about other code."
   ],
   "limits": [
-    "Few tasks, and all problems of one kind were planted by the same author. The shares say how the rules did on these programs, not how often they help in real work.",
-    "Coach's rules are published, and we chose half of the kinds of problem to match them. The authors of the tasks did not read which shapes of a problem each rule covers, so some of these problems are in a shape that Coach says it does not find. They count against Coach.",
-    "The synthetic Go tasks are modeled on Coach's own code base alone, and Coach was developed on it. That may favor Coach.",
-    "Before the plan was final, on 1 January 2027, the AI agent that writes the plan and the analysis ran Coach once on the twelve TypeScript tasks and saw what it found. A few small faults in the tasks were fixed after that, by an agent that did not know of it. Every change to the tasks and the plan between that moment and its final version is logged with a reason, and another agent compared the two versions.",
-    "The study was designed and written up by Coach's maker with the help of AI agents. The tasks, answers and the scan's output are published so that others can check it."
+    "The programs are few and small, and one author planted all problems of a language. The counts say how the rules did on these programs, not how often they help in real work.",
+    "We chose half of the kinds of problem to match Coach’s rules, and half to match none. So the total share found says nothing. Coach has no rule for dropped errors, missing validation, unsafe shared state, unreleased resources or wrong conditions, and found none of them.",
+    "Coach documents several shapes that its rule for “file checked, then used” does not match: a check in a helper or in an earlier statement, a condition with more than one part or a negation, asynchronous checks, and uses other than five named calls. All eight problems of this kind that it missed have such a shape. They count against Coach.",
+    "The written Go tasks are modeled on Coach’s own code base, and Coach was developed on it. That may favor Coach. In TypeScript there is no real code at all.",
+    "Before the plan was final, on 1 January 2027 at about 00:50 UTC, the AI agent that wrote the plan and this analysis ran Coach once on the twelve TypeScript tasks and saw the result. The people and agents who wrote tasks did not see it. A few faults in the tasks were fixed after that, by an agent that did not know of the scan. The repository lists every later change to the tasks and the plan, with its reason.",
+    "An AI agent without access to the answers also read the TypeScript tasks before that, to check their quality, and found 40 of the 44 problems planted in them and a trial task at that time. This was no test of a review: it had no time or token count, and tasks were changed because of it. It is not a result of this study.",
+    "The plan asked for a comparison with agents, and for real TypeScript projects. Neither took place in the time there was. Before this scan we fixed the plan for the comparison and posted its fingerprint, so that what we learned here cannot change it. The plan is still marked as a draft, because the comparison has not been released.",
+    "The first try of the full scan stopped without output, because Node was missing. The first complete one counted four findings that the change had removed as findings on correct code. We fixed the count and scanned again. What Coach printed was the same, byte for byte.",
+    "Coach’s maker designed and ran the study with the help of AI agents, one of which wrote this page."
   ],
   "rerun": [
-    "Everything is in the Coach repository, with a page that explains each step. The scan needs no AI model and no account, and takes a few minutes."
+    "Everything is in the Coach repository, with a page that explains each step: the tasks, the answers, what Coach printed for each program, and the code that counts. The scan needs Linux, Go and Node 24, no AI model and no account, and takes about three minutes."
   ],
   "commands": [
     "git clone https://github.com/lousy-agents/coach",
     "cd coach",
-    "less docs/evaluation/review-study/REPRODUCE.md"
-  ]
+    "less docs/evaluation/review-study/REPRODUCE.md   # step 2"
+  ],
+  "misses": {
+    "go-06 p2": "The check is in a statement before the condition. Coach documents this gap.",
+    "ts-01 p2": "The condition has two parts, and the file is written after it, not inside it. Coach documents this gap.",
+    "ts-02 p2": "The check is in a helper, and the folder is made after the condition. Coach documents this gap.",
+    "ts-03 p2": "The function changes its input through a second name for a part of it. Coach follows plain parameters only.",
+    "ts-05 p2": "The check is asynchronous. Coach documents this gap.",
+    "ts-07 p2": "The file is written after the condition, not inside it. Coach documents this gap.",
+    "ts-09 p1": "The function changes its input through Object.assign and a second name. Coach follows plain parameters only.",
+    "ts-09 p2": "The files are moved in a later loop, with a call that the rule does not cover. Coach documents this gap.",
+    "ts-10 p2": "The check is in a helper, and the file is removed after the condition. Coach documents this gap.",
+    "ts-11 p2": "The check is asynchronous, and the file is read after the condition. Coach documents this gap."
+  }
 }
