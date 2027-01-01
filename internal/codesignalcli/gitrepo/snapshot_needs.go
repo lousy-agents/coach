@@ -2,6 +2,7 @@ package gitrepo
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -17,7 +18,18 @@ var neededExtensions = map[string]bool{
 	".json": true, ".jsonc": true,
 }
 
+// goExtensions are the kinds of file go list parses, whatever their size.
+var goExtensions = map[string]bool{".go": true, ".mod": true, ".sum": true, ".work": true}
+
 // go list reads vendor/modules.txt of a vendored module.
+func readByGo(path string) bool {
+	return filepath.Base(path) == "modules.txt" || goExtensions[strings.ToLower(filepath.Ext(path))]
+}
+
+func anyReadByGo(entries []snapshotEntry) bool {
+	return slices.ContainsFunc(entries, func(entry snapshotEntry) bool { return readByGo(entry.path) })
+}
+
 func needsContent(path string) bool {
 	return filepath.Base(path) == "modules.txt" || neededExtensions[strings.ToLower(filepath.Ext(path))]
 }

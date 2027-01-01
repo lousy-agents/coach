@@ -6,12 +6,18 @@ import (
 
 // writeLarge takes an object past the limit on one object when a path that names it is a file the scan reads:
 // go list parses a source of that size, and an empty file in its place fails it. The object is written to disk
-// a chunk at a time, so it is never held, and it counts against the total for every path that names it. An
+// a chunk at a time, so it is never held, and it counts against the total for every path that names it. Only go
+// list reads a file of any size. Every other reader refuses one past RevisionFileBytes, so of any other file one
+// byte more than that is written: enough for it to be refused in the same way. An
 // object that no path needs is left, to be read past and written as a placeholder.
 func (w *snapshotWriter) writeLarge(oid string, size int64, body io.Reader) (taken bool, err error) {
 	entries := regularFiles(w.byObject[oid])
 	if !anyNeedsContent(entries) {
 		return false, nil
+	}
+	if !anyReadByGo(entries) && size > int64(RevisionFileBytes) {
+		size = int64(RevisionFileBytes) + 1
+		body = io.LimitReader(body, size)
 	}
 	if !w.spend(size * int64(len(entries))) {
 		return false, w.pastTheTotal()
