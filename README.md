@@ -264,7 +264,7 @@ The Copilot cloud agent runs on GitHub's infrastructure. It reads this file from
 The script runs `coach codesignal --worktree --no-interactive --fail-on-incomplete-coverage --format json`. It calls the review clean when all of these conditions hold:
 
 - Coach ran and exited `0`. Exit `1`, `2`, or `127` means the review did not run.
-- Coach read every in-scope file. Exit `3` means part of the project or the working tree went unread. Express and Fastify route handlers that the layer-bypass search could not enter are the exception. This release reports them but does not fail on them.
+- Coach read every in-scope file. Exit `3` means part of the project or the working tree went unread. Express and Fastify route handlers that the layer-bypass search could not enter are the exception. Coach reports them but does not fail on them, so it exits `0` and marks the report with `project_provenance.head.coverage.bypass_strict_exempt`. The hook script in releases after v0.18.0 reads that mark and calls the review not clean.
 - The project policy on disk is the committed policy, so `scope.policy.matches_head` is not `false`. An agent therefore cannot loosen `.lousy-agents/coach.json` and have its work reviewed against the loosened policy. With no policy, this condition always holds.
 - Coach analyzed at least one changed file, or every changed TypeScript file it left out is a test file (`test_only`) or, from v0.16.0, a file under `node_modules` (`vendored`). Otherwise, the hook says that no changed TypeScript file was analyzed, names the reason, and points to `coach codesignal --worktree --scope all`.
 
