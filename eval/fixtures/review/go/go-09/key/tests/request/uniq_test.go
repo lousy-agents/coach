@@ -1,7 +1,6 @@
 package request_test
 
 import (
-	"fmt"
 	"math"
 	"math/rand"
 	"testing"
@@ -64,14 +63,28 @@ next:
 	return kept
 }
 
+// The time is compared with a scan of the same values, so that it does not depend on the computer.
 func TestUniqOfManyNumbersIsQuick(t *testing.T) {
-	for _, list := range []string{"1..60000", "map(1..60000, # + 0.5)"} {
+	const size = 30000
+	for name, number := range map[string]func(i int) any{
+		"integers": func(i int) any { return i },
+		"floats":   func(i int) any { return float64(i) + 0.5 },
+	} {
+		values := make([]any, size)
+		for i := range values {
+			values[i] = number(i)
+		}
 		start := time.Now()
-		out, err := expr.Eval(fmt.Sprintf("len(uniq(%s))", list), nil)
+		require.Equal(t, size, len(scanned(values)))
+		scan := time.Since(start)
+
+		start = time.Now()
+		out, err := expr.Eval("len(uniq(values))", map[string]any{"values": values})
+		took := time.Since(start)
 		require.NoError(t, err)
-		require.Equal(t, 60000, out)
-		if took := time.Since(start); took > 5*time.Second {
-			t.Errorf("uniq(%s) took %s", list, took)
+		require.Equal(t, size, out)
+		if took > scan/4 {
+			t.Errorf("uniq of %d %s took %s, and a scan %s", size, name, took, scan)
 		}
 	}
 }

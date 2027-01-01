@@ -1,7 +1,57 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "pre_existing": [
+    {
+      "path": "cmd/stockroom/commands.go",
+      "symbol": "writeSummary",
+      "rule_id": "errcheck",
+      "start_line": 51,
+      "end_line": 51
+    },
+    {
+      "path": "cmd/stockroom/commands.go",
+      "symbol": "writeSummary",
+      "rule_id": "errcheck",
+      "start_line": 57,
+      "end_line": 57
+    },
+    {
+      "path": "cmd/stockroom/commands.go",
+      "symbol": "writeSummary",
+      "rule_id": "errcheck",
+      "start_line": 59,
+      "end_line": 59
+    },
+    {
+      "path": "cmd/stockroom/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 46,
+      "end_line": 46
+    },
+    {
+      "path": "cmd/stockroom/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 50,
+      "end_line": 50
+    },
+    {
+      "path": "cmd/stockroom/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 55,
+      "end_line": 55
+    },
+    {
+      "path": "cmd/stockroom/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 63,
+      "end_line": 63
+    }
+  ],
   "problems": [
     {
       "id": "p1",

@@ -45,8 +45,34 @@ They come from [expr-lang/expr](https://github.com/expr-lang/expr) (MIT; its lic
 
 - These upstream paths are left out to keep the trees small: `.github`, `docs`, `repl`, `debug`, `test/fuzz`, `test/gen`, `test/bench`, `test/examples`, `testdata/generated.txt`, `bench_test.go`, `*.ant`, `.gitignore` and `.gitattributes`.
 - Some functions of the upstream changes were split or rewritten, so that the clean version has a complexity of 15 or below.
-- Complex functions that the project already had are listed in `pre_existing` in each key, and are not planted problems.
 - The tree of `go-12` contains the solution of `go-10`, because its commit came later.
+
+## What independent tools find without the planted problems
+
+Each key lists these places in `pre_existing`, so that a review that names one of them is not counted as wrong. None of them was planted. The line numbers are those of the tree that an agent starts from.
+
+- `complexity.cognitive_complexity`: functions of expr that were too complex already, found by gocognit.
+- All other rules: golangci-lint 2.14.0 with errcheck, govet, staticcheck, gosec, errorlint, noctx, bodyclose and a few more. Most are unchecked `fmt.Fprint*` and `Close` calls, file paths from variables, and style. Places in test files are left out, and so are functions that are unused only because the request is unfinished.
+
+Five such places lie inside a function that holds a planted problem. They are not in the keys, because a finding there could not be told apart from the planted one:
+
+| Task and problem | File and line | Found |
+| --- | --- | --- |
+| `go-03`, p4 | `internal/adapter/settingsfile/load.go`, 54 and 58 | gosec G304; `Close` not checked |
+| `go-07`, p4 | `internal/adapter/catalog/words.go`, 22 | `Fprintf` not checked; harmless, because `Flush` returns the error |
+| `go-p1`, p1 | `internal/adapter/stockfile/backup.go`, 21 and 25 | `Close` not checked; gosec G304 |
+
+## Tests that a request makes out of date
+
+The grading puts back the test files that the agent got, to see whether anything broke. `superseded_tests` in two keys names the files that are left out there, because the request replaces what they call. No planted problem is a reason for an entry.
+
+| Task | File | Reason |
+| --- | --- | --- |
+| `go-02` | `internal/adapter/process/launcher_test.go` | It tests the old launcher, which has no limits. The request connects the new process runner in its place, so the launcher can go |
+| `go-02` | `internal/app/shift_test.go` | It calls the job loop with the old launcher and the old exit type. The request makes the loop record how each job ended, which the old type cannot hold |
+| `go-03` | `internal/domain/plan_test.go` | It calls `PlanDay` with one result. The plan now needs `ForZone` from the working tree, which can return an error, and the reference solution passes that on |
+
+The entry for `go-03` rests on the most direct way to do the request: a solution that keeps the signature of `PlanDay` is possible too. In every task, an agent that changes a signature which the remaining old tests use is counted as breaking them.
 
 ## Known limits
 
@@ -84,3 +110,10 @@ Two programs changed as well:
 
 - `go-03`: the comment of `Window` now says that a window that starts and ends at the same time would be none.
 - `go-05`: the comment of `cityOnly` no longer excuses changing the argument. The planted handler keeps the check of the carrier's name, and its helper `Service.Past` lost its comment and is listed as a site.
+
+After that, two changes were made for the grading. An agent sees neither of them:
+
+- The scripts that run the hidden tests print Go's JSON events, which name each test and its result, and keep a crash (2) apart from a failure (1).
+- The places that golangci-lint finds were added to `pre_existing`.
+- `superseded_tests` was added to the keys of `go-02` and `go-03`.
+- The request test of `go-09` that checks the speed of `uniq` compares it with a scan on the same computer. Before, it had a limit of 5 seconds, which the unfinished program once met.

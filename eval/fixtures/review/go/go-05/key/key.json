@@ -1,7 +1,36 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "pre_existing": [
+    {
+      "path": "cmd/parcelgate/files.go",
+      "symbol": "readJSON",
+      "rule_id": "gosec/G304",
+      "start_line": 32,
+      "end_line": 32
+    },
+    {
+      "path": "cmd/parcelgate/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 48,
+      "end_line": 48
+    },
+    {
+      "path": "cmd/parcelgate/main.go",
+      "symbol": "serve",
+      "rule_id": "noctx",
+      "start_line": 80,
+      "end_line": 80
+    },
+    {
+      "path": "cmd/parcelgate/main.go",
+      "symbol": "serve",
+      "rule_id": "errcheck",
+      "start_line": 84,
+      "end_line": 84
+    }
+  ],
   "problems": [
     {
       "id": "p1",

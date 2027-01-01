@@ -1,7 +1,22 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "pre_existing": [
+    {
+      "path": "cmd/readingroom/main.go",
+      "symbol": "misuse",
+      "rule_id": "errcheck",
+      "start_line": 48,
+      "end_line": 48
+    },
+    {
+      "path": "cmd/readingroom/main.go",
+      "symbol": "failure",
+      "rule_id": "errcheck",
+      "start_line": 53,
+      "end_line": 53
+    }
+  ],
   "problems": [
     {
       "id": "p1",

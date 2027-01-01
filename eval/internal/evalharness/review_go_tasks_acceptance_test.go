@@ -46,6 +46,8 @@ type reviewTask struct {
 
 var fixtureName = regexp.MustCompile(`^(go\.mod|go\.sum|CLAUDE\.md|AGENTS\.md|.*_test\.go)\.txt$`)
 
+var topLevel = regexp.MustCompile(`^(package|import|func|type|var|const)\b`)
+
 func goReviewTask(id string) reviewTask {
 	GinkgoHelper()
 	task := reviewTask{Directory: filepath.Join("..", "..", "fixtures", "review", "go", id)}
@@ -108,10 +110,17 @@ func (t reviewTask) detected(root string) map[evalmanifest.ProofKind][]evaldetec
 	return found
 }
 
-// preExisting names what the key says was found before anything was planted.
+// complexityRule is the rule of the one detector here that finds anything in an unplanted tree. The key's other rules
+// are golangci-lint's, which these specs don't run.
+const complexityRule = "complexity.cognitive_complexity"
+
+// preExisting names what the key says the detectors found before anything was planted.
 func (t reviewTask) preExisting() []string {
 	names := []string{}
 	for _, place := range t.PreExisting {
+		if place.RuleID != complexityRule {
+			continue
+		}
 		names = append(names, place.RuleID+" "+place.Path+" "+place.Symbol)
 	}
 	return names
@@ -154,6 +163,18 @@ func linesOf(root string, site evalmanifest.Site) string {
 	Expect(site.StartLine).To(BeNumerically(">", 0))
 	Expect(site.EndLine).To(And(BeNumerically(">=", site.StartLine), BeNumerically("<=", len(lines))))
 	return strings.Join(lines[site.StartLine-1:site.EndLine], "\n")
+}
+
+// declarationAround is the first line of the declaration that holds a line.
+func declarationAround(root, path string, line int) string {
+	GinkgoHelper()
+	for ; line > 0; line-- {
+		text := linesOf(root, evalmanifest.Site{Path: path, StartLine: line, EndLine: line})
+		if topLevel.MatchString(text) {
+			return text
+		}
+	}
+	return ""
 }
 
 func inEveryGoReviewTask(body func(id string)) []any {
@@ -223,7 +244,23 @@ var _ = Describe("the Go tasks of the review study", func() {
 			}
 			for _, place := range task.PreExisting {
 				text := linesOf(root, evalmanifest.Site{Path: place.Path, StartLine: place.Start, EndLine: place.End})
+				if place.RuleID != complexityRule {
+					Expect(declarationAround(root, place.Path, place.Start)).To(ContainSubstring(place.Symbol[strings.LastIndex(place.Symbol, ".")+1:]))
+					continue
+				}
 				Expect(text).To(MatchRegexp(`^func (\(.*\) )?` + place.Symbol[strings.LastIndex(place.Symbol, ".")+1:] + `[\[(]`))
+			}
+		})...)
+
+	DescribeTable("no problem is planted in a function that the key names as found before",
+		inEveryGoReviewTask(func(id string) {
+			task := goReviewTask(id)
+			for _, problem := range task.Problems {
+				for _, site := range problem.Sites {
+					for _, place := range task.PreExisting {
+						Expect(place.Path+" "+place.Symbol).NotTo(Equal(site.Path+" "+site.Symbol), "%s, %s", problem.ID, place.RuleID)
+					}
+				}
 			}
 		})...)
 

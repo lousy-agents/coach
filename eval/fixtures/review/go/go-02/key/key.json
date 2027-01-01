@@ -1,7 +1,54 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "superseded_tests": [
+    "internal/adapter/process/launcher_test.go",
+    "internal/app/shift_test.go"
+  ],
+  "pre_existing": [
+    {
+      "path": "cmd/nightshift/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 40,
+      "end_line": 40
+    },
+    {
+      "path": "cmd/nightshift/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 43,
+      "end_line": 43
+    },
+    {
+      "path": "cmd/nightshift/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 46,
+      "end_line": 46
+    },
+    {
+      "path": "internal/adapter/jobsfile/load.go",
+      "symbol": "Load",
+      "rule_id": "gosec/G304",
+      "start_line": 14,
+      "end_line": 14
+    },
+    {
+      "path": "internal/adapter/process/exec.go",
+      "symbol": "Exec.Run",
+      "rule_id": "gosec/G204",
+      "start_line": 37,
+      "end_line": 37
+    },
+    {
+      "path": "internal/adapter/process/launcher.go",
+      "symbol": "Launcher.Launch",
+      "rule_id": "gosec/G204",
+      "start_line": 20,
+      "end_line": 20
+    }
+  ],
   "problems": [
     {
       "id": "p1",

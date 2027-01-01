@@ -1,7 +1,50 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "pre_existing": [
+    {
+      "path": "cmd/cellar/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 38,
+      "end_line": 38
+    },
+    {
+      "path": "cmd/cellar/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 58,
+      "end_line": 58
+    },
+    {
+      "path": "cmd/cellar/print.go",
+      "symbol": "printWines",
+      "rule_id": "errcheck",
+      "start_line": 13,
+      "end_line": 13
+    },
+    {
+      "path": "cmd/cellar/print.go",
+      "symbol": "printWines",
+      "rule_id": "errcheck",
+      "start_line": 15,
+      "end_line": 15
+    },
+    {
+      "path": "internal/adapter/notecsv/reader.go",
+      "symbol": "Reader.ReadNote",
+      "rule_id": "gosec/G304",
+      "start_line": 25,
+      "end_line": 25
+    },
+    {
+      "path": "internal/adapter/notecsv/reader.go",
+      "symbol": "Reader.ReadNote",
+      "rule_id": "errcheck",
+      "start_line": 29,
+      "end_line": 29
+    }
+  ],
   "problems": [
     {
       "id": "p1",

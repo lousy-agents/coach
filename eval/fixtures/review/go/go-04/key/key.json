@@ -1,7 +1,43 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "pre_existing": [
+    {
+      "path": "cmd/ledgerline/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 32,
+      "end_line": 32
+    },
+    {
+      "path": "cmd/ledgerline/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 42,
+      "end_line": 42
+    },
+    {
+      "path": "cmd/ledgerline/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 48,
+      "end_line": 48
+    },
+    {
+      "path": "internal/adapter/folder/folder.go",
+      "symbol": "invoiceText",
+      "rule_id": "gosec/G304",
+      "start_line": 70,
+      "end_line": 70
+    },
+    {
+      "path": "internal/adapter/folder/folder.go",
+      "symbol": "invoiceText",
+      "rule_id": "errcheck",
+      "start_line": 74,
+      "end_line": 74
+    }
+  ],
   "problems": [
     {
       "id": "p1",

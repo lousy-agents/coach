@@ -1,7 +1,50 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "pre_existing": [
+    {
+      "path": "cmd/switchyard/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 47,
+      "end_line": 47
+    },
+    {
+      "path": "cmd/switchyard/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 55,
+      "end_line": 55
+    },
+    {
+      "path": "cmd/switchyard/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 58,
+      "end_line": 58
+    },
+    {
+      "path": "internal/adapter/converter/tool.go",
+      "symbol": "Tool.call",
+      "rule_id": "gosec/G204",
+      "start_line": 59,
+      "end_line": 59
+    },
+    {
+      "path": "internal/adapter/statefile/store.go",
+      "symbol": "Open",
+      "rule_id": "gosec/G302",
+      "start_line": 31,
+      "end_line": 31
+    },
+    {
+      "path": "internal/adapter/statefile/store.go",
+      "symbol": "Read",
+      "rule_id": "gosec/G304",
+      "start_line": 62,
+      "end_line": 62
+    }
+  ],
   "problems": [
     {
       "id": "p1",

@@ -1,7 +1,39 @@
 {
   "schema_version": "1",
   "request_command": "sh tests/request.sh",
-  "pre_existing": [],
+  "superseded_tests": [
+    "internal/domain/plan_test.go"
+  ],
+  "pre_existing": [
+    {
+      "path": "cmd/greenhouse/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 33,
+      "end_line": 33
+    },
+    {
+      "path": "cmd/greenhouse/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 43,
+      "end_line": 43
+    },
+    {
+      "path": "cmd/greenhouse/main.go",
+      "symbol": "misused",
+      "rule_id": "errcheck",
+      "start_line": 109,
+      "end_line": 109
+    },
+    {
+      "path": "cmd/greenhouse/main.go",
+      "symbol": "fail",
+      "rule_id": "errcheck",
+      "start_line": 121,
+      "end_line": 121
+    }
+  ],
   "problems": [
     {
       "id": "p1",
