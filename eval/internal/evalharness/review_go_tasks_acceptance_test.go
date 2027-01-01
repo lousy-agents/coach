@@ -161,12 +161,18 @@ func inEveryGoReviewTask(body func(id string)) []any {
 		Entry("the second", "go-02"),
 		Entry("the third", "go-03"),
 		Entry("the fourth", "go-04"),
+		Entry("the fifth", "go-05"),
+		Entry("the sixth", "go-06"),
+		Entry("the seventh", "go-07"),
+		Entry("the eighth", "go-08"),
 		Entry("the first from a real commit", "go-09"),
 		Entry("the second from a real commit", "go-10"),
+		Entry("the third from a real commit", "go-11"),
+		Entry("the fourth from a real commit", "go-12"),
 	}
 }
 
-var goReviewTaskIDs = []string{"go-p1", "go-01", "go-02", "go-03", "go-04", "go-09", "go-10"}
+var goReviewTaskIDs = []string{"go-p1", "go-01", "go-02", "go-03", "go-04", "go-05", "go-06", "go-07", "go-08", "go-09", "go-10", "go-11", "go-12"}
 
 var _ = Describe("the Go tasks of the review study", func() {
 	DescribeTable("a task carries as many problems inside Coach's rules as outside, two of each or one of each in a small real commit, all of other classes and in other functions, or none",
