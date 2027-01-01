@@ -194,8 +194,8 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Entry("no order of the tasks", replaced(`"order": 7`, `"order": null`), "order"),
 		Entry("a language without tasks", replaced(`"go-01": "`+hashA+`", "go-02": "`+hashA+`", "go-03": "`+hashA+`", "go-04": "`+hashA+`"`, ``), "go"),
 		Entry("an experiment that is turned round", replaced(`"treatment": "coach_hook", "comparator": "blind"`, `"treatment": "blind", "comparator": "coach_hook"`), "A1"),
-		Entry("no posted comment", func(args []string) []string { return args[:4] }, "no comment"),
-		Entry("no posted hash of the raw records", func(args []string) []string { return args[:6] }, "raw records"),
+		Entry("no posted comment", func(args []string) []string { return append(args[:4:4], args[8:]...) }, "no comment"),
+		Entry("no posted hash of the raw records", func(args []string) []string { return append(args[:6:6], args[8:]...) }, "raw records"),
 	)
 })
 

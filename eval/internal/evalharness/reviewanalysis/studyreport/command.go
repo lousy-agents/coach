@@ -18,7 +18,7 @@ import (
 const inputInvalid = 2
 
 type options struct {
-	records, protocol, posted, matcherErrors, phase, rawPosted string
+	records, protocol, posted, matcherErrors, phase, rawPosted, tries string
 }
 
 // Run prints the analysis of a records directory as JSON. It exits with 2, and prints no number, when the records do
@@ -33,6 +33,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&from.matcherErrors, "matcher-errors", "", "JSON with wrong_match and missed_match per arm")
 	flags.StringVar(&from.phase, "phase", "confirmatory", "pilot or confirmatory")
 	flags.StringVar(&from.rawPosted, "raw-posted", "", "the same JSON for the comment that states the hash of the raw records")
+	flags.StringVar(&from.tries, "tries", "", "the runner's list of tries, <phase>-blocks.json beside the records")
 	if flags.Parse(args) != nil {
 		return inputInvalid
 	}
@@ -72,6 +73,9 @@ func (from options) analyse() (Analysis, error) {
 	if from.protocol == "" {
 		return Analysis{}, errors.New("--protocol is required")
 	}
+	if from.tries == "" {
+		return Analysis{}, errors.New("--tries is required")
+	}
 	plan, hash, err := readProtocol(from.protocol)
 	if err != nil {
 		return Analysis{}, err
@@ -95,6 +99,9 @@ func (from options) analyse() (Analysis, error) {
 	if read.RawPosted, err = optional[recordedblocks.Posted](from.rawPosted); err != nil {
 		return Analysis{}, err
 	}
+	if read.Tries, err = readTries(from.tries); err != nil {
+		return Analysis{}, err
+	}
 	study, err := recordedblocks.Load(from.records, read)
 	if err != nil {
 		return Analysis{}, err
@@ -105,6 +112,19 @@ func (from options) analyse() (Analysis, error) {
 		Records:       Records{Count: study.Records, SHA256: study.RecordsSHA256, RawSHA256: study.RawSHA256, HeldBack: study.HeldBack},
 		MatcherErrors: matcherErrors, Labels: labels, Languages: analyse(study.Blocks, plan, from.phase, matcherErrors),
 	}, nil
+}
+
+// readTries takes what the analysis needs from the runner's list, which says more.
+func readTries(path string) (*recordedblocks.Tries, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	tries := new(recordedblocks.Tries)
+	if err := json.Unmarshal(data, tries); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return tries, nil
 }
 
 func readProtocol(path string) (protocol, string, error) {

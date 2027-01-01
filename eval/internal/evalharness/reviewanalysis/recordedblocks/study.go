@@ -21,6 +21,7 @@ type Plan struct {
 	ProtocolSHA256 string
 	Posted         *Posted
 	RawPosted      *Posted
+	Tries          *Tries
 }
 
 // Study is every finished block, and everything that did not become one.
@@ -65,10 +66,6 @@ var arms = map[string][]string{
 // faults are the ways a step ends that say nothing about a method, so that the block is run again.
 var faults = []string{"harness_error", "usage_limit"}
 
-// mostAttempts is a first try and the five restarts that the protocol allows. A try without a recorded fault is one
-// that the runner stopped itself, and does not count.
-const mostAttempts = 6
-
 type attempt struct {
 	block  string
 	number int
@@ -94,16 +91,19 @@ func Load(dir string, plan Plan) (Study, error) {
 	if err := plan.checkRaw(read); err != nil {
 		return Study{}, err
 	}
+	if err := plan.Tries.check(read.rawSHA256); err != nil {
+		return Study{}, err
+	}
 	study := Study{HeldBack: read.held, Regraded: read.regraded, RecordsSHA256: read.sha256, RawSHA256: read.rawSHA256}
 	attempts, err := study.group(read.records, plan)
 	if err != nil {
 		return Study{}, err
 	}
-	if block := triedTooOften(attempts, needed, read.held); block != "" {
-		return Study{}, fmt.Errorf("%s: a block may not start again more than five times", block)
+	if study.Left, err = plan.Tries.unfinished(attempts); err != nil {
+		return Study{}, err
 	}
 	finished := map[string]bool{}
-	for _, each := range attempts {
+	for _, each := range sorted(attempts) {
 		if left := each.unusable(needed, read.held); left != nil {
 			study.Left = append(study.Left, *left)
 			continue
@@ -129,7 +129,7 @@ func Load(dir string, plan Plan) (Study, error) {
 }
 
 // group checks every record of the phase and sorts it to its attempt.
-func (s *Study) group(records map[string]*recorded, plan Plan) ([]*attempt, error) {
+func (s *Study) group(records map[string]*recorded, plan Plan) (map[string]*attempt, error) {
 	attempts := map[string]*attempt{}
 	for _, name := range slices.Sorted(maps.Keys(records)) {
 		record := records[name]
@@ -144,7 +144,7 @@ func (s *Study) group(records map[string]*recorded, plan Plan) ([]*attempt, erro
 		if record.grades != nil && len(record.grades.IntegrityFlags) > 0 {
 			s.Flagged = append(s.Flagged, Flagged{Record: name, Flags: record.grades.IntegrityFlags})
 		}
-		key := fmt.Sprintf("%s.%d", record.BlockID, record.Attempt)
+		key := attemptKey(record.BlockID, record.Attempt)
 		if attempts[key] == nil {
 			attempts[key] = &attempt{block: record.BlockID, number: record.Attempt, steps: map[string]*recorded{}}
 		}
@@ -156,7 +156,7 @@ func (s *Study) group(records map[string]*recorded, plan Plan) ([]*attempt, erro
 	if s.Records == 0 {
 		return nil, fmt.Errorf("the directory has no %s records", plan.Phase)
 	}
-	return sorted(attempts), nil
+	return attempts, nil
 }
 
 func sorted(attempts map[string]*attempt) []*attempt {
@@ -183,19 +183,6 @@ func stepsOf(names []string) ([]string, error) {
 		}
 	}
 	return steps, nil
-}
-
-func triedTooOften(attempts []*attempt, needed, held []string) string {
-	tries := map[string]int{}
-	for _, each := range attempts {
-		if left := each.unusable(needed, held); left == nil || slices.Contains(faults, left.Reason) {
-			tries[each.block]++
-		}
-		if tries[each.block] > mostAttempts {
-			return each.block
-		}
-	}
-	return ""
 }
 
 // unusable looks for a fault before it looks for a missing step, because a fault is why later steps are missing.

@@ -16,7 +16,7 @@ import (
 // triesOf lists every try in dir as the runner would: broken when one of its records says so, and finished otherwise.
 func triesOf(dir, rawHash string) *recordedblocks.Tries {
 	GinkgoHelper()
-	outcomes := map[string]map[int]string{}
+	outcomes := map[string]map[int]recordedblocks.Try{}
 	entries, err := os.ReadDir(dir)
 	Expect(err).NotTo(HaveOccurred())
 	for _, entry := range entries {
@@ -27,25 +27,22 @@ func triesOf(dir, rawHash string) *recordedblocks.Tries {
 		number, err := strconv.Atoi(parts[len(parts)-1])
 		Expect(err).NotTo(HaveOccurred())
 		if outcomes[parts[0]] == nil {
-			outcomes[parts[0]] = map[int]string{}
+			outcomes[parts[0]] = map[int]recordedblocks.Try{}
 		}
 		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
 		Expect(err).NotTo(HaveOccurred())
-		reason := ""
-		if record, err := reviewrecords.Decode(data); err == nil {
-			reason = record.Exit.Reason
-		}
-		if reason == "harness_error" || reason == "usage_limit" {
-			outcomes[parts[0]][number] = reason
-		} else if outcomes[parts[0]][number] == "" {
-			outcomes[parts[0]][number] = "finished"
+		record, err := reviewrecords.Decode(data)
+		if err == nil && (record.Exit.Reason == "harness_error" || record.Exit.Reason == "usage_limit") {
+			outcomes[parts[0]][number] = recordedblocks.Try{Outcome: record.Exit.Reason, Step: record.Step}
+		} else if outcomes[parts[0]][number].Outcome == "" {
+			outcomes[parts[0]][number] = recordedblocks.Try{Outcome: "finished"}
 		}
 	}
 	tries := &recordedblocks.Tries{RecordsSHA256: rawHash}
 	for block, byNumber := range outcomes {
 		listed := recordedblocks.TriedBlock{BlockID: block}
 		for number := 1; number <= len(byNumber); number++ {
-			listed.Attempts = append(listed.Attempts, recordedblocks.Try{Outcome: byNumber[number]})
+			listed.Attempts = append(listed.Attempts, byNumber[number])
 		}
 		tries.Blocks = append(tries.Blocks, listed)
 	}
