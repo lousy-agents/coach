@@ -65,6 +65,10 @@ var _ = Describe("coach-eval review-analysis", func() {
 			"--records", records, "--protocol", write("protocol.json", protocol),
 			"--posted", write("posted.json", `{"url":"https://example.test/1","created_at":"2027-01-01T09:00:00Z","updated_at":"2027-01-01T09:00:00Z","sha256":"`+reviewrecords.SHA256([]byte(protocol))+`"}`),
 			"--raw-posted", write("raw.json", `{"url":"https://example.test/2","created_at":"2027-01-01T20:00:00Z","updated_at":"2027-01-01T20:00:00Z","sha256":"`+rawHash(records)+`"}`),
+			"--tries", write("confirmatory-blocks.json", `{"schema_version":"1","phase":"confirmatory","records_sha256":"`+rawHash(records)+`","blocks":[
+				{"block_id":"go-01","status":"finished","attempts":[{"outcome":"finished","step":""}]},
+				{"block_id":"go-02","status":"finished","attempts":[{"outcome":"finished","step":""}]},
+				{"block_id":"go-03","status":"finished","attempts":[{"outcome":"finished","step":""}]}]}`),
 		}
 	})
 
@@ -92,6 +96,13 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(golang.Experiments["A1"].Speed.Comparator).To(Equal(300_000.0))
 		Expect(golang.Experiments).To(HaveKey("B1"))
 		Expect(golang.Tasks).To(HaveLen(3))
+	})
+
+	It("(R31) needs the runner's list of tries", func() {
+		var stdout, stderr bytes.Buffer
+		Expect(studyreport.Run(args[:len(args)-2], &stdout, &stderr)).To(Equal(2))
+		Expect(stderr.String()).To(ContainSubstring("--tries"))
+		Expect(stdout.String()).To(BeEmpty())
 	})
 
 	It("(R31) lists what was left out and what was kept back", func() {

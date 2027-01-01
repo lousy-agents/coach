@@ -32,13 +32,14 @@ func plan() recordedblocks.Plan {
 	}
 }
 
-// posting adds the comment that states the hash of the raw records in dir.
+// posting adds what the runner and the study's owner state about the raw records in dir.
 func posting(dir string, plan recordedblocks.Plan) recordedblocks.Plan {
 	GinkgoHelper()
 	hash, err := recordedblocks.RawHash(dir)
 	Expect(err).NotTo(HaveOccurred())
 	ended := began.Add(2 * time.Hour)
 	plan.RawPosted = &recordedblocks.Posted{URL: "https://example.test/2", CreatedAt: ended, UpdatedAt: ended, SHA256: hash}
+	plan.Tries = triesOf(dir, hash)
 	return plan
 }
 
@@ -290,37 +291,6 @@ var _ = Describe("which blocks count", func() {
 
 		Expect(study.Blocks).To(HaveLen(1))
 		Expect(study.Left).To(ConsistOf(recordedblocks.LeftOut{Block: "go-001", Attempt: 1, Step: "blind", Reason: "usage_limit"}))
-	})
-
-	// triedBefore saves the tries of go-001 that a fault broke and those that the runner stopped, and then a whole one.
-	triedBefore := func(broken, stopped int) {
-		for number := 1; number <= broken+stopped; number++ {
-			author := blockOf("go-001")["author"]
-			author.record.Attempt = number
-			if number <= broken {
-				author.record.Exit.Reason = "harness_error"
-			}
-			save(dir, map[string]graded{"author": author})
-		}
-		whole := blockOf("go-001")
-		for step, each := range whole {
-			each.record.Attempt = broken + stopped + 1
-			whole[step] = each
-		}
-		save(dir, whole)
-	}
-
-	It("(R31) takes the sixth try, and does not count those that the runner stopped itself", func() {
-		triedBefore(5, 2)
-		study := load(dir, plan())
-		Expect(study.Blocks).To(HaveLen(1))
-		Expect(study.Left).To(HaveLen(7))
-	})
-
-	It("(R31) refuses a block that started again more often than the protocol allows", func() {
-		triedBefore(6, 0)
-		_, err := recordedblocks.Load(dir, posting(dir, plan()))
-		Expect(err).To(MatchError(ContainSubstring("more than five times")))
 	})
 
 	DescribeTable("(R31) lists a block that cannot be compared, with its reason", func(change func(map[string]graded), step, reason string) {
