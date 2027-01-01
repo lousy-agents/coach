@@ -54,7 +54,8 @@ link text outside `root`, and opens nothing there. On Windows it looks only at p
 never at a network share or a device.
 
 A link is left as it is, and noshow reports it as leading outside, when it ends outside `root`, has a `..` after a name
-that is not there, or passes more than 40 links.
+that is not there, passes more than 40 links, or reads more than 4,096 bytes
+of link text.
 
 ## When it cannot scan
 

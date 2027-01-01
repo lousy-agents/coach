@@ -11,8 +11,11 @@ import (
 	"syscall"
 )
 
-// maxLinks is how many links one resolution follows, as Linux does.
-const maxLinks = 40
+// One resolution follows as many links as Linux does, and reads as much link text as noshow reads.
+const (
+	maxLinks     = 40
+	maxTextBytes = 4096
+)
 
 // Root resolves links of one folder.
 type Root struct {
@@ -75,6 +78,7 @@ type walk struct {
 	at      string
 	rest    []string
 	links   int
+	bytes   int
 	left    bool
 	missing bool
 }
@@ -89,7 +93,8 @@ func (w *walk) enter(text string) bool {
 	}
 	w.rest = slices.Concat(parsed.Segments, w.rest)
 	w.links++
-	return w.links <= maxLinks
+	w.bytes += len(text)
+	return w.links <= maxLinks && w.bytes <= maxTextBytes
 }
 
 func (w *walk) step(name string) bool {
