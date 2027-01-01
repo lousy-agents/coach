@@ -224,3 +224,84 @@ describe("a compiler session is started with the snapshot and the validated comp
     });
   }
 });
+
+const NO_ROUTES = "ts_reachability_no_route_sources";
+
+const project = (compilerOptions: Record<string, unknown>, extra: Record<string, unknown> = {}): WireFile[] => [
+  file("tsconfig.json", json({ compilerOptions, include: ["src"], ...extra })),
+  file("src/a.ts", "export {};\n"),
+];
+
+const outcome = async (files: WireFile[], compiler: string, native: string) => {
+  const response = await analyze(files, compiler, native);
+  return {
+    complete: response.coverage.complete,
+    messages: (response.coverage.diagnostics ?? []).filter((d) => d.code !== NO_ROUTES).map((d) => d.message),
+    edges: (response.import_edges ?? []).map((edge) => edge.to),
+  };
+};
+
+const COMPLETE = { complete: true, messages: [] as RegExp[] };
+const incomplete = (...messages: RegExp[]) => ({ complete: false, messages });
+
+type Expected = { complete: boolean; messages: RegExp[] };
+const differences: Array<[string, WireFile[], Expected, Expected]> = [
+  ...["es2026", "es2026.array", "es2026.collection", "es2026.error", "es2026.iterator", "es2026.json", "es2026.math", "es2026.typedarrays", "esnext.modulesource"].map(
+    (lib): [string, WireFile[], Expected, Expected] => [`lib ${lib} is accepted`, project({ lib: [lib] }), incomplete(/Argument for '--lib' option must be/), COMPLETE],
+  ),
+  ["target es2026 is accepted", project({ target: "es2026" }), incomplete(/Argument for '--target' option must be/), COMPLETE],
+  [
+    "disableDynamicImportExtensionRewriting is an option",
+    project({ disableDynamicImportExtensionRewriting: true }),
+    incomplete(/Unknown compiler option 'disableDynamicImportExtensionRewriting'/),
+    COMPLETE,
+  ],
+  [
+    "runExternalCode in a tsconfig is refused in other words",
+    project({ runExternalCode: true }),
+    incomplete(/Unknown compiler option 'runExternalCode'/),
+    incomplete(/Option 'runExternalCode' can only be specified on command line/),
+  ],
+  ["a content mapper is read and not resolved", project({}, { contentMappers: [{ package: "m" }] }), COMPLETE, incomplete(/content mapper package 'm' could not be resolved/)],
+  ["a malformed content mapper is reported", project({}, { contentMappers: [{ command: ["x"] }] }), COMPLETE, incomplete(/'contentMapper\.package' requires a value of type string/)],
+  ["an empty reference path is reported", project({}, { references: [{ path: "" }] }), COMPLETE, incomplete(/'reference\.path' cannot be given an empty string/)],
+  ["a reference with no path is reported", project({}, { references: [{}] }), COMPLETE, incomplete(/'reference\.path' requires a value of type string/)],
+];
+
+describe("each known difference between 7.0.2 and 7.1.2, awaiting the owner's approval (TSV-8)", () => {
+  for (const [name, files, on70, on71] of differences) {
+    test(name, async () => {
+      for (const [expected, compiler, native] of [
+        [on70, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE],
+        [on71, TS71, TS71_NATIVE],
+      ] as const) {
+        const actual = await outcome(files, compiler, native);
+
+        assert.equal(actual.complete, expected.complete, json(actual));
+        assert.equal(actual.messages.length, expected.messages.length, json(actual));
+        expected.messages.forEach((pattern, index) => assert.match(actual.messages[index]!, pattern));
+      }
+    });
+  }
+
+  test("the invalid --lib message also lists es2026", async () => {
+    const files = project({ lib: ["nope"] });
+
+    assert.doesNotMatch((await outcome(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE)).messages.join(), /es2026/);
+    assert.match((await outcome(files, TS71, TS71_NATIVE)).messages.join(), /es2026/);
+  });
+
+  test("a source phase import is an import edge on 7.1.2 only", async () => {
+    const files = [file("tsconfig.json", json({ compilerOptions: { module: "esnext" }, include: ["src"] })), file("src/a.ts", 'import source w from "./x.wasm";\n')];
+
+    assert.deepEqual((await outcome(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE)).edges, []);
+    assert.deepEqual((await outcome(files, TS71, TS71_NATIVE)).edges, ["unresolved:./x.wasm"]);
+  });
+
+  test("a numeric reference path ends the 7.0.2 run with no response, and is reported on 7.1.2", async () => {
+    const files = project({}, { references: [{ path: 1 }] });
+
+    await assert.rejects(outcome(files, DEFAULT_COMPILER_MODULE, DEFAULT_NATIVE_PACKAGE));
+    assert.equal((await outcome(files, TS71, TS71_NATIVE)).complete, false);
+  });
+});
