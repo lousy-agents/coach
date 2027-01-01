@@ -183,7 +183,8 @@ var _ = Describe("the path that @lousy-agents/noshow-scan gives on Windows", fun
 			preload := filepath.Join(machine.base, "windows.js")
 			Expect(os.WriteFile(preload, []byte(`Object.defineProperty(process, "platform", { value: "win32" });
 Object.defineProperty(process, "arch", { value: "x64" });
-require("node:path").toNamespacedPath = (path) => "namespaced:" + path;
+// Node calls this itself while it loads modules, so only the program's path is marked.
+require("node:path").toNamespacedPath = (path) => (path.endsWith(".exe") ? "namespaced:" + path : path);
 `), 0o644)).To(Succeed())
 			machine.preload = []string{"--require", preload}
 
