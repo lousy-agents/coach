@@ -35,7 +35,7 @@ function stagePackage(directory, { manifest, license, page, program, programName
 	chmodSync(join(bin, programName), 0o755);
 }
 
-async function npmPack(directory, { name, version }, destination, signal) {
+export async function npmPack(directory, { name, version }, destination, signal) {
 	const options = ["--loglevel=error", "--dry-run=false", "--ignore-scripts", "--pack-destination", destination];
 	await runProgram("npm", ["pack", ...options], { cwd: directory, signal });
 	const tarball = tarballName(name, version);
