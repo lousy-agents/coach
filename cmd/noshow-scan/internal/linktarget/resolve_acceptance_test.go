@@ -59,6 +59,10 @@ var _ = Describe("the text given for a link of a folder", func() {
 		Entry("a link that ends outside", "ROOT/../elsewhere", func() {}),
 		Entry("dot-dot after a name that is not there", "ROOT/none/../file.md", func() {}),
 		Entry("dot-dot after a file, which the system cannot follow", "ROOT/file.md/../file.md", func() {}),
+		Entry("a file followed by the dot that asks for a folder", "ROOT/file.md/.", func() {}),
+		Entry("a file whose second link asks for a folder", "ROOT/slashed", func() {
+			symlink("file.md/", "slashed")
+		}),
 		Entry("a chain that loops", "ROOT/one", func() {
 			symlink(filepath.Join(root, "two"), "one")
 			symlink(filepath.Join(root, "one"), "two")
@@ -68,6 +72,32 @@ var _ = Describe("the text given for a link of a folder", func() {
 			symlink(strings.Repeat("a/../", 500)+"file.md", "longer")
 		}),
 	)
+
+	It("answers the same for a folder off the root's path whether or not it is there, so a link cannot ask", func() {
+		elsewhere := GinkgoT().TempDir()
+		Expect(os.Mkdir(filepath.Join(elsewhere, "there"), 0o755)).To(Succeed())
+		back := "/../../" + strings.TrimPrefix(root, "/") + "/file.md"
+
+		_, there := resolver.Inside("link", elsewhere+"/there"+back)
+		_, notThere := resolver.Inside("link", elsewhere+"/absent"+back)
+
+		Expect(there).To(BeFalse())
+		Expect(notThere).To(BeFalse())
+	})
+
+	It("follows the links on the path that the root was given by, wherever they point", func() {
+		holder, real := GinkgoT().TempDir(), GinkgoT().TempDir()
+		Expect(os.MkdirAll(filepath.Join(real, "repo"), 0o755)).To(Succeed())
+		Expect(os.Symlink(real, filepath.Join(holder, "alias"))).To(Succeed())
+		spelled := filepath.Join(holder, "alias", "repo")
+		aliased, err := linktarget.NewRoot(spelled)
+		Expect(err).NotTo(HaveOccurred())
+
+		got, ok := aliased.Inside("link", spelled+"/file.md")
+
+		Expect(ok).To(BeTrue())
+		Expect(got).To(Equal("file.md"))
+	})
 
 	chainOf := func(links int) {
 		symlink("file.md", "0")

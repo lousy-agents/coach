@@ -94,18 +94,6 @@ var _ = Describe("a link that leads back into the scanned repository", func() {
 
 		Expect(scan(alias)).To(Equal(expected))
 	})
-
-	It("is read when its chain leaves the root on the way and ends inside it", func() {
-		outside := GinkgoT().TempDir()
-		write(root, "real.md", brokenImport)
-		link(outside, "back", filepath.Join(root, "real.md"))
-		link(root, "CLAUDE.md", filepath.Join(outside, "back"))
-
-		got := report([]byte(scan(root)))
-
-		Expect(got.Notices).NotTo(ContainElement(HaveField("Code", noshow.NoticeSymlinkOutsideRoot)))
-		Expect(got.Findings).To(ContainElement(HaveField("Path", "CLAUDE.md")))
-	})
 })
 
 var _ = Describe("a link that ends outside the scanned repository", func() {
@@ -151,6 +139,13 @@ var _ = Describe("a link that ends outside the scanned repository", func() {
 		}),
 		Entry("dot-dot after a name that is not there, which no agent can follow", func() {
 			link(root, "CLAUDE.md", root+"/none/../real.md")
+		}),
+		Entry("a link kept outside the root that leads back in, which the command does not look for", func() {
+			link(outside, "back", filepath.Join(root, "real.md"))
+			link(root, "CLAUDE.md", filepath.Join(outside, "back"))
+		}),
+		Entry("a folder outside the root and then dot-dot back in", func() {
+			link(root, "CLAUDE.md", outside+"/../"+filepath.Base(root)+"/real.md")
 		}),
 		Entry("a folder beside the root whose name starts with the root's", func() {
 			beside := root + "-beside"
