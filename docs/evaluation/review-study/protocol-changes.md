@@ -9,3 +9,27 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | `e7bb61b2` | `problem_classes.counts.typescript`: inside 5, 8, 7 and outside 5, 4, 4, 4, 3, instead of 7, 7, 6 and 4 each | The old numbers were the plan. The new ones are what the finished tasks hold, as `tasks/typescript.md` had stated before the scan | No. No task changed, and no number is worked out from these counts |
 | `e7bb61b2` | `problem_classes.not_planted`: a planted problem may fall into a documented gap of a Coach rule, and still counts as inside | The scan showed that the old words were untrue: the authors never read the rules' documentation, so they could not avoid the gaps | No. Leaving such problems out would have favored it |
 | `e7bb61b2` | `deviations`: the scan itself | It happened | No |
+| The commit that adds this line | `pins`: model, effort and generator version filled in, and `real_repositories_sha256` removed. `publication.marker_string` filled in | The runner needs them. The tasks' hashes already cover the real commits | No |
+| The commit that adds this line | `matching`: when a problem is unknown at the end, and what labellers do not see | The grading code works this way, and the thread that wrote it asked for the rules to be stated. That thread did not know of the scan | No. Both hold for every arm |
+| The commit that adds this line | `exclusions`: five restarts after a fault instead of two, and tries that the runner stops are not counted. `agent_limits`: no commits, and caps for each process | Reviews of the runner found that an outage of ten minutes could use up every try. The other two state what the runner does | The ban on commits protects Coach's arms from missing the change; without it they would fail for a reason outside the method. The caps favor the blind review. Restarts hold for every arm |
+
+## Changes to the TypeScript tasks
+
+Trees are those of `eval/fixtures/review/typescript`. The scan ran on `907977d4b66f`, which commits `7f4b03ef` and `8f70b981` hold. The frozen tasks are tree `c2a6735fc2ca`, at commit `7abd37c0` of [#1585](https://github.com/lousy-agents/coach/pull/1585).
+
+**Before the scan, after a quality review** (`61f8a535` to `7f4b03ef`). Six problems changed. The list with reasons is in the table "Problems changed after that review" of [`tasks/typescript.md`](https://github.com/lousy-agents/coach/blob/821fd8b2/docs/evaluation/review-study/tasks/typescript.md): `ts-01` p4, `ts-02` p4, `ts-08` p3 and p4, `ts-09` p2, `ts-11` p1. The last one changed before the review. Defects in the correct code of ten tasks were fixed as well.
+
+**After the scan** (`8f70b981` to `821fd8b2`), for faults that a second reviewer found. Neither that reviewer nor the tasks' author was told of the scan. No problem was added, removed, moved to another function or given another class:
+
+| Task | Change |
+| --- | --- |
+| `ts-01` | The correct code reads the glossary once, not in two steps. The patch and proof of p4, an unreleased file, follow |
+| `ts-04` | The correct code accepts parts of a second and refuses a list as a time; two visible tests for that. Nothing is planted here |
+| `ts-05`, `ts-08` | One helper in each is no longer exported. The patches follow |
+| `ts-11` | The correct code writes to a file with a random name and removes it on failure. The patches of p2, check then act, and p3 follow with new line numbers only. One stray semicolon |
+| `ts-03`, `ts-p1` | The stand-in file in the proof of p4 also accepts `await using` |
+| All but the two without problems | The proof of a forbidden import, or the file that holds it, ignores comments |
+
+**A check's result added to the keys** (`821fd8b2` to `7abd37c0`). ESLint ran on the final tasks, and five places that it reports in the correct code went into `pre_existing` of `ts-07`, `ts-09`, `ts-10` and `ts-12`. A finding there is counted as an older problem, not as unconfirmed, for every arm. No file that an agent sees changed. What ESLint reports inside planted functions and in test files is left out of the keys, and `tasks/typescript.md` names it.
+
+To compare: `git diff 8f70b981 7abd37c0 -- eval/fixtures/review`.
