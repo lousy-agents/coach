@@ -1,0 +1,15 @@
+#!/bin/sh
+# warm-caches <directory>: builds and tests each task's tree at the path the agents use, so that its packages are
+# in the build cache. A task that does not build here would not build for an agent either.
+set -e
+cd /
+go build std
+CGO_ENABLED=1 go build -race std
+for task in "$1"/*/; do
+  [ -d "$task" ] || continue
+  rm -rf /work/repo/* /work/repo/.[!.]*
+  cp -a "$task/tree/." /work/repo/
+  (cd /work/repo && prepare-workspace && sh -c "$(cat "$task/visible-test")" </dev/null) || { echo "warm-caches: $(cat "$task/name") does not pass its visible tests in the image"; exit 1; }
+  if [ -f /work/repo/go.mod ]; then (cd /work/repo && go vet ./... && { go test -race -run '^$' ./... || echo "warm-caches: the race detector does not run here"; }); fi
+done
+rm -rf /work/repo/* /work/repo/.[!.]* /tmp/*

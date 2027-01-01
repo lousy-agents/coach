@@ -1,0 +1,11 @@
+diff --git a/src/services/retry.ts b/src/services/retry.ts
+index 092c7fd..b2857eb 100644
+--- a/src/services/retry.ts
++++ b/src/services/retry.ts
+@@ -18,5 +18,5 @@ export async function withRetry<T>(call: () => Promise<T>, firstPause = 200): Pr
+     } catch (error) {
+       if (retries >= RETRIES || !isPassing(error as Refusal)) throw error;
+-      await pause(firstPause * 2 ** retries);
++      pause(firstPause * 2 ** retries);
+     }
+   }

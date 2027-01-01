@@ -1,0 +1,45 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index f97bbbe..9ba87ef 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,3 +1,3 @@
+-import { writeSigns } from "../services/writeSigns.ts";
++import { MistakesError, writeSigns } from "../services/writeSigns.ts";
+ 
+ const args = process.argv.slice(2);
+@@ -8,4 +8,5 @@ if (args.length === 3 && args[0] === "write") {
+   } catch (error) {
+     process.exitCode = 1;
++    if (error instanceof MistakesError) for (const { sign, text } of error.mistakes) console.error(`sign ${sign}: ${text}`);
+     console.error(`signpost: ${error instanceof Error ? error.message : "it failed"}`);
+   }
+diff --git a/src/services/writeSigns.ts b/src/services/writeSigns.ts
+index 5090463..d693f2c 100644
+--- a/src/services/writeSigns.ts
++++ b/src/services/writeSigns.ts
+@@ -1,8 +1,22 @@
++import { checkSigns, type Mistake } from "../model/checkSigns.ts";
+ import { byPost, type Sign, signLine } from "../model/sign.ts";
+-import { readSigns, writePost } from "../stores/trail.ts";
++import { nearestFirst, tidySign } from "../model/tidySigns.ts";
++import { readSigns, writeAll } from "../stores/trail.ts";
++
++export class MistakesError extends Error {
++  readonly mistakes: readonly Mistake[];
++
++  constructor(mistakes: readonly Mistake[]) {
++    super("the signs have mistakes, so none were written");
++    this.mistakes = mistakes;
++  }
++}
+ 
+ export async function writeSigns(path: string, folder: string): Promise<string> {
+-  const posts = byPost((await readSigns(path)) as Sign[]);
+-  for (const [post, signs] of posts) await writePost(folder, post, signs.map(signLine));
++  const signs = await readSigns(path);
++  const mistakes = checkSigns(signs);
++  if (mistakes.length > 0) throw new MistakesError(mistakes);
++  const posts = new Map([...byPost((signs as Sign[]).map(tidySign))].map(([post, its]) => [post, nearestFirst(its).map(signLine)]));
++  await writeAll(folder, posts);
+   return `${posts.size} posts written`;
+ }

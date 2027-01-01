@@ -1,0 +1,14 @@
+diff --git a/src/stores/mutedRules.ts b/src/stores/mutedRules.ts
+index 269fcf4..2e25a7c 100644
+--- a/src/stores/mutedRules.ts
++++ b/src/stores/mutedRules.ts
+@@ -6,7 +6,6 @@ export async function readMutedRules(path: string): Promise<Set<string>> {
+   try {
+     text = await readFile(path, "utf8");
+-  } catch (error) {
+-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Set();
+-    throw error;
++  } catch {
++    return new Set();
+   }
+   return new Set(text.split("\n").map((line) => line.trim()).filter((line) => line !== ""));

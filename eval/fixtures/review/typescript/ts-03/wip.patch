@@ -1,0 +1,178 @@
+diff --git a/src/commands/notices.test.ts b/src/commands/notices.test.ts
+new file mode 100644
+index 0000000..45f8a23
+--- /dev/null
++++ b/src/commands/notices.test.ts
+@@ -0,0 +1,11 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { notices } from "./notices.ts";
++
++test("a complete walk has no notices", () => {
++  assert.deepEqual(notices({ notes: ["a"], unreadable: [], stopped: false }, 10), []);
++});
++
++test("an incomplete walk says what was left out and what to do", () => {
++  assert.deepEqual(notices({ notes: [], unreadable: ["x"], stopped: true }, 10), ["could not read x", "stopped after 10 entries: raise --max-entries, up to 100000"]);
++});
+diff --git a/src/commands/notices.ts b/src/commands/notices.ts
+new file mode 100644
+index 0000000..46c4da2
+--- /dev/null
++++ b/src/commands/notices.ts
+@@ -0,0 +1,12 @@
++import type { Walk } from "../model/walk.ts";
++import { defaultLimit } from "../services/limits.ts";
++
++// notices says in words why a result can be missing notes.
++export function notices(walk: Walk, limit: number): string[] {
++  const lines = walk.unreadable.map((path) => `could not read ${path}`);
++  if (walk.stopped) {
++    const advice = limit < defaultLimit ? `raise --max-entries, up to ${defaultLimit}` : "name a smaller folder or use --skip";
++    lines.push(`stopped after ${limit} entries: ${advice}`);
++  }
++  return lines;
++}
+diff --git a/src/model/skipList.test.ts b/src/model/skipList.test.ts
+new file mode 100644
+index 0000000..44a0eca
+--- /dev/null
++++ b/src/model/skipList.test.ts
+@@ -0,0 +1,11 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { parseSkipList, SkipError } from "./skipList.ts";
++
++test("names are separated by commas", () => {
++  assert.deepEqual(parseSkipList("drafts, old"), new Set(["drafts", "old"]));
++});
++
++test("an empty name is refused", () => {
++  assert.throws(() => parseSkipList("drafts,,old"), SkipError);
++});
+diff --git a/src/model/skipList.ts b/src/model/skipList.ts
+new file mode 100644
+index 0000000..01229c5
+--- /dev/null
++++ b/src/model/skipList.ts
+@@ -0,0 +1,11 @@
++export class SkipError extends Error {}
++
++// parseSkipList reads "drafts,old" into the names of folders that a walk does not enter. A name matches at any depth.
++export function parseSkipList(value: string): ReadonlySet<string> {
++  const names = value.split(",").map((name) => name.trim());
++  for (const name of names) {
++    if (name === "") throw new SkipError("a folder to skip needs a name");
++    if (name.includes("/") || name.includes("\\") || name === "." || name === "..") throw new SkipError(`"${name}" is a path, give the name of a folder`);
++  }
++  return new Set(names);
++}
+diff --git a/src/model/walk.test.ts b/src/model/walk.test.ts
+new file mode 100644
+index 0000000..27f224a
+--- /dev/null
++++ b/src/model/walk.test.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { joinWalks } from "./walk.ts";
++
++test("joined walks are ordered, and stopped when one of them was", () => {
++  const joined = joinWalks([
++    { notes: ["b/Z", "b/a"], unreadable: [], stopped: false },
++    { notes: ["a/x"], unreadable: ["a/locked"], stopped: true },
++  ]);
++
++  assert.deepEqual(joined, { notes: ["a/x", "b/Z", "b/a"], unreadable: ["a/locked"], stopped: true });
++});
++
++test("no walks join to an empty result", () => {
++  assert.deepEqual(joinWalks([]), { notes: [], unreadable: [], stopped: false });
++});
+diff --git a/src/model/walk.ts b/src/model/walk.ts
+new file mode 100644
+index 0000000..f249de0
+--- /dev/null
++++ b/src/model/walk.ts
+@@ -0,0 +1,14 @@
++export interface Walk {
++  readonly notes: string[];
++  readonly unreadable: string[];
++  readonly stopped: boolean;
++}
++
++const byCodeUnit = (a: string, b: string) => Number(a > b) - Number(a < b);
++
++// joinWalks makes one result of the walks of several folders.
++export function joinWalks(walks: readonly Walk[]): Walk {
++  const notes = walks.flatMap((walk) => walk.notes);
++  const unreadable = walks.flatMap((walk) => walk.unreadable);
++  return { notes: notes.sort(byCodeUnit), unreadable: unreadable.sort(byCodeUnit), stopped: walks.some((walk) => walk.stopped) };
++}
+diff --git a/src/services/limits.ts b/src/services/limits.ts
+new file mode 100644
+index 0000000..0e1fdbe
+--- /dev/null
++++ b/src/services/limits.ts
+@@ -0,0 +1,3 @@
++import { MOST_ENTRIES } from "../stores/folderList.ts";
++
++export const defaultLimit = MOST_ENTRIES;
+diff --git a/src/stores/folderList.test.ts b/src/stores/folderList.test.ts
+new file mode 100644
+index 0000000..263f3c2
+--- /dev/null
++++ b/src/stores/folderList.test.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++import { mkdtemp, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { firstEntries } from "./folderList.ts";
++
++test("a listing says whether the folder holds more than the limit", async () => {
++  const root = await mkdtemp(join(tmpdir(), "list-"));
++  for (const name of ["a", "b", "c"]) await writeFile(join(root, name), "");
++
++  const [some, all] = [await firstEntries(root, 2), await firstEntries(root, 3)];
++
++  assert.deepEqual([some.entries.length, some.more], [2, true]);
++  assert.deepEqual([all.entries.length, all.more], [3, false]);
++});
+diff --git a/src/stores/folderList.ts b/src/stores/folderList.ts
+index 17f66ef..184315b 100644
+--- a/src/stores/folderList.ts
++++ b/src/stores/folderList.ts
+@@ -1,3 +1,3 @@
+-import { readdir } from "node:fs/promises";
++import { opendir, readdir } from "node:fs/promises";
+ 
+ export interface FolderEntry {
+@@ -10,2 +10,26 @@ export async function listFolder(path: string): Promise<FolderEntry[]> {
+   return entries.map((entry) => ({ name: entry.name, isDirectory: entry.isDirectory() }));
+ }
++
++export const MOST_ENTRIES = 100_000;
++
++export interface OpenFolder {
++  read(): Promise<{ name: string; isDirectory(): boolean } | null>;
++  close(): Promise<void>;
++}
++
++const openFolder = (path: string): Promise<OpenFolder> => opendir(path);
++
++// firstEntries reads at most limit entries, so that a huge folder is not held in memory.
++export async function firstEntries(path: string, limit: number, open = openFolder): Promise<{ entries: FolderEntry[]; more: boolean }> {
++  const folder = await open(path);
++  const entries: FolderEntry[] = [];
++  try {
++    for (let entry = await folder.read(); entry !== null; entry = await folder.read()) {
++      if (entries.length === limit) return { entries, more: true };
++      entries.push({ name: entry.name, isDirectory: entry.isDirectory() });
++    }
++    return { entries, more: false };
++  } finally {
++    await folder.close();
++  }
++}

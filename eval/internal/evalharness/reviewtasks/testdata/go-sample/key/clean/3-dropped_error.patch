@@ -1,0 +1,20 @@
+diff --git a/internal/service/total.go b/internal/service/total.go
+new file mode 100644
+index 0000000..03e3e2d
+--- /dev/null
++++ b/internal/service/total.go
+@@ -0,0 +1,14 @@
++package service
++
++// Total adds the weights of the parcels.
++func Total(ids []string) (int, error) {
++	total := 0
++	for _, id := range ids {
++		parcel, err := Find(id)
++		if err != nil {
++			return 0, err
++		}
++		total += parcel.Weight
++	}
++	return total, nil
++}

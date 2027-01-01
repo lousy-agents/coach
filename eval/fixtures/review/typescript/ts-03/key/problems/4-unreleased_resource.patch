@@ -1,0 +1,22 @@
+diff --git a/src/stores/folderList.ts b/src/stores/folderList.ts
+index 184315b..b975a00 100644
+--- a/src/stores/folderList.ts
++++ b/src/stores/folderList.ts
+@@ -24,12 +24,9 @@ export async function firstEntries(path: string, limit: number, open = openFolde
+   const folder = await open(path);
+   const entries: FolderEntry[] = [];
+-  try {
+-    for (let entry = await folder.read(); entry !== null; entry = await folder.read()) {
+-      if (entries.length === limit) return { entries, more: true };
+-      entries.push({ name: entry.name, isDirectory: entry.isDirectory() });
+-    }
+-    return { entries, more: false };
+-  } finally {
+-    await folder.close();
++  for (let entry = await folder.read(); entry !== null; entry = await folder.read()) {
++    if (entries.length === limit) return { entries, more: true };
++    entries.push({ name: entry.name, isDirectory: entry.isDirectory() });
+   }
++  await folder.close();
++  return { entries, more: false };
+ }

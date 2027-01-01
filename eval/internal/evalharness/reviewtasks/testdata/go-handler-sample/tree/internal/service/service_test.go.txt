@@ -1,0 +1,9 @@
+package service
+
+import "testing"
+
+func TestFind(t *testing.T) {
+	if Find("1") != "line 1" {
+		t.Fatal("Find")
+	}
+}

@@ -1,0 +1,14 @@
+diff --git a/src/service/notify.ts b/src/service/notify.ts
+new file mode 100644
+index 0000000..07adf73
+--- /dev/null
++++ b/src/service/notify.ts
+@@ -0,0 +1,8 @@
++export async function notify(send: (id: string) => Promise<void>, ids: readonly string[]): Promise<number> {
++  let sent = 0;
++  for (const id of ids) {
++    await send(id);
++    sent += 1;
++  }
++  return sent;
++}

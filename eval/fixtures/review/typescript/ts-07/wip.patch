@@ -1,0 +1,227 @@
+diff --git a/src/commands/stopped.test.ts b/src/commands/stopped.test.ts
+new file mode 100644
+index 0000000..142ba2a
+--- /dev/null
++++ b/src/commands/stopped.test.ts
+@@ -0,0 +1,8 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { stopped } from "./stopped.ts";
++
++test("the line has the folder and the reason", () => {
++  assert.equal(stopped("seeds", Object.assign(new Error("ENOENT: long"), { code: "ENOENT" })), "seedbank: cannot check seeds: it is gone");
++  assert.equal(stopped("seeds", new Error("no memory")), "seedbank: cannot check seeds: no memory");
++});
+diff --git a/src/commands/stopped.ts b/src/commands/stopped.ts
+new file mode 100644
+index 0000000..7588aa7
+--- /dev/null
++++ b/src/commands/stopped.ts
+@@ -0,0 +1,7 @@
++import { whyUnreadable } from "../services/reasons.ts";
++
++// stopped says why a check ended before it was done.
++export function stopped(folder: string, error: unknown): string {
++  const reason = whyUnreadable(error) ?? (error instanceof Error ? error.message : String(error));
++  return `seedbank: cannot check ${folder}: ${reason}`;
++}
+diff --git a/src/model/parseRecord.test.ts b/src/model/parseRecord.test.ts
+new file mode 100644
+index 0000000..b57866a
+--- /dev/null
++++ b/src/model/parseRecord.test.ts
+@@ -0,0 +1,13 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { parseRecord, RecordError } from "./parseRecord.ts";
++
++test("a record is read, without fields that are not known", () => {
++  assert.deepEqual(parseRecord('{"species":"Beta vulgaris","origin":"","viability":1,"shelf":4}'), { species: "Beta vulgaris", origin: "", viability: 1 });
++});
++
++test("a record that is not valid is refused", () => {
++  for (const text of ["", "null", '{"species":"Beta vulgaris"}', '{"species":"a","origin":"b","viability":"1"}']) {
++    assert.throws(() => parseRecord(text), RecordError);
++  }
++});
+diff --git a/src/model/parseRecord.ts b/src/model/parseRecord.ts
+new file mode 100644
+index 0000000..d3fc202
+--- /dev/null
++++ b/src/model/parseRecord.ts
+@@ -0,0 +1,18 @@
++import type { SeedRecord } from "./record.ts";
++
++export class RecordError extends Error {}
++
++// parseRecord reads a record. It throws a RecordError that says what is wrong with one that is not valid.
++export function parseRecord(text: string): SeedRecord {
++  let value: Partial<Record<keyof SeedRecord, unknown>> | null;
++  try {
++    value = JSON.parse(text);
++  } catch {
++    throw new RecordError("it is not JSON");
++  }
++  const { species, origin, viability } = value ?? {};
++  if (typeof species !== "string" || typeof origin !== "string") throw new RecordError("it needs a species and an origin");
++  if (typeof viability !== "number") throw new RecordError("it needs a viability");
++  if (viability < 0 || viability > 1) throw new RecordError(`its viability is ${viability}, not a share from 0 to 1`);
++  return { species, origin, viability };
++}
+diff --git a/src/services/mapLimit.test.ts b/src/services/mapLimit.test.ts
+new file mode 100644
+index 0000000..47187f5
+--- /dev/null
++++ b/src/services/mapLimit.test.ts
+@@ -0,0 +1,18 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { setTimeout as pause } from "node:timers/promises";
++import { mapLimit } from "./mapLimit.ts";
++
++test("the order is that of the items, and no more than the limit run at once", async () => {
++  let running = 0;
++  let most = 0;
++
++  const results = await mapLimit([9, 1, 5, 1], 2, async (delay) => {
++    most = Math.max(most, (running += 1));
++    await pause(delay);
++    running -= 1;
++    return delay * 2;
++  });
++
++  assert.deepEqual({ results, most }, { results: [18, 2, 10, 2], most: 2 });
++});
+diff --git a/src/services/mapLimit.ts b/src/services/mapLimit.ts
+new file mode 100644
+index 0000000..37ab1e2
+--- /dev/null
++++ b/src/services/mapLimit.ts
+@@ -0,0 +1,20 @@
++// mapLimit calls the function for each item, at most `limit` at once. The results are in the order of the items. After a failure it takes no more of them.
++export async function mapLimit<T, R>(items: readonly T[], limit: number, call: (item: T) => Promise<R>): Promise<R[]> {
++  const results: R[] = [];
++  const waiting = items.entries();
++  let failed = false;
++  const work = async () => {
++    for (const [index, item] of waiting) {
++      if (failed) return;
++      try {
++        results[index] = await call(item);
++      } catch (error) {
++        failed = true;
++        throw error;
++      }
++    }
++  };
++  const workers = await Promise.allSettled(Array.from({ length: limit }, work));
++  for (const worker of workers) if (worker.status === "rejected") throw worker.reason;
++  return results;
++}
+diff --git a/src/services/reasons.ts b/src/services/reasons.ts
+new file mode 100644
+index 0000000..36550f1
+--- /dev/null
++++ b/src/services/reasons.ts
+@@ -0,0 +1 @@
++export { whyUnreadable } from "../stores/records.ts";
+diff --git a/src/stores/records.test.ts b/src/stores/records.test.ts
+new file mode 100644
+index 0000000..6bfad47
+--- /dev/null
++++ b/src/stores/records.test.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { recordText, whyUnreadable } from "./records.ts";
++
++test("the reason is known for a record that is too large, a folder or gone", async () => {
++  const folder = await mkdtemp(join(tmpdir(), "records-"));
++  await writeFile(join(folder, "large.json"), " ".repeat(65 * 1024));
++  await mkdir(join(folder, "folder.json"));
++  const reason = (file: string) => recordText(folder, file).then(() => "read", whyUnreadable);
++
++  assert.deepEqual([await reason("large.json"), await reason("folder.json"), await reason("gone.json")], ["it is over 64 KiB", "it is a folder", "it is gone"]);
++  assert.equal(whyUnreadable(new Error("no memory")), undefined);
++});
+diff --git a/src/stores/records.ts b/src/stores/records.ts
+index 4fe4c91..2cc19d6 100644
+--- a/src/stores/records.ts
++++ b/src/stores/records.ts
+@@ -1,3 +1,3 @@
+-import { readdir, readFile, stat } from "node:fs/promises";
++import { open, readdir } from "node:fs/promises";
+ import { join } from "node:path";
+ 
+@@ -9,7 +9,22 @@ export async function recordFiles(folder: string): Promise<string[]> {
+ }
+ 
++export class RecordTooLargeError extends Error {}
++
+ export async function recordText(folder: string, file: string): Promise<string> {
+-  const { size } = await stat(join(folder, file));
+-  if (size > LARGEST) throw new Error(`${file} is over 64 KiB`);
+-  return readFile(join(folder, file), "utf8");
++  await using record = await open(join(folder, file));
++  const { size } = await record.stat();
++  if (size > LARGEST) throw new RecordTooLargeError("it is over 64 KiB");
++  return await record.readFile("utf8");
++}
++
++const FILE_PROBLEMS = new Map([
++  ["EACCES", "it may not be read"],
++  ["EISDIR", "it is a folder"],
++  ["ENOENT", "it is gone"],
++]);
++
++// whyUnreadable gives the reason when the error is about one record, and nothing when it is about more than that.
++export function whyUnreadable(error: unknown): string | undefined {
++  if (error instanceof RecordTooLargeError) return error.message;
++  return FILE_PROBLEMS.get(String((error as NodeJS.ErrnoException).code));
+ }
+diff --git a/src/stores/turn.test.ts b/src/stores/turn.test.ts
+new file mode 100644
+index 0000000..3c99897
+--- /dev/null
++++ b/src/stores/turn.test.ts
+@@ -0,0 +1,14 @@
++import assert from "node:assert/strict";
++import { mkdtemp, readdir } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { inTurn } from "./turn.ts";
++
++test("a check inside a check is refused, and the folder is free after it", async () => {
++  const folder = await mkdtemp(join(tmpdir(), "turn-"));
++
++  await inTurn(folder, () => assert.rejects(inTurn(folder, async () => 1), /another check/));
++
++  assert.deepEqual(await readdir(folder), []);
++});
+diff --git a/src/stores/turn.ts b/src/stores/turn.ts
+new file mode 100644
+index 0000000..aded6f4
+--- /dev/null
++++ b/src/stores/turn.ts
+@@ -0,0 +1,17 @@
++import { open, rm } from "node:fs/promises";
++import { join } from "node:path";
++
++// inTurn runs the work while no other check runs in the folder. A second one is refused. It needs a folder that can be written.
++export async function inTurn<T>(folder: string, work: () => Promise<T>): Promise<T> {
++  const marker = join(folder, ".checking");
++  const handle = await open(marker, "wx").catch((error: NodeJS.ErrnoException) => {
++    if (error.code === "EEXIST") throw new Error(`another check is running, or ${marker} was left behind`);
++    throw error.code === "ENOENT" ? error : new Error(`${marker} cannot be made, and a check needs it`, { cause: error });
++  });
++  try {
++    await handle.close();
++    return await work();
++  } finally {
++    await rm(marker);
++  }
++}

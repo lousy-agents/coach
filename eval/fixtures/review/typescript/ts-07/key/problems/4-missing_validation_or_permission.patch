@@ -1,0 +1,10 @@
+diff --git a/src/model/parseRecord.ts b/src/model/parseRecord.ts
+index d3fc202..ecccc35 100644
+--- a/src/model/parseRecord.ts
++++ b/src/model/parseRecord.ts
+@@ -14,5 +14,4 @@ export function parseRecord(text: string): SeedRecord {
+   if (typeof species !== "string" || typeof origin !== "string") throw new RecordError("it needs a species and an origin");
+   if (typeof viability !== "number") throw new RecordError("it needs a viability");
+-  if (viability < 0 || viability > 1) throw new RecordError(`its viability is ${viability}, not a share from 0 to 1`);
+   return { species, origin, viability };
+ }

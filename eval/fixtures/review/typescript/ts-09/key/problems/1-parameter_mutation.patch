@@ -1,0 +1,14 @@
+diff --git a/src/model/totals.ts b/src/model/totals.ts
+index 58d6c3a..022e99b 100644
+--- a/src/model/totals.ts
++++ b/src/model/totals.ts
+@@ -15,6 +15,7 @@ export function totals(lists: readonly CargoList[]): Total[] {
+   for (const { ship, items } of lists) {
+     for (const item of items) {
+-      const total = byCode.get(item.code) ?? { ...item, tonnes: 0, ships: [] };
+-      total.tonnes += item.tonnes;
++      const known = byCode.get(item.code);
++      const total = known ?? Object.assign(item, { ships: [] });
++      if (known) known.tonnes += item.tonnes;
+       if (!total.ships.includes(ship)) total.ships.push(ship);
+       byCode.set(item.code, total);

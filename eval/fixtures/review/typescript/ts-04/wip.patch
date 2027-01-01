@@ -1,0 +1,206 @@
+diff --git a/src/commands/settingHelp.test.ts b/src/commands/settingHelp.test.ts
+new file mode 100644
+index 0000000..e771308
+--- /dev/null
++++ b/src/commands/settingHelp.test.ts
+@@ -0,0 +1,7 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { settingHelp } from "./settingHelp.ts";
++
++test("the help names the file and every default", () => {
++  assert.match(settingHelp(), /tidewater\.json[\s\S]*office +Harbour office[\s\S]*harbour +\*[\s\S]*timeZone +UTC/);
++});
+diff --git a/src/commands/settingHelp.ts b/src/commands/settingHelp.ts
+new file mode 100644
+index 0000000..01176f0
+--- /dev/null
++++ b/src/commands/settingHelp.ts
+@@ -0,0 +1,7 @@
++import { DEFAULTS } from "../model/settings.ts";
++import { SETTINGS_FILE } from "../services/settingsStart.ts";
++
++export function settingHelp(): string {
++  const lines = Object.entries(DEFAULTS).map(([name, value]) => `  ${name.padEnd(10)}${value}`);
++  return [`Settings are read from ${SETTINGS_FILE}. The defaults are:`, ...lines].join("\n");
++}
+diff --git a/src/model/settings.test.ts b/src/model/settings.test.ts
+new file mode 100644
+index 0000000..27d2aad
+--- /dev/null
++++ b/src/model/settings.test.ts
+@@ -0,0 +1,19 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { DEFAULTS, layered, parseSettings } from "./settings.ts";
++
++test("a harbour and a time zone are read", () => {
++  assert.deepEqual(parseSettings('{"harbour":"*","timeZone":"Europe/Oslo"}'), { harbour: "*", timeZone: "Europe/Oslo" });
++});
++
++test("a value that is not valid is refused with the name of the setting", () => {
++  for (const [name, value] of [["harbour", ""], ["harbour", "nlrtm"], ["timeZone", "Mars/Base"], ["office", 4], ["port", "NLRTM"]]) {
++    assert.throws(() => parseSettings(JSON.stringify({ [String(name)]: value })), new RegExp(`"${name}"`));
++  }
++});
++
++test("a later layer wins, and an unset value hides nothing", () => {
++  const settings = layered(DEFAULTS, [{ harbour: "NLRTM", office: "Quay" }, { harbour: "NOOSL", timeZone: undefined }]);
++
++  assert.deepEqual(settings, { office: "Quay", harbour: "NOOSL", timeZone: "UTC" });
++});
+diff --git a/src/model/settings.ts b/src/model/settings.ts
+index 6a26a17..37d05c8 100644
+--- a/src/model/settings.ts
++++ b/src/model/settings.ts
+@@ -1,4 +1,32 @@
++import { HARBOUR_CODE } from "./closure.ts";
++
+ export interface Settings {
+   readonly office?: string;
++  readonly harbour?: string;
++  readonly timeZone?: string;
++}
++
++const isTimeZone = (value: string) => {
++  try {
++    new Intl.DateTimeFormat("en", { timeZone: value });
++    return true;
++  } catch {
++    return false;
++  }
++};
++
++const RULES: ReadonlyMap<string, { valid: (value: string) => boolean; needs: string }> = new Map([
++  ["office", { valid: (value: string) => value !== "", needs: "a name" }],
++  ["harbour", { valid: (value: string) => value === "*" || HARBOUR_CODE.test(value), needs: "a harbour code or *" }],
++  ["timeZone", { valid: isTimeZone, needs: "a time zone such as Europe/Oslo" }],
++]);
++
++export class SettingError extends Error {}
++
++export function checkSetting(name: string, value: unknown): string {
++  const rule = RULES.get(name);
++  if (rule === undefined) throw new SettingError(`unknown setting "${name}"`);
++  if (typeof value !== "string" || !rule.valid(value)) throw new SettingError(`setting "${name}" needs ${rule.needs}`);
++  return value;
+ }
+ 
+@@ -6,8 +34,18 @@ export function parseSettings(text: string): Settings {
+   const value: unknown = JSON.parse(text);
+   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("settings are a JSON object");
+-  for (const [name, setting] of Object.entries(value)) {
+-    if (name !== "office") throw new Error(`unknown setting "${name}"`);
+-    if (typeof setting !== "string" || setting === "") throw new Error(`setting "${name}" needs a name`);
+-  }
+-  return value as Settings;
++  return Object.fromEntries(Object.entries(value).map(([name, setting]) => [name, checkSetting(name, setting)]));
++}
++
++export const DEFAULTS: Required<Settings> = { office: "Harbour office", harbour: "*", timeZone: "UTC" };
++
++// layered gives each setting its value from the last layer that has one. An unset value never hides one that is set.
++export function layered(base: Required<Settings>, layers: readonly Settings[]): Required<Settings> {
++  return layers.reduce<Required<Settings>>(
++    (settings, layer) => ({
++      office: layer.office ?? settings.office,
++      harbour: layer.harbour ?? settings.harbour,
++      timeZone: layer.timeZone ?? settings.timeZone,
++    }),
++    base,
++  );
+ }
+diff --git a/src/services/localTime.test.ts b/src/services/localTime.test.ts
+new file mode 100644
+index 0000000..8dd4137
+--- /dev/null
++++ b/src/services/localTime.test.ts
+@@ -0,0 +1,14 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { forHarbour, localTime } from "./localTime.ts";
++
++test("a moment is written on the local clock, in summer and in winter", () => {
++  assert.equal(localTime(new Date("2026-11-02T06:00:00Z"), "Europe/Oslo"), "2026-11-02 07:00 Europe/Oslo");
++  assert.equal(localTime(new Date("2026-07-02T23:30:00Z"), "Europe/Oslo"), "2026-07-03 01:30 Europe/Oslo");
++});
++
++test("* chooses every harbour", () => {
++  const closures = ["NLRTM", "NOOSL"].map((harbour) => ({ harbour, from: new Date(0), reason: "ice" }));
++
++  assert.deepEqual([forHarbour(closures, "*").length, forHarbour(closures, "NOOSL").length], [2, 1]);
++});
+diff --git a/src/services/localTime.ts b/src/services/localTime.ts
+new file mode 100644
+index 0000000..1d5dc12
+--- /dev/null
++++ b/src/services/localTime.ts
+@@ -0,0 +1,11 @@
++import type { Closure } from "../model/closure.ts";
++
++// localTime writes a moment as it is on the clock in the time zone, such as 2026-11-02 07:00 Europe/Oslo.
++export function localTime(moment: Date, timeZone: string): string {
++  const clock = new Intl.DateTimeFormat("sv-SE", { timeZone, dateStyle: "short", timeStyle: "short" });
++  return `${clock.format(moment)} ${timeZone}`;
++}
++
++export function forHarbour(closures: readonly Closure[], harbour: string): Closure[] {
++  return closures.filter((closure) => harbour === "*" || closure.harbour === harbour);
++}
+diff --git a/src/services/settingsStart.ts b/src/services/settingsStart.ts
+new file mode 100644
+index 0000000..b329530
+--- /dev/null
++++ b/src/services/settingsStart.ts
+@@ -0,0 +1,9 @@
++import { DEFAULTS } from "../model/settings.ts";
++import { SETTINGS_FILE, startSettings } from "../stores/files.ts";
++
++export async function init(): Promise<string> {
++  const started = await startSettings(SETTINGS_FILE, `${JSON.stringify(DEFAULTS, null, 2)}\n`);
++  return started ? `wrote ${SETTINGS_FILE}` : `${SETTINGS_FILE} is already there`;
++}
++
++export { SETTINGS_FILE };
+diff --git a/src/stores/files.test.ts b/src/stores/files.test.ts
+new file mode 100644
+index 0000000..16e23bf
+--- /dev/null
++++ b/src/stores/files.test.ts
+@@ -0,0 +1,13 @@
++import assert from "node:assert/strict";
++import { mkdtemp, readFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { startSettings } from "./files.ts";
++
++test("a settings file is started once", async () => {
++  const path = join(await mkdtemp(join(tmpdir(), "tidewater-")), "tidewater.json");
++
++  assert.deepEqual([await startSettings(path, "{}"), await startSettings(path, "{ }")], [true, false]);
++  assert.equal(await readFile(path, "utf8"), "{}");
++});
+diff --git a/src/stores/files.ts b/src/stores/files.ts
+index 7e5bd39..5d6c38f 100644
+--- a/src/stores/files.ts
++++ b/src/stores/files.ts
+@@ -1,3 +1,3 @@
+-import { readFile } from "node:fs/promises";
++import { readFile, writeFile } from "node:fs/promises";
+ 
+ export const SETTINGS_FILE = "tidewater.json";
+@@ -16,2 +16,13 @@ export async function readSettingsText(): Promise<string | null> {
+   }
+ }
++
++// startSettings makes a settings file for someone to fill in. It gives false, and changes nothing, when there is one.
++export async function startSettings(path: string, text: string): Promise<boolean> {
++  return writeFile(path, text, { flag: "wx" }).then(
++    () => true,
++    (error: NodeJS.ErrnoException) => {
++      if (error.code === "EEXIST") return false;
++      throw error;
++    },
++  );
++}

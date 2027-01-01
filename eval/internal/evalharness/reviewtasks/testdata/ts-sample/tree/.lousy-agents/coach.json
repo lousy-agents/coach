@@ -1,0 +1,33 @@
+{
+  "schema_version": "1",
+  "language": "typescript",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "api",
+      "prefixes": [
+        "src/api"
+      ]
+    },
+    {
+      "name": "service",
+      "prefixes": [
+        "src/service"
+      ]
+    },
+    {
+      "name": "store",
+      "prefixes": [
+        "src/store"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "api",
+      "to": "store"
+    }
+  ]
+}

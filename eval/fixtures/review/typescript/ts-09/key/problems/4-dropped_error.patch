@@ -1,0 +1,13 @@
+diff --git a/src/stores/inbox.ts b/src/stores/inbox.ts
+index 37abbce..e27515e 100644
+--- a/src/stores/inbox.ts
++++ b/src/stores/inbox.ts
+@@ -19,6 +19,6 @@ export async function arrivals(folder: string): Promise<Arrival[]> {
+     try {
+       found.push(await arrival(join(folder, file)));
+-    } catch (error) {
+-      throw new Error(`${file}: ${error instanceof Error ? error.message : error}`, { cause: error });
++    } catch {
++      continue;
+     }
+   }

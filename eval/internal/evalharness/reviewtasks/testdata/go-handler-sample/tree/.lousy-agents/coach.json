@@ -1,0 +1,33 @@
+{
+  "schema_version": "1",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "api",
+      "prefixes": [
+        "internal/api"
+      ]
+    },
+    {
+      "name": "service",
+      "prefixes": [
+        "internal/service"
+      ]
+    },
+    {
+      "name": "store",
+      "prefixes": [
+        "internal/store"
+      ]
+    }
+  ],
+  "required_layer": "service",
+  "forbidden_imports": [
+    {
+      "from": "api",
+      "to": "store"
+    }
+  ]
+}

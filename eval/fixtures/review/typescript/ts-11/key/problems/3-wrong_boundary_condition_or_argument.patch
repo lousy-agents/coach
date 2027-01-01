@@ -1,0 +1,11 @@
+diff --git a/src/stores/answers.ts b/src/stores/answers.ts
+index 0b05e84..5c13b2d 100644
+--- a/src/stores/answers.ts
++++ b/src/stores/answers.ts
+@@ -13,5 +13,5 @@ const HOURS = 24;
+ export function isFresh(savedAt: number, now: number): boolean {
+   const age = now - savedAt;
+-  return age >= 0 && age < HOURS * 60 * 60 * 1000;
++  return age >= 0 && age < HOURS * 60 * 1000;
+ }
+ 

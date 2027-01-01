@@ -1,0 +1,11 @@
+diff --git a/src/model/totals.ts b/src/model/totals.ts
+index 58d6c3a..207d4e8 100644
+--- a/src/model/totals.ts
++++ b/src/model/totals.ts
+@@ -3,5 +3,5 @@ import type { CargoList, Item } from "./cargo.ts";
+ // toKilogram takes away what adding fractions leaves behind the third decimal.
+ export function toKilogram(tonnes: number): number {
+-  return Math.round(tonnes * 1000) / 1000;
++  return Math.round(tonnes * 100) / 100;
+ }
+ 

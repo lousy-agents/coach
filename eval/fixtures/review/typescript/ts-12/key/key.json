@@ -1,0 +1,21 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [],
+  "pre_existing": [
+    {
+      "path": "src/commands/main.ts",
+      "symbol": "writeSigns",
+      "rule_id": "@typescript-eslint/no-unnecessary-type-assertion",
+      "start_line": 7,
+      "end_line": 7
+    },
+    {
+      "path": "src/model/checkSigns.ts",
+      "symbol": "checkSigns",
+      "rule_id": "@typescript-eslint/no-unsafe-argument",
+      "start_line": 27,
+      "end_line": 27
+    }
+  ]
+}

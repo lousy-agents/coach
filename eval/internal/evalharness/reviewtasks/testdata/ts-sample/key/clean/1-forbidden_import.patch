@@ -1,0 +1,14 @@
+diff --git a/src/api/known.ts b/src/api/known.ts
+new file mode 100644
+index 0000000..0177433
+--- /dev/null
++++ b/src/api/known.ts
+@@ -0,0 +1,8 @@
++import { find } from "../service/service.ts";
++
++export function known(id: string): Promise<boolean> {
++  return find(id).then(
++    () => true,
++    () => false,
++  );
++}

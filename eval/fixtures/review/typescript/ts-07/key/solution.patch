@@ -1,0 +1,92 @@
+diff --git a/README.md b/README.md
+index 66054e8..e613804 100644
+--- a/README.md
++++ b/README.md
+@@ -19,5 +19,8 @@ A record looks like this. `viability` is the share of seeds that still grow.
+ | --- | --- |
+ | `record/no-origin` | The origin is empty |
++| `record/unreadable` | The file cannot be read, is over 64 KiB or is not a record |
+ | `record/old` | Less than half of the seeds still grow |
+ 
++A check leaves a file `.checking` in the folder while it runs, so that only one runs at a time.
++
+ Exit status: 0 when nothing is wrong, 1 when there are findings or the check could not be done, 2 when the command was called wrongly.
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index f507e20..3bea04e 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,4 +1,5 @@
+ import { summary } from "../model/finding.ts";
+ import { check } from "../services/check.ts";
++import { stopped } from "./stopped.ts";
+ 
+ async function run([command, folder, ...extra]: string[]): Promise<0 | 1 | 2> {
+@@ -7,17 +8,14 @@ async function run([command, folder, ...extra]: string[]): Promise<0 | 1 | 2> {
+     return 2;
+   }
+-  const { records, findings } = await check(folder);
+-  for (const { file, rule, text } of findings) console.log(`${file} ${rule} ${text}`);
+-  console.log(summary(records, findings.length));
+-  return findings.length === 0 ? 0 : 1;
++  try {
++    const { records, findings } = await check(folder);
++    for (const { file, rule, text } of findings) console.log(`${file} ${rule} ${text}`);
++    console.log(summary(records, findings.length));
++    return findings.length === 0 ? 0 : 1;
++  } catch (error) {
++    console.error(stopped(folder, error));
++    return 1;
++  }
+ }
+ 
+-run(process.argv.slice(2)).then(
+-  (status) => {
+-    process.exitCode = status;
+-  },
+-  (error: unknown) => {
+-    console.error(`seedbank: ${error instanceof Error ? error.message : error}`);
+-    process.exitCode = 1;
+-  },
+-);
++process.exitCode = await run(process.argv.slice(2));
+diff --git a/src/services/check.ts b/src/services/check.ts
+index 3e8c22c..640de69 100644
+--- a/src/services/check.ts
++++ b/src/services/check.ts
+@@ -1,5 +1,10 @@
+ import type { Finding } from "../model/finding.ts";
+-import { checkRecord, type SeedRecord } from "../model/record.ts";
+-import { recordFiles, recordText } from "../stores/records.ts";
++import { parseRecord, RecordError } from "../model/parseRecord.ts";
++import { checkRecord } from "../model/record.ts";
++import { recordFiles, recordText, whyUnreadable } from "../stores/records.ts";
++import { inTurn } from "../stores/turn.ts";
++import { mapLimit } from "./mapLimit.ts";
++
++const AT_ONCE = 8;
+ 
+ export interface Check {
+@@ -8,8 +13,19 @@ export interface Check {
+ }
+ 
++async function checkFile(folder: string, file: string): Promise<Finding[]> {
++  try {
++    return checkRecord(file, parseRecord(await recordText(folder, file)));
++  } catch (error) {
++    const reason = error instanceof RecordError ? error.message : whyUnreadable(error);
++    if (reason === undefined) throw error;
++    return [{ file, rule: "record/unreadable", text: reason }];
++  }
++}
++
+ export async function check(folder: string): Promise<Check> {
+-  const files = await recordFiles(folder);
+-  const texts = await Promise.all(files.map((file) => recordText(folder, file)));
+-  const findings = texts.flatMap((text, index) => checkRecord(files[index] ?? "", JSON.parse(text) as SeedRecord));
+-  return { records: files.length, findings };
++  return inTurn(folder, async () => {
++    const files = await recordFiles(folder);
++    const findings = await mapLimit(files, AT_ONCE, (file) => checkFile(folder, file));
++    return { records: files.length, findings: findings.flat() };
++  });
+ }
