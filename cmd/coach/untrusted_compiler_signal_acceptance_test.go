@@ -3,9 +3,7 @@
 package main
 
 import (
-	"os"
 	"os/exec"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -13,15 +11,14 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// The compiler is read by a node child the scan starts, so a compiler file that is a FIFO blocks the child and not the
-// scan's own reads. A signal still has to end the scan: the context it cancels kills the child, and the grace period of
-// scan_interrupt.go is the backstop for a call that ignores the context. No call reachable from a repository's files
-// ignores it now that every config read is bounded, so this row ends by the cancelled context, well before the grace,
-// and the grace itself is held by the unit specs of scan_interrupt.go (#1178).
+// The analyzer is a node child in a process group of its own, so a signal to coach does not reach it. The context the
+// signal cancels has to kill it, and the grace period of scan_interrupt.go, held by that file's unit specs, is the
+// backstop for a call that ignores the context (#1178). The analyzer is made to hang by a test build: coach runs its
+// own copy of the compiler and checks every file of it before use, so no file a fixture could plant blocks a scan.
 var _ = Describe("a signal ends a scan whose compiler cannot be read (#1178)", Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
-	DescribeTable("SIGTERM and SIGINT end the scan within a second",
+	DescribeTable("SIGTERM and SIGINT end a --worktree scan within a second",
 		func(signal syscall.Signal) {
 			repo := newTempGitRepo()
 			commitFiles(repo, map[string]string{
@@ -31,21 +28,20 @@ var _ = Describe("a signal ends a scan whose compiler cannot be read (#1178)", L
 				"project.json":  tsExtendsDirectoryPolicy,
 			})
 			installRealTypescriptCompiler(repo, true)
-			api := filepath.Join(repo, "node_modules/typescript/dist/api/sync/api.js")
-			Expect(os.Remove(api)).To(Succeed())
-			Expect(syscall.Mkfifo(api, 0o644)).To(Succeed())
-			command := exec.Command("sh", "-c", `ulimit -v 4000000; exec "$0" "$@"`, commandPath, "codesignal", "--worktree", "--project-config", "project.json", "--project-language", "typescript", "--no-interactive", "--format=json")
+			own, _ := ownCoachCompiler()
+			command := exec.Command(buildTestHookCoach(analyzerTestHookHang, false), append([]string{"codesignal"}, scanCommonArguments("--worktree")...)...)
 			command.Dir = repo
 			command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			Expect(command.Start()).To(Succeed())
-			DeferCleanup(func() { _ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL) })
+			DeferCleanup(killScanAndAnalyzers, command, own.CompilerDir)
 			done := make(chan struct{})
 			go func() { _ = command.Wait(); close(done) }()
-			Consistently(done, 2*time.Second).ShouldNot(BeClosed(), "the scan returned before any signal: the compiler did not block it")
+			Eventually(func() []int { return hungAnalyzerPIDsOf(own.CompilerDir) }, time.Minute, 100*time.Millisecond).ShouldNot(BeEmpty(), "the hung analyzer is running before the signal")
 
-			_ = syscall.Kill(command.Process.Pid, signal)
+			Expect(syscall.Kill(command.Process.Pid, signal)).To(Succeed())
 
 			Eventually(done, time.Second).Should(BeClosed(), "the scan was still running 1 s after %s", signal)
+			Eventually(func() []int { return hungAnalyzerPIDsOf(own.CompilerDir) }, 5*time.Second, 100*time.Millisecond).Should(BeEmpty(), "the analyzer outlived the scan")
 		},
 		Entry("SIGTERM", syscall.SIGTERM),
 		Entry("SIGINT", syscall.SIGINT),
