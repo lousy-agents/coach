@@ -45,6 +45,17 @@ repository: noshow reads the repository's files only as the data it checks. It o
 symbolic link and waits on no named pipe; noshow follows the links that stay inside `root` from their text. On Windows
 the check for a link and the open are two steps, so a link put in place between them is followed.
 
+## Links
+
+noshow reads a link whose text is absolute, or climbs above `root`, as leading outside the repository. The command
+gives noshow such a link as the path to where it ends, when that is inside `root`, so the file is read as an agent
+reads it. A target that is not there counts as inside when its path does. To find the end the command reads names and
+link text outside `root`, and opens nothing there. On Windows it looks only at paths on the drive that holds `root`,
+never at a network share or a device.
+
+A link is left as it is, and noshow reports it as leading outside, when it ends outside `root`, has a `..` after a name
+that is not there, or passes more than 40 links.
+
 ## When it cannot scan
 
 It prints nothing on stdout, and on stderr a cause and a next step, with every control character escaped.
