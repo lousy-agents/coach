@@ -61,6 +61,8 @@ var _ = Describe("reading a task", func() {
 		Entry("a proof that is not known", `"proof": "gocognit"`, `"proof": "coach"`, `"coach" is not known`),
 		Entry("a test proof without its command", `"proof_command": "go test ./tests/proofs/p3"`, `"proof_command": ""`, "proof_command"),
 		Entry("a field that the format does not have", `"request_command"`, `"note": "x", "request_command"`, "note"),
+		Entry("a class that the study does not have", `"class": "dropped_error"`, `"class": "lost_error"`, "lost_error"),
+		Entry("a site without lines", `"start_line": 6`, `"start_line": 0`, "lines"),
 		Entry("another version", `"schema_version": "1"`, `"schema_version": "2"`, "schema_version"),
 	)
 

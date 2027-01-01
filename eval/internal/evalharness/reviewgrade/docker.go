@@ -84,18 +84,20 @@ func (d Docker) Run(ctx context.Context, dir, command string) (Outcome, error) {
 
 // limitedOutput stops a command that prints more than maxOutput.
 type limitedOutput struct {
-	bytes.Buffer
+	kept bytes.Buffer
 	stop func()
 	full bool
 }
 
+func (o *limitedOutput) String() string { return o.kept.String() }
+
 func (o *limitedOutput) Write(data []byte) (int, error) {
-	if o.Len()+len(data) > maxOutput {
+	if o.kept.Len()+len(data) > maxOutput {
 		o.full = true
 		o.stop()
 		return 0, ErrTooMuchOutput
 	}
-	return o.Buffer.Write(data)
+	return o.kept.Write(data)
 }
 
 func (d Docker) limit() time.Duration {

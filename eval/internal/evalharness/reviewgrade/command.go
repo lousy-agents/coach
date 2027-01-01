@@ -1,6 +1,7 @@
 package reviewgrade
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -136,7 +137,7 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	tasks := flags.String("tasks", "", "the directory with one directory of tasks per language")
 	protocol := flags.String("protocol", "", "the study's protocol, which has the matching rules")
 	module := flags.String("eval-module", "eval", "the eval module, which pins gocognit")
-	image := flags.String("image", "", "the image of a task that names none")
+	image := flags.String("image", "", "the image for every task, in place of the one that the task names")
 	atOnce := flags.Int("parallel", 2, "how many containers at once, each with up to 3 GB of memory")
 	if err := flags.Parse(args); err != nil {
 		return setup{}, err
@@ -157,10 +158,7 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 		return setup{}, err
 	}
 	grader := Grader{Rules: rules, Gocognit: gocognit, SandboxFor: func(task reviewtasks.Task) Sandbox {
-		if task.Image == "" {
-			return Docker{Image: *image}
-		}
-		return Docker{Image: task.Image}
+		return Docker{Image: cmp.Or(*image, task.Image)}
 	}}
 	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash}, nil
 }

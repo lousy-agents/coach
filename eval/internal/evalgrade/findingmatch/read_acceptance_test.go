@@ -24,6 +24,10 @@ var _ = Describe("reading findings", func() {
 		Expect(findingmatch.ParseReviewLine(`{"file":"a.go","line":null,"category":"state","sentence":"x"}`)).To(HaveField("Line", 0))
 	})
 
+	It("reads a line number that is written as text (R19)", func() {
+		Expect(findingmatch.ParseReviewLine(`{"file":"a.go","line":"12","category":"state","sentence":"x"}`)).To(HaveField("Line", 12))
+	})
+
 	DescribeTable("refuses a line that is not a finding (R19)",
 		func(line string) {
 			_, err := findingmatch.ParseReviewLine(line)
@@ -32,6 +36,7 @@ var _ = Describe("reading findings", func() {
 		},
 		Entry("prose", "No problems found."),
 		Entry("no file", `{"line":3,"category":"state","sentence":"x"}`),
+		Entry("a line that is no number", `{"file":"a.go","line":"top","category":"state","sentence":"x"}`),
 		Entry("a negative line", `{"file":"a.go","line":-1,"category":"state","sentence":"x"}`),
 	)
 

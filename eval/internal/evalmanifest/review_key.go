@@ -38,6 +38,12 @@ type PreExistingSite struct {
 	EndLine   int    `json:"end_line"`
 }
 
+// reviewClasses are the kinds of problem that the study plants.
+var reviewClasses = []string{
+	"forbidden_import", "skipped_layer", "cognitive_complexity", "parameter_mutation", "check_then_act",
+	"wrong_boundary_condition_or_argument", "dropped_error", "missing_validation_or_permission", "shared_state_or_missing_await", "unreleased_resource",
+}
+
 // ParseReviewKey reads a key and refuses one that could not be graded.
 func ParseReviewKey(data []byte) (ReviewKey, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -66,8 +72,16 @@ func ParseReviewKey(data []byte) (ReviewKey, error) {
 }
 
 func (p ReviewProblem) gradable() error {
+	if !slices.Contains(reviewClasses, p.Class) {
+		return fmt.Errorf("class %q is not known", p.Class)
+	}
 	if len(p.Sites) == 0 {
 		return errors.New("it has no site")
+	}
+	for _, site := range p.Sites {
+		if site.StartLine < 1 || site.EndLine < site.StartLine {
+			return fmt.Errorf("the site %s has no lines", site.Symbol)
+		}
 	}
 	switch p.Proof {
 	case ProofLayerCheck, ProofBypassCheck, ProofGocognit:

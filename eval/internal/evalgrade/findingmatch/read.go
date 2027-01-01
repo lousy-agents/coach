@@ -25,9 +25,20 @@ func (r Rules) categoryOf(coachRule string) string {
 
 // ParseReviewLine reads one line of a reviewer's findings list.
 func ParseReviewLine(line string) (Finding, error) {
-	var finding Finding
-	if err := json.Unmarshal([]byte(line), &finding); err != nil {
+	var written struct {
+		Finding
+		Line any `json:"line"`
+	}
+	if err := json.Unmarshal([]byte(line), &written); err != nil {
 		return Finding{}, fmt.Errorf("not a finding: %w", err)
+	}
+	finding := written.Finding
+	if written.Line != nil {
+		number, err := strconv.Atoi(fmt.Sprint(written.Line))
+		if err != nil {
+			return Finding{}, fmt.Errorf("not a finding: its line is %v", written.Line)
+		}
+		finding.Line = number
 	}
 	if finding.File == "" || finding.Line < 0 {
 		return Finding{}, errors.New("not a finding: it names no file, or a line below 0")
