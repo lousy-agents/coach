@@ -64,7 +64,7 @@ var _ = Describe("a report of the scan alone", func() {
 		// In Go, of the kinds here only a dropped error (4) and a file checked, then used (1) are on the list.
 		scan = write("s.json", strings.Replace(scanOnly, `"class":"check_then_act","inside":true,"reported":false`, `"class":"check_then_act","inside":true,"reported":true`, 1))
 		Expect(text()).To(ContainSubstring("20% of the Go problems"))
-		Expect(text()).To(ContainSubstring("TypeScript: none of the kinds here is on the list"))
+		Expect(text()).To(ContainSubstring("in TypeScript: none of the kinds here is on the list"))
 	})
 
 	It("(R32) says which findings on correct code the unfinished change added", func() {
