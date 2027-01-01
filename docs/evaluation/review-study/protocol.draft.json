@@ -200,7 +200,14 @@
       "labellers": 2,
       "counted": "findings on which both agree; the others are reported",
       "wrong_match": "of the findings the program matched, the share that names no problem or another one",
-      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1"
+      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1",
+      "hidden_from_labellers": "the arm; Coach's name becomes \"the tool\" and its rule names become \"[rule]\". Place and sentence patterns can still hint at the arm",
+      "repeated_findings": "a finding that one record repeats is drawn and counted once"
+    },
+    "problem_unknown_at_end": {
+      "signature_changed": "a TypeScript function that held a problem takes other arguments than before",
+      "proof_broken": "the Go proof no longer compiles, or the code under test ends the process",
+      "counted_as": "unknown: never as gone; reported per arm with the reason"
     }
   },
   "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-01, and a run still open at 18:30 is stopped and its block left out as unfinished",

@@ -10,6 +10,7 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | `e7bb61b2` | `problem_classes.not_planted`: a planted problem may fall into a documented gap of a Coach rule, and still counts as inside | The scan showed that the old words were untrue: the authors never read the rules' documentation, so they could not avoid the gaps | No. Leaving such problems out would have favored it |
 | `e7bb61b2` | `deviations`: the scan itself | It happened | No |
 | The commit that adds this line | `pins`: model, effort and generator version filled in, and `real_repositories_sha256` removed. `publication.marker_string` filled in | The runner needs them. The tasks' hashes already cover the real commits | No |
+| The commit that adds this line | `matching`: when a problem is unknown at the end, and what labellers do not see | The grading code works this way, and the thread that wrote it asked for the rules to be stated. That thread did not know of the scan | No. Both hold for every arm |
 
 ## Changes to the TypeScript tasks
 
