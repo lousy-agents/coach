@@ -17,6 +17,8 @@ import (
 type Docker struct {
 	// Image has to be on this computer already. It holds what the tests need, because nothing can be fetched.
 	Image string
+	// GoCache is the volume with Go's compiled standard library, for a Go task. Each command works on a copy of it.
+	GoCache string
 	// Limit is how long one command may take; zero means DefaultLimit.
 	Limit time.Duration
 }
@@ -36,7 +38,7 @@ const (
 	testPassed = 10
 	testFailed = 11
 	testOther  = 12
-	inCopy     = `cp -R /tree/. /work/repo/ && cd /work/repo || exit 97; sh -c "$1"; case $? in 0) exit 10;; 1) exit 11;; *) exit 12;; esac`
+	inCopy     = `export HOME=/tmp; if [ -d /go-cache ]; then cp -R /go-cache/go-build /tmp/ && export GOCACHE=/tmp/go-build || exit 97; fi; cp -R /tree/. /work/repo/ && cd /work/repo || exit 97; sh -c "$1"; case $? in 0) exit 10;; 1) exit 11;; *) exit 12;; esac`
 )
 
 // Run mounts dir read-only and runs the command on a copy that the container keeps in memory. The user is that of the
@@ -54,10 +56,14 @@ func (d Docker) Run(ctx context.Context, dir, command string) (Outcome, error) {
 	name := "review-grade-" + hex.EncodeToString(random)
 	limited, cancel := context.WithTimeout(ctx, d.limit())
 	defer cancel()
-	process := exec.CommandContext(limited, "docker", "run", "--rm", "--init", "--name", name, "--pull", "never",
+	arguments := []string{"run", "--rm", "--init", "--name", name, "--pull", "never",
 		"--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "1000:1000",
 		"--pids-limit", "1024", "--memory", "3g", "--cpus", "2", "--tmpfs", "/work/repo:exec,mode=1777,size=512m",
-		"--mount", "type=bind,source="+dir+",target=/tree,readonly", "--entrypoint", "sh", d.Image, "-c", inCopy, "sh", command)
+		"--mount", "type=bind,source=" + dir + ",target=/tree,readonly"}
+	if d.GoCache != "" {
+		arguments = append(arguments, "--mount", "type=volume,source="+d.GoCache+",target=/go-cache,readonly")
+	}
+	process := exec.CommandContext(limited, "docker", append(arguments, "--entrypoint", "sh", d.Image, "-c", inCopy, "sh", command)...)
 	output := limitedOutput{stop: cancel}
 	process.Stdout, process.Stderr = &output, &output
 	process.WaitDelay = 5 * time.Second

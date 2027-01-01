@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
 	"github.com/lousy-agents/coach/eval/internal/evalgrade/findingmatch"
@@ -32,6 +33,10 @@ type Outcome struct {
 type Grader struct {
 	Rules    findingmatch.Rules
 	Gocognit evaldetect.Gocognit
+	// Compiler is the pinned TypeScript compiler. Only a TypeScript task needs it.
+	Compiler string
+	// CompilerTime is how long the compiler may take for one tree; zero means a minute.
+	CompilerTime time.Duration
 	// SandboxFor gives the sandbox with a task's image.
 	SandboxFor func(reviewtasks.Task) Sandbox
 }
@@ -89,11 +94,13 @@ type gradingRun struct {
 	built          trees
 	tests          testRuns
 	clean, planted structure
+	// typeErrors holds what the compiler said, by tree.
+	typeErrors map[string]typeErrors
 }
 
 func (g Grader) start(task reviewtasks.Task, key evalmanifest.ReviewKey, built trees, scratch string) gradingRun {
 	return gradingRun{
-		grader: g, task: task, key: key, built: built,
+		grader: g, task: task, key: key, built: built, typeErrors: map[string]typeErrors{},
 		tests:   testRuns{task: task, sandbox: g.SandboxFor(task), planted: built.planted, scratch: scratch},
 		clean:   g.structure(task.Language, built.clean, built.clean),
 		planted: g.structure(task.Language, built.planted, built.planted),
@@ -129,8 +136,11 @@ func (r gradingRun) present(ctx context.Context, problem evalmanifest.ReviewProb
 	if tree.unknown != "" {
 		return reviewrecords.Unknown[bool](tree.unknown), nil
 	}
-	if problem.Proof == evalmanifest.ProofGoTest || problem.Proof == evalmanifest.ProofTypeScriptTest {
+	switch problem.Proof {
+	case evalmanifest.ProofGoTest:
 		return r.tests.proves(ctx, tree.dir, problem.ProofCommand)
+	case evalmanifest.ProofTypeScriptTest:
+		return r.provesInTypeScript(ctx, tree.dir, problem.ProofCommand)
 	}
 	sought, err := signature(problem, r.clean, r.planted)
 	if err != nil {

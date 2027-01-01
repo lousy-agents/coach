@@ -59,6 +59,12 @@ var _ = Describe("checking a task before it is used", func() {
 		Expect(check(task)).To(ConsistOf(ContainSubstring("clean: architecture.layer_violation at internal/api/extra.go")))
 	})
 
+	It("names a proof that does not fit the code from the start (R9)", func() {
+		task := taskWith("ts-sample", "key/tests/proofs/p3.test.ts", `["p-1", "missing"]`, `["p-1", 7]`)
+
+		Expect(check(task)).To(ConsistOf(ContainSubstring("tests/proofs/p3.test.ts(6,")))
+	})
+
 	It("repeats the proofs, so that one which fails now and then is found (R9)", func() {
 		commands := []string{}
 		_, err := graderWith(onHost{&commands}).CheckTask(GinkgoT().Context(), sampleTask("ts-sample"), 3)

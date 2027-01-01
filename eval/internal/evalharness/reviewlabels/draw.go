@@ -32,6 +32,8 @@ type SampleKey struct {
 	SchemaVersion string  `json:"schema_version"`
 	Seed          string  `json:"seed"`
 	Findings      []Drawn `json:"findings"`
+	// Records are all records that could be drawn from, which are the ones that the errors are about.
+	Records []string `json:"records"`
 }
 
 type Drawn struct {
@@ -52,6 +54,7 @@ type candidate struct {
 // decides which, whatever the order of the records.
 func Draw(ctx context.Context, records []reviewrecords.Record, tasks []reviewtasks.Task, seed string) (Sample, error) {
 	byArm := map[string][]candidate{}
+	key := SampleKey{SchemaVersion: "1", Seed: seed, Findings: []Drawn{}, Records: []string{}}
 	for _, record := range records {
 		arm, single := arms[record.Step]
 		if !single {
@@ -63,10 +66,11 @@ func Draw(ctx context.Context, records []reviewrecords.Record, tasks []reviewtas
 		}
 		if tasks[i].HasProblems {
 			byArm[arm] = append(byArm[arm], candidatesOf(record, seed)...)
+			key.Records = append(key.Records, record.Name())
 		}
 	}
 	drawn := evenly(byArm)
-	key := SampleKey{SchemaVersion: "1", Seed: seed, Findings: []Drawn{}}
+	slices.Sort(key.Records)
 	sample := Sample{Items: [][]string{}}
 	pages := newPages(tasks)
 	defer pages.close()
@@ -91,13 +95,23 @@ func candidatesOf(record reviewrecords.Record, seed string) []candidate {
 	written, _ := record.Findings.Value()
 	candidates := []candidate{}
 	for i, finding := range reviewgrade.Reported(findingmatch.Rules{}, record) {
-		if finding.File == "" {
+		if repeats(record, i) {
+			continue
+		}
+		if finding.File == "" && i < len(written) {
 			finding.Sentence = written[i].Text
 		}
 		order := fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%s\n%s\n%d", seed, record.Name(), i+1)))
 		candidates = append(candidates, candidate{record, i + 1, finding, order})
 	}
 	return candidates
+}
+
+// repeats says whether an earlier finding of the record has the same place and words, as when Coach runs twice. A
+// repeated one is neither drawn nor counted, because it is no second chance to name a problem.
+func repeats(record reviewrecords.Record, i int) bool {
+	findings := reviewgrade.Reported(findingmatch.Rules{}, record)
+	return i < len(findings) && findings[i].File != "" && slices.Contains(findings[:i], findings[i])
 }
 
 // evenly takes one finding of each arm in turn until the sample is full or none is left. It then mixes them, so that

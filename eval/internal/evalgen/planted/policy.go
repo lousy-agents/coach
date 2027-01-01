@@ -53,6 +53,23 @@ func (p layerPolicy) forbids(from, to int) bool {
 	return from >= 0 && to >= 0 && slices.Contains(p.Forbidden, layerPair{From: p.Layers[from].Name, To: p.Layers[to].Name})
 }
 
+// goesAround is true for a way in from the first layer that starts behind the required one.
+func (p layerPolicy) goesAround(from, to int) bool {
+	required := p.required()
+	return required >= 0 && from >= 0 && to >= 0 && from != required && to != required &&
+		p.outside(from, required) && p.outside(required, to)
+}
+
+// required is the position of the required layer, or -1.
+func (p layerPolicy) required() int {
+	for index, layer := range p.Layers {
+		if layer.Name == p.RequiredLayer {
+			return index
+		}
+	}
+	return -1
+}
+
 // outside is true when the first layer is the outer one of the two: only the import from the second to the first is
 // forbidden or, when the policy forbids both or neither, the first is listed earlier.
 func (p layerPolicy) outside(first, second int) bool {

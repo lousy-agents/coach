@@ -44,7 +44,7 @@ func answer(problems ...string) string {
 }
 
 func keyOf(record reviewrecords.Record, positions ...int) reviewlabels.SampleKey {
-	key := reviewlabels.SampleKey{SchemaVersion: "1", Seed: "seed"}
+	key := reviewlabels.SampleKey{SchemaVersion: "1", Seed: "seed", Records: []string{record.Name()}}
 	for i, position := range positions {
 		key.Findings = append(key.Findings, reviewlabels.Drawn{ID: fmt.Sprintf("f%02d", i+1), Record: record.Name(), Position: position})
 	}
@@ -107,11 +107,47 @@ var _ = Describe("the matcher's error on labelled findings", func() {
 		Expect(got.Labelled).To(Equal(1))
 	})
 
-	It("leaves out an arm with nothing to divide by (R43)", func() {
-		record, grades := graded("p1", "p2")
+	DescribeTable("takes a share as 0 where nothing could be wrong, and leaves the arm out where nobody looked (R43)",
+		func(marks []string, positions []int, labels string, arms map[string]reviewlabels.ArmError) {
+			record, grades := graded(marks...)
+			Expect(compare(keyOf(record, positions...), record, grades, labels, labels).Arms).To(Equal(arms))
+		},
+		Entry("no finding is unmatched", []string{"p1", "p2"}, []int{1, 2}, answer("p1", "p2"), map[string]reviewlabels.ArmError{"blind": {}}),
+		Entry("no problem is missed", []string{"p1", "p2", "p3", "p4", ""}, []int{1}, answer("p1"), map[string]reviewlabels.ArmError{"blind": {}}),
+		Entry("no finding is matched", []string{"", ""}, []int{1}, answer(""), map[string]reviewlabels.ArmError{"blind": {}}),
+		Entry("no matched finding was labelled", []string{"p1", ""}, []int{2}, answer(""), map[string]reviewlabels.ArmError{}),
+		Entry("no unmatched finding was labelled", []string{"p1", ""}, []int{1}, answer("p1"), map[string]reviewlabels.ArmError{}),
+	)
+
+	It("counts a finding that a record repeats once (R43)", func() {
+		record, grades := graded("p1", "", "", "")
+		line := func(sentence string) reviewrecords.Finding {
+			return reviewrecords.Finding{Text: `{"file":"a.go","line":1,"category":"other","sentence":"` + sentence + `"}`}
+		}
+		record.Findings = reviewrecords.Known([]reviewrecords.Finding{line("one"), line("two"), line("two"), line("three")})
 		labels := answer("p1", "p2")
 
-		Expect(compare(keyOf(record, 1, 2), record, grades, labels, labels).Arms).To(BeEmpty())
+		Expect(compare(keyOf(record, 1, 2), record, grades, labels, labels).Arms["blind"].MissedMatch).To(BeNumerically("~", 2.0/3, 1e-9))
+	})
+
+	It("is about the records that the findings could be drawn from, and no others (R43)", func() {
+		record, grades := graded("p1", "", "")
+		other, otherGrades := graded("", "", "")
+		other.Attempt, otherGrades.Record = 2, "b.blind.study_prompt.1.2"
+		Expect(other.Name()).To(Equal(otherGrades.Record))
+		labels := answer("p1", "p2")
+		key := keyOf(record, 1, 2)
+
+		got, err := reviewlabels.Compare(key, []reviewrecords.Record{record, other}, []reviewrecords.Grades{grades, otherGrades}, [2]string{labels, labels})
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Arms["blind"].MissedMatch).To(BeNumerically("~", 2.0/3, 1e-9))
+
+		key.Records = append(key.Records, other.Name())
+		_, err = reviewlabels.Compare(key, []reviewrecords.Record{record, other}, []reviewrecords.Grades{grades}, [2]string{labels, labels})
+		Expect(err).To(MatchError(ContainSubstring(other.Name())), "one has no grades")
+		_, err = reviewlabels.Compare(key, []reviewrecords.Record{record}, []reviewrecords.Grades{grades}, [2]string{labels, labels})
+		Expect(err).To(MatchError(ContainSubstring(other.Name())), "one is not there")
 	})
 
 	It("refuses a drawn finding without grades (R43)", func() {

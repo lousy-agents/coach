@@ -16,6 +16,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
+	"github.com/lousy-agents/coach/eval/internal/evalgen"
 	"github.com/lousy-agents/coach/eval/internal/evalgrade/findingmatch"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewgrade"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
@@ -62,7 +63,9 @@ func graderWith(sandbox reviewgrade.Sandbox) reviewgrade.Grader {
 	GinkgoHelper()
 	gocognit, err := evaldetect.ResolveGocognit(filepath.Join("..", "..", ".."), nil)
 	Expect(err).NotTo(HaveOccurred())
-	return reviewgrade.Grader{Rules: studyRules(), Gocognit: gocognit, SandboxFor: func(reviewtasks.Task) reviewgrade.Sandbox { return sandbox }}
+	typeScript, err := evalgen.ResolveTypeScriptTools(filepath.Join("..", "..", ".."))
+	Expect(err).NotTo(HaveOccurred())
+	return reviewgrade.Grader{Rules: studyRules(), Gocognit: gocognit, Compiler: typeScript.TSC, SandboxFor: func(reviewtasks.Task) reviewgrade.Sandbox { return sandbox }}
 }
 
 // workspace is an agent's repository, which a spec edits in place of the agent.

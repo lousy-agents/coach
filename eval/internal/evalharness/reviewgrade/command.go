@@ -1,7 +1,6 @@
 package reviewgrade
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +16,7 @@ import (
 	"sync"
 
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
+	"github.com/lousy-agents/coach/eval/internal/evalgen"
 	"github.com/lousy-agents/coach/eval/internal/evalgrade/findingmatch"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
@@ -44,12 +44,23 @@ func CheckCommand(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("coach-eval review-check", flag.ContinueOnError)
 	repeats := flags.Int("repeats", 20, "how often a proof that decides alone runs")
 	only := flags.String("only", "", "the one task to check")
+	image := flags.String("image", "", "the image for every task, in place of the one that the task names")
 	made, err := parse(flags, args, stderr)
+	if *image != "" {
+		for i := range made.tasks {
+			made.tasks[i].Image = *image
+		}
+	} else if err == nil {
+		err = pinnedImages(made.tasks)
+	}
 	if err == nil && *only != "" {
 		made.tasks = slices.DeleteFunc(made.tasks, func(task reviewtasks.Task) bool { return task.ID != *only })
 		if len(made.tasks) == 0 {
 			err = fmt.Errorf("there is no task %s", *only)
 		}
+	}
+	if err == nil {
+		err = made.useDocker(context.Background())
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval review-check: %v\n", err)
@@ -76,12 +87,18 @@ func GradeCommand(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&store.TermsFile, "private-terms", "", "a file with private terms, one per line, outside any repository")
 	again := flags.Bool("again", false, "grade the records that have grades as well")
 	made, err := parse(flags, args, stderr)
+	if err == nil {
+		err = pinnedImages(made.tasks)
+	}
 	records := []string{}
 	if err == nil {
 		records, err = rawRecords(store)
 	}
 	if err == nil {
 		store.Known, err = hostValues()
+	}
+	if err == nil {
+		err = made.useDocker(context.Background())
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval review-grade: %v\n", err)
@@ -95,6 +112,23 @@ func GradeCommand(args []string, stdout, stderr io.Writer) int {
 		}
 		return done, nil
 	})
+}
+
+// useDocker runs the tests of each task in the task's image, those in Go with a warm cache.
+func (s *setup) useDocker(ctx context.Context) error {
+	goCaches := map[string]string{}
+	for _, task := range s.tasks {
+		if task.Language != "go" || goCaches[task.Image] != "" {
+			continue
+		}
+		cache, err := WarmGoCache(ctx, task.Image)
+		if err != nil {
+			return err
+		}
+		goCaches[task.Image] = cache
+	}
+	s.grader.SandboxFor = func(task reviewtasks.Task) Sandbox { return Docker{Image: task.Image, GoCache: goCaches[task.Image]} }
+	return nil
 }
 
 func (s setup) gradeFile(store reviewrecords.Store, path, name string, again bool) (string, error) {
@@ -137,12 +171,11 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	tasks := flags.String("tasks", "", "the directory with one directory of tasks per language")
 	protocol := flags.String("protocol", "", "the study's protocol, which has the matching rules")
 	module := flags.String("eval-module", "eval", "the eval module, which pins gocognit")
-	image := flags.String("image", "", "the image for every task, in place of the one that the task names")
 	atOnce := flags.Int("parallel", 2, "how many containers at once, each with up to 3 GB of memory")
 	if err := flags.Parse(args); err != nil {
 		return setup{}, err
 	}
-	rules, hash, err := matchingRules(*protocol)
+	rules, keys, hash, err := readProtocol(*protocol)
 	if err != nil {
 		return setup{}, err
 	}
@@ -153,31 +186,57 @@ func parse(flags *flag.FlagSet, args []string, stderr io.Writer) (setup, error) 
 	if len(loaded) == 0 {
 		return setup{}, fmt.Errorf("there is no task under %s/<language>/", *tasks)
 	}
+	hashes, err := reviewtasks.HashSet(loaded)
+	if err != nil {
+		return setup{}, err
+	}
+	if keys != "" && keys != hashes.Keys {
+		return setup{}, fmt.Errorf("the answer keys are not those of the protocol's keys_sha256")
+	}
 	gocognit, err := evaldetect.ResolveGocognit(*module, nil)
 	if err != nil {
 		return setup{}, err
 	}
-	grader := Grader{Rules: rules, Gocognit: gocognit, SandboxFor: func(task reviewtasks.Task) Sandbox {
-		return Docker{Image: cmp.Or(*image, task.Image)}
-	}}
+	var typeScript evalgen.TypeScriptTools
+	if slices.ContainsFunc(loaded, func(task reviewtasks.Task) bool { return task.Language == "typescript" }) {
+		if typeScript, err = evalgen.ResolveTypeScriptTools(*module); err != nil {
+			return setup{}, err
+		}
+	}
+	grader := Grader{Rules: rules, Gocognit: gocognit, Compiler: typeScript.TSC}
 	return setup{tasks: loaded, grader: grader, atOnce: max(1, *atOnce), protocol: hash}, nil
 }
 
-func matchingRules(protocol string) (rules findingmatch.Rules, hash string, err error) {
+// readProtocol gives the matching rules, the hash of the answer keys, which a draft does not have, and the file's own hash.
+func readProtocol(protocol string) (rules findingmatch.Rules, keys, hash string, err error) {
 	data, err := os.ReadFile(protocol)
 	if err != nil {
-		return rules, "", fmt.Errorf("the protocol: %w", err)
+		return rules, "", "", fmt.Errorf("the protocol: %w", err)
 	}
 	var file struct {
 		Matching findingmatch.Rules `json:"matching"`
+		Seeds    struct {
+			Keys string `json:"keys_sha256"`
+		} `json:"seeds"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
-		return rules, "", fmt.Errorf("the protocol: %w", err)
+		return rules, "", "", fmt.Errorf("the protocol: %w", err)
 	}
 	if len(file.Matching.AcceptedCategories) == 0 || len(file.Matching.CoachRuleCategory) == 0 {
-		return rules, "", fmt.Errorf("%s has no matching rules", protocol)
+		return rules, "", "", fmt.Errorf("%s has no matching rules", protocol)
 	}
-	return file.Matching, reviewrecords.SHA256(data), nil
+	return file.Matching, file.Seeds.Keys, reviewrecords.SHA256(data), nil
+}
+
+var namedByContent = regexp.MustCompile(`^(\S+@)?sha256:[0-9a-f]{64}$`)
+
+func pinnedImages(tasks []reviewtasks.Task) error {
+	for _, task := range tasks {
+		if !namedByContent.MatchString(task.Image) {
+			return fmt.Errorf("the image %s of task %s has to be named by its content, as in <name>@sha256:<hash>", task.Image, task.ID)
+		}
+	}
+	return nil
 }
 
 var notRawRecord = regexp.MustCompile(`\.(grades\.\d+(\.held)?|held)\.json$`)

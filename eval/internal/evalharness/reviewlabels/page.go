@@ -48,28 +48,23 @@ func (p *pages) item(ctx context.Context, id string, chosen candidate) (string, 
 		place = "not given in the expected form"
 	} else if chosen.finding.Line > 0 {
 		place = fmt.Sprintf("%s:%d", place, chosen.finding.Line)
+	} else {
+		place += ", without a line. Below is the start of the file"
 	}
 	return fmt.Sprintf("Finding %s\nPlace: %s\nText: %s\n\nThe code around that place:\n%s\n\nThe known problems in that change. In each difference, lines with - are correct and lines with + have the problem:\n\n%s",
-		id, place, chosen.finding.Sentence, code, known), nil
+		id, place, neutral(chosen.finding.Sentence), code, known), nil
 }
 
-// code is the part of the reviewed tree around the finding's place, with line numbers.
+// code is the part of the tree that the matching used around the finding's place, with line numbers.
 func (p *pages) code(ctx context.Context, task reviewtasks.Task, chosen candidate) (string, error) {
 	const nothing = "(there is no such place)"
 	path := filepath.FromSlash(chosen.finding.File)
-	i := slices.IndexFunc(chosen.record.Trees, func(tree reviewrecords.Tree) bool { return tree.At == "review" })
-	if i < 0 || !filepath.IsLocal(path) {
-		return nothing, nil
-	}
-	dir, err := p.newDir()
+	dir, err := p.matchedTree(ctx, task, chosen.record)
 	if err != nil {
 		return "", err
 	}
-	if err := task.BuildFrom(ctx, dir, chosen.record.Trees[i].Diff); err != nil {
-		if errors.Is(err, reviewtasks.ErrDiffDoesNotApply) {
-			return nothing, nil
-		}
-		return "", err
+	if dir == "" || !filepath.IsLocal(path) {
+		return nothing, nil
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -90,6 +85,25 @@ func (p *pages) code(ctx context.Context, task reviewtasks.Task, chosen candidat
 		return nothing, nil
 	}
 	return strings.Join(shown, "\n"), nil
+}
+
+// matchedTree builds the tree in which the grading looked for the finding: the reviewed one, or else the one at the end.
+func (p *pages) matchedTree(ctx context.Context, task reviewtasks.Task, record reviewrecords.Record) (string, error) {
+	for _, moment := range []string{"review", "end"} {
+		i := slices.IndexFunc(record.Trees, func(tree reviewrecords.Tree) bool { return tree.At == moment })
+		if i < 0 {
+			continue
+		}
+		dir, err := p.newDir()
+		if err != nil {
+			return "", err
+		}
+		err = task.BuildFrom(ctx, dir, record.Trees[i].Diff)
+		if err == nil || !errors.Is(err, reviewtasks.ErrDiffDoesNotApply) {
+			return dir, err
+		}
+	}
+	return "", nil
 }
 
 func (p *pages) newDir() (string, error) {

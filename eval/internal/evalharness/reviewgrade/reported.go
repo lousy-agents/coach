@@ -7,7 +7,8 @@ import (
 )
 
 // Reported gives the findings of a record in the order they were reported. A line that is not a finding keeps its place
-// and is about no file, so it matches nothing.
+// and is about no file, so it matches nothing. The runner lets only the first hook run of a process report, and the
+// record's "review" tree is the one that this run saw.
 func Reported(rules findingmatch.Rules, record reviewrecords.Record) []findingmatch.Finding {
 	findings := []findingmatch.Finding{}
 	if record.Step == "author_with_hook" {

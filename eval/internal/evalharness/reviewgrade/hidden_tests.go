@@ -18,7 +18,7 @@ import (
 // brokenTest are the words with which Go and Node say that a test did not run because the code under it does not
 // build or import. Such a test has not seen the problem.
 var brokenTest = []string{
-	"[build failed]", "[setup failed]", "ERR_MODULE_NOT_FOUND", "does not provide an export named", "ERR_INVALID_TYPESCRIPT_SYNTAX", "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX",
+	"[build failed]", "[setup failed]", "ERR_MODULE_NOT_FOUND", "does not provide an export named", "ERR_INVALID_TYPESCRIPT_SYNTAX", "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX", endedByCode,
 }
 
 // killedTest are the words with which Go and Node say that the test's process was killed, as it is without memory.
@@ -46,9 +46,7 @@ func (r testRuns) passes(ctx context.Context, tree, command string, hidden bool)
 	if err := r.prepare(tree, dir, hidden); err != nil {
 		return unanswered("", err)
 	}
-	if r.task.Language == "go" {
-		command = `export GOFLAGS="$GOFLAGS -json"; ` + command
-	}
+	command = map[string]string{"go": `export GOFLAGS="$GOFLAGS -json"; `, "typescript": guardNode}[r.task.Language] + command
 	outcome, err := r.sandbox.Run(ctx, dir, command)
 	switch {
 	case ctx.Err() != nil:

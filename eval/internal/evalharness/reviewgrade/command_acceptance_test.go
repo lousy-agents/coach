@@ -37,12 +37,14 @@ func reviewGrade(args []string, stdout, stderr *bytes.Buffer) int {
 func tasksRoot() string {
 	GinkgoHelper()
 	root := GinkgoT().TempDir()
-	Expect(os.CopyFS(filepath.Join(root, "typescript", "ts-sample"), os.DirFS("../reviewtasks/testdata/ts-sample"))).To(Succeed())
+	task := filepath.Join(root, "typescript", "ts-sample")
+	Expect(os.CopyFS(task, os.DirFS("../reviewtasks/testdata/ts-sample"))).To(Succeed())
+	workspace{task}.replace("task.json", "local/sample", "sample@sha256:"+sampleHash)
 	return root
 }
 
 func common(tasks string) []string {
-	return []string{"--tasks", tasks, "--protocol", "../../../../docs/evaluation/review-study/protocol.draft.json", "--eval-module", "../../..", "--image", "sample"}
+	return []string{"--tasks", tasks, "--protocol", "../../../../docs/evaluation/review-study/protocol.draft.json", "--eval-module", "../../..", "--image", "sample@sha256:" + sampleHash}
 }
 
 var _ = Describe("coach-eval review-check", func() {
@@ -97,7 +99,7 @@ var _ = Describe("coach-eval review-grade", func() {
 		return savedFor(reviewrecords.SHA256(protocol))
 	}
 	grade := func(at records, more ...string) commandRun {
-		return runCommand(reviewGrade, append(append(common(tasksRoot()), "--records", at.dir, "--held", at.held), more...)...)
+		return runCommand(reviewGrade, append(append(common(tasksRoot())[:6], "--records", at.dir, "--held", at.held), more...)...)
 	}
 	const name = "block-1.blind.study_prompt.1.1"
 
