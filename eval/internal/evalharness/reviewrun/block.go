@@ -34,6 +34,7 @@ func Run(ctx context.Context, settings Settings, sandbox Sandbox, block Block, l
 	if err := settings.check(); err != nil {
 		return err
 	}
+	settings = settings.inUTC()
 	order, err := StepOrder(settings.Arms, settings.Seed, block.Task.ID)
 	if err != nil {
 		return err

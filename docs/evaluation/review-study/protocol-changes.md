@@ -77,6 +77,10 @@ Two scans were not planned. They change no rule of the comparison, which does no
 
 No run took place on 1 January. `clock` and the date in `stopping_rule` moved by one day, to 2 January 2027. The hours, and everything else in the plan, stay the same. These are changes that the comment allowed.
 
+## The time zone of the runner
+
+The check before the start failed on the owner's computer, because the runner wrote times in the computer's zone and the records' schema requires UTC. No agent had run. Both commands then ran with `TZ=UTC` in front, which changes nothing that an agent sees: agents work in containers with their own clock setting. The plan, the code and the pins stayed as they were for the run. The repair in the runner (R59) came afterwards.
+
 ## The scan of the second set
 
 It ran on 1 January 2027, after [the comment with the hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8289217344) of the second version, with the same Coach v0.18.0. Coach found 9 of the 18 Go problems with a rule, instead of 17 in the first set. The TypeScript counts are the same. One Go problem without a rule, `go-02` p4, counts as found because Coach reports another thing about the same function, also in the correct version. The matching rule looks at the place only and was fixed before, so it stays. The check `place_and_category` shows its effect. The first scan is in `eval/review-study/scan/first/`.

@@ -74,6 +74,13 @@ func commandLine(settings Settings, kind Kind, resume string) []string {
 
 const hookSettingsFile = "/opt/coach-hook/settings.json"
 
+// inUTC gives the settings a clock in UTC, which the records' schema requires, whatever the computer's zone is.
+func (s Settings) inUTC() Settings {
+	now := s.Now
+	s.Now = func() time.Time { return now().UTC() }
+	return s
+}
+
 func (s Settings) check() error {
 	if s.Token.value == "" || s.Now == nil || s.Caps.Tokens <= 0 || s.Caps.Turns <= 0 || s.Caps.Timeout <= 0 {
 		return errors.New("the run has no token, clock or caps")
