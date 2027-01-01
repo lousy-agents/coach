@@ -9,16 +9,32 @@ import (
 	"github.com/lousy-agents/coach/pkg/noshow"
 )
 
+// repository is the scanned folder as scan reads it.
+type repository interface {
+	fs.ReadLinkFS
+	Close() error
+}
+
+type opener func(root string) (repository, error)
+
+func openOnDisk(root string) (repository, error) {
+	opened, err := nofollow.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	return opened, nil
+}
+
 // scan runs noshow over the request's root. The deadline also ends a call to the file system that never returns, which
 // noshow itself waits for.
-func scan(ctx context.Context, asked request) (noshow.Report, *failure) {
+func scan(ctx context.Context, asked request, open opener) (noshow.Report, *failure) {
 	report, err := deadline.Within(ctx, func() (noshow.Report, error) {
-		repository, err := openRoot(asked.root)
+		scanned, err := openListable(asked.root, open)
 		if err != nil {
 			return noshow.Report{}, err
 		}
-		defer repository.Close()
-		return noshow.Run(ctx, noshow.Input{FS: repository, Ignore: asked.ignore, Limits: asked.limits, ListFiles: true})
+		defer scanned.Close()
+		return noshow.Run(ctx, noshow.Input{FS: scanned, Ignore: asked.ignore, Limits: asked.limits, ListFiles: true})
 	})
 	switch {
 	case ctx.Err() != nil:
@@ -29,15 +45,15 @@ func scan(ctx context.Context, asked request) (noshow.Report, *failure) {
 	return report, nil
 }
 
-// openRoot refuses a root that cannot be listed, for which noshow would return a report of nothing.
-func openRoot(root string) (*nofollow.FS, error) {
-	repository, err := nofollow.Open(root)
+// openListable refuses a root that cannot be listed, for which noshow would return a report of nothing.
+func openListable(root string, open opener) (repository, error) {
+	opened, err := open(root)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := fs.ReadDir(repository, "."); err != nil {
-		_ = repository.Close()
+	if _, err := fs.ReadDir(opened, "."); err != nil {
+		_ = opened.Close()
 		return nil, err
 	}
-	return repository, nil
+	return opened, nil
 }

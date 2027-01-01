@@ -49,10 +49,15 @@ func answerTo(ctx context.Context, arguments []string, stdin io.Reader) ([]byte,
 	}
 	ctx, cancel := context.WithDeadline(ctx, asked.deadline)
 	defer cancel()
-	report, failed := scan(ctx, asked)
+	report, failed := scan(ctx, asked, openOnDisk)
 	if failed != nil {
 		return nil, failed
 	}
+	return encode(ctx, report)
+}
+
+// encode gives no answer once ctx has ended, which it may do while a large report is written out.
+func encode(ctx context.Context, report any) ([]byte, *failure) {
 	body, err := json.Marshal(response{SchemaVersion: schemaVersion, Report: report})
 	switch {
 	case err != nil:
