@@ -1,4 +1,4 @@
-// Command scan-limit-fixture writes a synthetic multi-module Go repository near the Go project scan limits, so that
+// Command scanlimitfixture writes a synthetic multi-module Go repository near the Go project scan limits, so that
 // their values can be measured again (#1498).
 package main
 
@@ -16,11 +16,11 @@ func main() {
 	out := flag.String("out", "", "empty directory to write into")
 	flag.Parse()
 	if *out == "" {
-		fmt.Fprintln(os.Stderr, "scan-limit-fixture: --out is required")
+		fmt.Fprintln(os.Stderr, "scanlimitfixture: --out is required")
 		os.Exit(2)
 	}
 	if err := generate(*out, s); err != nil {
-		fmt.Fprintln(os.Stderr, "scan-limit-fixture:", err)
+		fmt.Fprintln(os.Stderr, "scanlimitfixture:", err)
 		os.Exit(1)
 	}
 }
