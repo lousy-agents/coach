@@ -70,7 +70,7 @@ func (c Class) plant(from draft) (Plant, error) {
 	plant := Plant{Planted: from.version(true), Clean: from.version(false), Proof: map[string][]byte{}}
 	proofPath := ""
 	if from.proof != nil {
-		proofPath = path.Join("tests/planted", c.ID, strings.ReplaceAll(path.Dir(from.path), "/", "_")+"_"+strings.ToLower(from.symbol), "proof_test.go")
+		proofPath = path.Join("tests/planted", c.ID, strings.ReplaceAll(path.Join("in", path.Dir(from.path)), "/", "_")+"_"+strings.ToLower(from.symbol), "proof_test.go")
 		plant.Proof[proofPath] = render(from.proof, from.data)
 	}
 	sites, err := sitesOf(from.path, plant.Planted[from.path], from.symbol, from.wrongImport)

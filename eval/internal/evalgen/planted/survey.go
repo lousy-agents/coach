@@ -57,18 +57,33 @@ func (in survey) add(file string, parsed *ast.File) {
 		in.packages[dir] = pkg
 	}
 	declareNames(parsed, pkg.declared)
-	if strings.HasSuffix(file, "_test.go") || !builds(file, in.tree[file]) {
+	test := strings.HasSuffix(file, "_test.go")
+	if !test || !strings.HasSuffix(parsed.Name.Name, "_test") {
+		in.addImports(parsed, pkg.imports)
+	}
+	if test || !builds(file, in.tree[file]) {
 		return
 	}
 	pkg.name = parsed.Name.Name
 	declareAliases(parsed, pkg.aliases)
 	pkg.files = append(pkg.files, parsed)
-	for _, spec := range parsed.Imports {
-		imported, _ := strconv.Unquote(spec.Path.Value)
-		if rest, ok := strings.CutPrefix(imported, in.module+"/"); ok {
-			pkg.imports[rest] = true
+}
+
+func (in survey) addImports(file *ast.File, dirs map[string]bool) {
+	for _, spec := range file.Imports {
+		if dir, ok := in.dirOf(spec); ok {
+			dirs[dir] = true
 		}
 	}
+}
+
+// dirOf is the directory of an imported package of this module.
+func (in survey) dirOf(spec *ast.ImportSpec) (string, bool) {
+	imported, _ := strconv.Unquote(spec.Path.Value)
+	if imported == in.module {
+		return ".", true
+	}
+	return strings.CutPrefix(imported, in.module+"/")
 }
 
 // importable lists the packages that a test at the root of the module can import, by directory.
