@@ -9,7 +9,7 @@ import (
 // through any code. The result depends on the set of files and their imports, not on the order either is given in.
 func Derive(files []File) Proposal {
 	units := buildUnitGraph(files)
-	d := newDerivation(units, buildCodeGraph(files, units))
+	d := newDerivation(units, buildCodeGraph(files, units), buildPackageGraph(files))
 	for i, a := range d.graph.units {
 		for _, b := range d.graph.units[i+1:] {
 			d.judge(a, b)
@@ -20,6 +20,7 @@ func Derive(files []File) Proposal {
 
 type derivation struct {
 	graph    unitGraph
+	packages packageGraph
 	chains   map[string]map[string][]string
 	uses     map[string]map[string]bool
 	names    map[string]string
@@ -27,8 +28,8 @@ type derivation struct {
 	proposal Proposal
 }
 
-func newDerivation(graph unitGraph, code codeGraph) *derivation {
-	d := &derivation{graph: graph, chains: map[string]map[string][]string{}, uses: map[string]map[string]bool{}, names: layerNamesFor(graph.units), named: map[string]bool{}}
+func newDerivation(graph unitGraph, code codeGraph, packages packageGraph) *derivation {
+	d := &derivation{graph: graph, packages: packages, chains: map[string]map[string][]string{}, uses: map[string]map[string]bool{}, names: layerNamesFor(graph.units), named: map[string]bool{}}
 	for _, unit := range graph.units {
 		d.chains[unit] = graph.shortestChainsFrom(unit)
 		d.uses[unit] = code.reachedFrom(unit)
@@ -53,7 +54,7 @@ func (d *derivation) judge(a, b string) {
 // forbid proposes that from must not import to, which reaches it.
 func (d *derivation) forbid(from, to string) {
 	chain := d.chains[to][from]
-	d.proposal.Rules = append(d.proposal.Rules, Rule{From: d.names[from], To: d.names[to], Chain: chain, Weak: d.graph.restsOnOneStatement(chain)})
+	d.proposal.Rules = append(d.proposal.Rules, Rule{From: d.names[from], To: d.names[to], Chain: chain, Weak: d.graph.restsOnOneStatement(chain), CompilerEnforced: d.packages.rejectedByCompiler(from, to)})
 	d.named[from], d.named[to] = true, true
 }
 

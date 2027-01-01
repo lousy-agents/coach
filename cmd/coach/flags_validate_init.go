@@ -8,8 +8,7 @@ import (
 	"strings"
 )
 
-// initRequested is whether args ask for --init. The flag is registered only then, which keeps it out of --help while
-// it proposes policies for Go only.
+// initRequested is whether args name --init in any form, --init=false included.
 func initRequested(args []string) bool {
 	return slices.ContainsFunc(args, func(arg string) bool {
 		name, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
@@ -30,7 +29,6 @@ func parseInitFlags(args []string, stdout, stderr *os.File) (codesignalFlags, in
 	flags := flag.NewFlagSet("codesignal", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	holders := registerCodesignalFlags(flags)
-	asked := flags.Bool("init", false, "propose a policy from the repository's Go imports")
 	if handled, code := handleCodesignalHelp(args, flags, false, stdout, stderr); handled {
 		return codesignalFlags{}, code, false
 	}
@@ -42,7 +40,7 @@ func parseInitFlags(args []string, stdout, stderr *os.File) (codesignalFlags, in
 	parsed := codesignalFlagsFromHolders(holders, setFlags)
 	parsed.init, parsed.args = true, args
 	message := validateInitFlags(parsed, setFlags, flags.Args(), holders.output.count)
-	if !*asked {
+	if !*holders.init {
 		message = "--init=false does not run a scan. Leave --init out to scan"
 	}
 	if message != "" {

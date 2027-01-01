@@ -59,6 +59,21 @@ var _ = Describe("what coach codesignal --init says about using the policy", fun
 		Entry("the root project.json", "project.json"),
 	)
 
+	DescribeTable("AC-2.2, AC-3.4: says whether a broken rule is in effect",
+		func(output, says, never string) {
+			repo := newShopRepo()
+			commitFile(repo, "internal/store/testutil/server.go", "package testutil\n\nimport _ \"example.com/shop/internal/httpapi\"\n")
+
+			stdout, stderr, exitCode := runCoachInit(repo, "--output", output)
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			Expect(string(stdout)).To(ContainSubstring(says))
+			Expect(string(stdout)).NotTo(ContainSubstring(never))
+		},
+		Entry("a path a scan loads by itself", initPolicyPath, "The rule it breaks is in effect now.", "not adopted"),
+		Entry("any other path", "policy.json", "A scan applies the rule it breaks only when told to read the file.", "in effect now"),
+	)
+
 	It("AC-2.2: names the flag that reads any other path", func() {
 		repo := newShopRepo()
 
@@ -91,7 +106,7 @@ var _ = Describe("coach codesignal --init where part of the Go code cannot be re
 			Expect(report.Status).To(Equal("no_rules"))
 			Expect(report.Policy).To(BeNil())
 			Expect(report.Written).To(BeNil())
-			Expect(report.Rules).To(HaveLen(1))
+			Expect(report.Rules).To(HaveEach(HaveField("State", "off")))
 			Expect(report.Rules[0].State).To(Equal("off"))
 			Expect(report.Rules[0].Reason).To(ContainSubstring("internal/store/unread.go"))
 			Expect(report.NextAction.Kind).To(Equal("fix_and_rerun"))
@@ -151,6 +166,17 @@ var _ = Describe("coach codesignal --init asked about TypeScript", func() {
 		Expect(exitCode).To(Equal(2))
 		Expect(string(stderr)).To(ContainSubstring(
 			"coach codesignal --baseline --suggest-project-config --project-language typescript --output .lousy-agents/coach.typescript.json"))
+	})
+
+	It("AC-2.6: makes the directory first where a Go project.json leaves none for the policy", func() {
+		repo := newShopRepo()
+		commitFile(repo, "project.json", initExistingGoPolicy)
+
+		_, stderr, exitCode := runCoachInit(repo, "--project-language", "typescript")
+
+		Expect(exitCode).To(Equal(2))
+		Expect(string(stderr)).To(ContainSubstring(
+			"mkdir -p .lousy-agents && coach codesignal --baseline --suggest-project-config --project-language typescript --output .lousy-agents/coach.typescript.json"))
 	})
 
 	It("AC-2.9: refuses --init=false rather than running --init", func() {

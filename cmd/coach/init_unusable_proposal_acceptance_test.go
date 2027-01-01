@@ -26,7 +26,7 @@ var _ = Describe("coach codesignal --init where the proposal would not load", fu
 
 		Expect(report.Status).To(Equal("no_rules"))
 		Expect(report.Policy).To(BeNil())
-		Expect(report.Rules).To(HaveLen(1))
+		Expect(report.Rules).To(HaveLen(2))
 		Expect(report.Rules[0].Reason).To(ContainSubstring("a scan would refuse the policy"))
 		Expect(gitStatusOf(repo)).To(BeEmpty())
 	})

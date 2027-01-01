@@ -2,7 +2,6 @@ package render
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"strings"
 
@@ -10,26 +9,61 @@ import (
 	"github.com/lousy-agents/coach/internal/policyproposal"
 )
 
-const layerViolationRule = "architecture.layer_violation"
+const (
+	layerViolationRule = "architecture.layer_violation"
+	layerBypassRule    = "architecture.layer_bypass"
+)
 
 type initJSON struct {
-	SchemaVersion string                 `json:"schema_version"`
-	Status        string                 `json:"status"`
-	Revision      string                 `json:"revision"`
-	Language      string                 `json:"language"`
-	PolicyPath    string                 `json:"policy_path"`
-	Written       *string                `json:"written"`
-	Policy        *policyproposal.Policy `json:"policy"`
-	Rules         []initRule             `json:"rules"`
-	NextAction    initNextAction         `json:"next_action"`
+	SchemaVersion  string                 `json:"schema_version"`
+	Status         string                 `json:"status"`
+	Revision       string                 `json:"revision"`
+	Language       string                 `json:"language"`
+	OtherLanguages []struct{}             `json:"other_languages"`
+	PolicyPath     string                 `json:"policy_path"`
+	Written        *string                `json:"written"`
+	Policy         *policyproposal.Policy `json:"policy"`
+	FileRules      []string               `json:"file_rules"`
+	Rules          []initRule             `json:"rules"`
+	Unproposed     initUnproposed         `json:"unproposed"`
+	Findings       []initFinding          `json:"findings"`
+	Verification   *initVerification      `json:"verification"`
+	NextAction     initNextAction         `json:"next_action"`
 }
 
 type initRule struct {
-	ID     string `json:"id"`
-	State  string `json:"state"`
-	From   string `json:"from,omitempty"`
-	To     string `json:"to,omitempty"`
-	Reason string `json:"reason,omitempty"`
+	ID               string   `json:"id"`
+	State            string   `json:"state"`
+	From             string   `json:"from,omitempty"`
+	To               string   `json:"to,omitempty"`
+	Chain            []string `json:"chain,omitempty"`
+	Weak             *bool    `json:"weak,omitempty"`
+	CompilerEnforced *bool    `json:"compiler_enforced,omitempty"`
+	Reason           string   `json:"reason,omitempty"`
+	TurnOn           string   `json:"turn_on,omitempty"`
+}
+
+type initUnproposed struct {
+	Cycle     initPairs `json:"cycle"`
+	Unrelated initPairs `json:"unrelated"`
+}
+
+type initPairs struct {
+	Count  int         `json:"count"`
+	Sample [][2]string `json:"sample"`
+}
+
+type initFinding struct {
+	RuleID string `json:"rule_id"`
+	Path   string `json:"path"`
+	Line   int    `json:"line"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+}
+
+type initVerification struct {
+	Complete bool     `json:"complete"`
+	Causes   []string `json:"causes"`
 }
 
 type initNextAction struct {
@@ -38,17 +72,22 @@ type initNextAction struct {
 	Command        *string `json:"command"`
 }
 
-// InitJSON writes the report of coach codesignal --init as one JSON document.
+// InitJSON writes the report of coach codesignal --init as one JSON document, with every field always present.
 func InitJSON(w io.Writer, outcome policyproposal.Outcome) error {
 	report := initJSON{
-		SchemaVersion: "1",
-		Status:        outcome.Status,
-		Revision:      outcome.Revision,
-		Language:      outcome.Language,
-		PolicyPath:    outcome.PolicyPath,
-		Written:       optional(outcome.Written),
-		Policy:        outcome.Policy,
-		Rules:         initRules(outcome),
+		SchemaVersion:  "1",
+		Status:         outcome.Status,
+		Revision:       outcome.Revision,
+		Language:       outcome.Language,
+		OtherLanguages: []struct{}{},
+		PolicyPath:     outcome.PolicyPath,
+		Written:        optional(outcome.Written),
+		Policy:         outcome.Policy,
+		FileRules:      outcome.FileRules,
+		Rules:          initRules(outcome),
+		Unproposed:     initUnproposed{Cycle: initPairsOf(outcome.Cycles), Unrelated: initPairsOf(outcome.Unrelated)},
+		Findings:       initFindings(outcome.Verification),
+		Verification:   initVerificationOf(outcome.Verification),
 		NextAction: initNextAction{
 			Kind:           outcome.NextAction.Kind,
 			RequiresPerson: outcome.NextAction.RequiresPerson,
@@ -57,18 +96,39 @@ func InitJSON(w io.Writer, outcome policyproposal.Outcome) error {
 	}
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")
+	encoder.SetEscapeHTML(false)
 	return encoder.Encode(report)
 }
 
 func initRules(outcome policyproposal.Outcome) []initRule {
 	rules := []initRule{}
 	for _, rule := range outcome.Rules {
-		rules = append(rules, initRule{ID: layerViolationRule, State: "proposed", From: rule.From, To: rule.To})
+		rules = append(rules, initRule{ID: layerViolationRule, State: "proposed", From: rule.From, To: rule.To,
+			Chain: rule.Chain, Weak: &rule.Weak, CompilerEnforced: &rule.CompilerEnforced})
 	}
-	if outcome.Status == policyproposal.StatusNoRules {
-		rules = append(rules, initRule{ID: layerViolationRule, State: "off", Reason: outcome.Reason})
+	switch outcome.Status {
+	case policyproposal.StatusProposed:
+		rules = append(rules, initRule{ID: layerBypassRule, State: "off", Reason: requiredLayerReason, TurnOn: requiredLayerTurnOn(outcome)})
+	case policyproposal.StatusNoRules:
+		rules = append(rules,
+			initRule{ID: layerViolationRule, State: "off", Reason: outcome.Reason, TurnOn: "write layers and forbidden_imports in " + outcome.PolicyPath},
+			initRule{ID: layerBypassRule, State: "off", Reason: "it needs the names of the layers first", TurnOn: "write layers and required_layer in " + outcome.PolicyPath})
 	}
 	return rules
+}
+
+const requiredLayerReason = "imports do not show which layer every handler must pass through"
+
+func requiredLayerTurnOn(outcome policyproposal.Outcome) string {
+	names := make([]string, len(outcome.Policy.Layers))
+	for i, layer := range outcome.Policy.Layers {
+		names[i] = shellword.Display(layer.Name)
+	}
+	return `add "required_layer": "<name>" to the policy file. Names: ` + strings.Join(names, ", ") + "."
+}
+
+func initPairsOf(pairs policyproposal.Pairs) initPairs {
+	return initPairs{Count: pairs.Count, Sample: append([][2]string{}, pairs.Sample...)}
 }
 
 func optional(value string) *string {
@@ -76,58 +136,4 @@ func optional(value string) *string {
 		return nil
 	}
 	return &value
-}
-
-// InitText writes the report of coach codesignal --init for a person.
-func InitText(w io.Writer, outcome policyproposal.Outcome) error {
-	var out strings.Builder
-	fmt.Fprintf(&out, "coach codesignal --init: status %s (commit %.7s, %s)\n", outcome.Status, outcome.Revision, languageName(outcome.Language))
-	switch outcome.Status {
-	case policyproposal.StatusProposed:
-		writeProposalText(&out, outcome)
-	case policyproposal.StatusNoRules:
-		fmt.Fprintf(&out, "Nothing was written.\nOff: import rules. Why: %s.\nNext: %s\n", outcome.Reason, shellword.Join(outcome.NextAction.Words))
-	default:
-		fmt.Fprintf(&out, "Nothing was written. A policy is already at %s.\nNext: %s\n", outcome.PolicyPath, shellword.Join(outcome.NextAction.Words))
-	}
-	_, err := io.WriteString(w, out.String())
-	return err
-}
-
-func writeProposalText(out *strings.Builder, outcome policyproposal.Outcome) {
-	switch {
-	case outcome.Written == "":
-		out.WriteString("Nothing was written and nothing is in effect.\n")
-	case policyproposal.LoadedByDefaultScan(outcome.Written):
-		fmt.Fprintf(out, "Wrote %s. It is in effect now.\n", shellword.Display(outcome.Written))
-	default:
-		fmt.Fprintf(out, "Wrote %s. A scan reads it only when told to.\n", shellword.Display(outcome.Written))
-	}
-	fmt.Fprintf(out, "\nProposed: %d import rules. Each records a direction your imports already follow.\n", len(outcome.Rules))
-	for _, rule := range outcome.Rules {
-		fmt.Fprintf(out, "  %s must not import %s\n", shellword.Display(rule.From), shellword.Display(rule.To))
-	}
-	out.WriteString("\nNext: a person decides whether to adopt these rules. If you are an agent, show this list and stop.\n")
-	writeAdoptionSteps(out, outcome)
-}
-
-func writeAdoptionSteps(out *strings.Builder, outcome policyproposal.Outcome) {
-	file := outcome.Written
-	if file == "" {
-		file = outcome.PolicyPath
-		fmt.Fprintf(out, "To adopt:\n  coach codesignal --init --output %s\n", shellword.Word(file))
-	} else {
-		out.WriteString("To adopt:\n")
-	}
-	fmt.Fprintf(out, "  git add %s && git commit -m \"Add Coach policy\"\n", shellword.Word(file))
-	if !policyproposal.LoadedByDefaultScan(file) {
-		fmt.Fprintf(out, "Then scan with it:\n  %s\n", shellword.Join(policyproposal.ScanWords(file)))
-	}
-}
-
-func languageName(language string) string {
-	if language == "typescript" {
-		return "TypeScript"
-	}
-	return "Go"
 }

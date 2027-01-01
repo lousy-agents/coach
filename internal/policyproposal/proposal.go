@@ -9,6 +9,10 @@ type File struct {
 	// Imports holds one entry per import statement that names the project's own code: the repository-relative directory
 	// of the package or file it imports.
 	Imports []string
+	// Main is whether the file's package clause says main, which no Go code can import.
+	Main bool
+	// Conditional is whether some build configuration leaves the file out.
+	Conditional bool
 }
 
 // Proposal is the rules the imports support. Layers are sorted by name, and rules by the layers they name.
@@ -35,6 +39,8 @@ type Rule struct {
 	Chain []string
 	// Weak is true when some step of the chain rests on a single import statement.
 	Weak bool
+	// CompilerEnforced is true when Go already rejects every import the rule forbids.
+	CompilerEnforced bool
 }
 
 // Pairs counts unit pairs and holds the first few in order.

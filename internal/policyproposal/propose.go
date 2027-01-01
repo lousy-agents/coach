@@ -24,6 +24,7 @@ func propose(repository Repository, output string, outcome Outcome) (Outcome, er
 		return noRules(outcome, "no Go module was found, so there are no imports to read"), nil
 	}
 	proposal := Derive(sources.Files)
+	outcome.Cycles, outcome.Unrelated = proposal.Cycles, proposal.Unrelated
 	if len(proposal.Rules) == 0 {
 		return noRules(outcome, "no two parts of the code depend on each other in one direction only"), nil
 	}

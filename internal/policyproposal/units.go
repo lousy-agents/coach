@@ -66,9 +66,13 @@ func unitDepth(segments []string) int {
 
 func (g unitGraph) unitHolding(dir string) (string, bool) {
 	for _, unit := range g.units {
-		if dir == unit || strings.HasPrefix(dir, unit+"/") {
+		if within(dir, unit) {
 			return unit, true
 		}
 	}
 	return "", false
+}
+
+func within(dir, unit string) bool {
+	return dir == unit || strings.HasPrefix(dir, unit+"/")
 }

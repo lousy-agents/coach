@@ -53,8 +53,14 @@ type Outcome struct {
 	Policy *Policy
 	Rules  []Rule
 	// Reason says why there is no rule.
-	Reason     string
-	NextAction NextAction
+	Reason string
+	// FileRules are the rules that need no policy.
+	FileRules []string
+	Cycles    Pairs
+	Unrelated Pairs
+	// Verification is nil where nothing was proposed, so nothing was checked.
+	Verification *Verification
+	NextAction   NextAction
 }
 
 // Init proposes a Go policy for repository, and writes it only where request names an output path.
@@ -62,7 +68,7 @@ func Init(repository Repository, request Request) (Outcome, error) {
 	if request.Language == languageTypeScript {
 		return typeScript(repository, repository.Revision())
 	}
-	outcome := Outcome{Revision: repository.Revision(), Language: languageGo}
+	outcome := Outcome{Revision: repository.Revision(), Language: languageGo, FileRules: goFileRules}
 	path, existing, err := policyPathFor(repository, languageGo)
 	if err != nil {
 		return Outcome{}, err

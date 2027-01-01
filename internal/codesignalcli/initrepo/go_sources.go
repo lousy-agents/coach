@@ -42,7 +42,8 @@ func (r *Repository) GoSources() (policyproposal.Sources, error) {
 	if err != nil {
 		return policyproposal.Sources{}, fmt.Errorf("reading Go imports: %w", err)
 	}
-	return policyproposal.Sources{Files: ownSources(model), Roots: discovered.Roots, HasTypeScript: typeScript, Unread: unread(model.Coverage)}, nil
+	files := withCompilerFacts(snapshot, ownSources(model))
+	return policyproposal.Sources{Files: files, Roots: discovered.Roots, HasTypeScript: typeScript, Unread: unread(model.Coverage)}, nil
 }
 
 // ownSources is the model's files that are the project's own production code, each with one entry per statement that

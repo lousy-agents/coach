@@ -10,6 +10,11 @@ func adoptable(repository Repository, output string, outcome Outcome, proposal P
 	if err := repository.CheckPolicy(content); err != nil {
 		return noRules(outcome, "a scan would refuse the policy these imports support: "+err.Error()), nil
 	}
+	verification, err := repository.Verify(outcome.PolicyPath, content)
+	if err != nil {
+		return Outcome{}, err
+	}
+	outcome.Verification = &verification
 	outcome.Status = StatusProposed
 	outcome.Policy, outcome.Rules = &policy, proposal.Rules
 	outcome.NextAction = NextAction{Kind: ActionReviewAndAdopt, RequiresPerson: true}
