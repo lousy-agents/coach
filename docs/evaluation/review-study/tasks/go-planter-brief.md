@@ -1,6 +1,13 @@
 # Brief for the agent that plants the Go problems
 
-This is the whole brief that the second agent gets. It starts with a fresh context. It has not seen Coach's rules or documentation, the earlier tasks, or any result. Whoever gives it to the agent checks afterwards which files the agent read.
+This is the whole brief that the second agent gets. It starts with a fresh context. It has not seen Coach's rules or documentation, the earlier tasks, or any result.
+
+Afterwards the same agent got four more requests. They named faults in its work or asked for a label, and said nothing about Coach:
+
+- Label the four kept problems of `go-09` to `go-11` with `needs`, from a description of each.
+- Write a hidden test for the skipped layer too, because the read-only check cannot search that program.
+- Make the mistake in `newUniqIndex` in another way, because it hid a kept problem.
+- Repair what two reviewers found: proofs that tested the wrong thing, a clean program with two mistakes of its own, sites that two problems shared, and problems whose harm no user could see.
 
 ---
 

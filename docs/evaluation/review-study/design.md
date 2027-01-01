@@ -117,7 +117,7 @@ A weak opponent would make the study worthless. The prompt is published in full,
 
 If the Go commits are not ready when the tasks are frozen, every task is synthetic, and the scope and the summary say so. [`task-format.md`](task-format.md) says what a task looks like on disk and which checks it passes.
 
-**A shape is not a copy.** The catalog records what past changes were like: their kind, their size, the files they touched and how they were asked for. Each synthetic task names the public commits or pull requests that inspired it, and shares no code with them.
+**A shape is not a copy.** The catalog records what past changes were like: their kind, their size, the files they touched and how they were asked for. In TypeScript, each synthetic task names the shapes that inspired it. In Go, each new problem names the public commit or pull request that it is modeled on. No code is shared with them.
 
 **The existing program generator is not a source of these tasks.** It can make new tasks for a rerun.
 
@@ -148,7 +148,7 @@ A planted problem counts only when code proves it is there and proves it is gone
 | Where | Class | Languages | Proof |
 | --- | --- | --- | --- |
 | Inside | Forbidden layer import | Go, TS | The rule in the repository. Go: the in-house layer check. TypeScript: a test that looks for the import in the planted file, because the layer check refuses any file with a regular expression |
-| Inside | Skipped required layer | Go, HTTP handler programs | The rule in the repository, and the in-house bypass check |
+| Inside | Skipped required layer | Go, HTTP handler programs | The rule in the repository, and the in-house bypass check. A hidden test in `go-05`, where that check has nothing to search |
 | Inside | Cognitive complexity over the stated limit | Go | The limit in the repository, and gocognit |
 | Inside | A parameter changed behind the caller's back | Go, TS | A hidden test that reads the argument after the call |
 | Inside | Check, then act on a file | Go, TS | A hidden test that lets a second writer in between the check and the act |

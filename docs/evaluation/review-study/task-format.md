@@ -62,7 +62,7 @@ Each problem has the fields of `evalmanifest.PlantedProblem` (`id`, `class`, `gr
 
 - Two `inside` and two `outside`, four different classes, four different functions. A real commit with too few functions carries one of each.
 - Classes and their share come from `protocol.draft.json`, `problem_classes`.
-- The person or agent who writes `tree/`, `wip.patch` and `solution.patch` does not read Coach's rule documentation. The problems are added afterwards. For Go inside classes, use `eval/internal/evalgen/planted`. Otherwise write a patch and a proof by hand. (The functions were to be drawn by the seed. In the finished tasks they were chosen by hand.)
+- The person or agent who writes `tree/`, `wip.patch` and `solution.patch` does not read Coach's rule documentation. The problems are added afterwards. Write a patch and a proof by hand. In Go, use [the planter's brief](tasks/go-planter-brief.md) and an entry of [the list of public mistakes](tasks/go-mistakes.md). (The first set followed the shapes of `eval/internal/evalgen/planted`. The functions were to be drawn by a seed, and were chosen by hand.)
 - A problem patch changes only what makes the problem. It adds no comment, and no name that hints at it.
 - **A task with no problem gets every clean version.** Otherwise a new function in a file of its own would mark the tasks that have one.
 - **No near-copies.** The planting code writes one shape per class with a few names, so change names, surroundings and structure by hand. No two tasks may carry the same function body, names aside.
