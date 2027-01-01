@@ -26,7 +26,7 @@ go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
 diff /tmp/analysis.json eval/review-study/analysis.json && echo "same numbers"
 ```
 
-Two files repeat what GitHub shows, so compare them with the comments themselves. `posted.json` has the address, the times and the fingerprint of the comment that announced the plan. `raw-posted.json` has the same for the comment with the fingerprint of the raw records, written when the last run had ended. `/tmp/coach-eval review-raw-hash --records eval/review-study/records/confirmatory` prints that fingerprint.
+Two files repeat what GitHub shows, so compare them with the comments themselves. `posted.json` has the address, the times and the fingerprint of the comment that announced the plan. `raw-posted.json` has the same for the comment with the fingerprints of the raw records and of the runner's list of tries, written when the last run had ended. `/tmp/coach-eval review-raw-hash --records eval/review-study/records/confirmatory` prints the first, and `sha256sum` on the list prints the second.
 
 The command refuses to print anything if:
 
@@ -53,7 +53,7 @@ To see the report page with your numbers:
 
 ## 2. Scan and grade again
 
-The scan needs Coach v0.18.0 and the TypeScript compiler, and no Docker. Take the archive for your system from the [v0.18.0 release](https://github.com/lousy-agents/coach/releases/tag/v0.18.0), and compare its checksum with `checksums.txt` there.
+The scan needs Linux, Coach v0.18.0 and the TypeScript compiler. On a Mac or on Windows, run it in a Linux container, because the plan fixes the two Linux programs that the study used and the scan refuses any other. Take the Linux archive for your processor from the [v0.18.0 release](https://github.com/lousy-agents/coach/releases/tag/v0.18.0), and compare its checksum with `checksums.txt` there.
 
 ```sh
 npm install --prefix /tmp/compiler --ignore-scripts typescript@7.0.2 @types/node@24.19.5
