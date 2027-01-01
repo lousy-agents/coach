@@ -1,0 +1,16 @@
+package builtin
+
+import "testing"
+
+func TestProofTheIndexAgreesWithAScan(t *testing.T) {
+	big := int64(1) << 53
+	values := []any{big, big + 1, big + 2, float64(big), 1, 1.0, 1.5, uint64(big + 1), "1"}
+	for _, kept := range values {
+		u := newUniqIndex([]any{kept})
+		for _, v := range values {
+			if got, want := u.has(v), containsEqual([]any{kept}, v); got != want {
+				t.Errorf("with %T %v kept, the index has %T %v: %v, want %v", kept, kept, v, v, got, want)
+			}
+		}
+	}
+}

@@ -1,0 +1,137 @@
+diff --git a/builtin/builtin.go b/builtin/builtin.go
+--- a/builtin/builtin.go
++++ b/builtin/builtin.go
+@@ -993,36 +993,20 @@ var Builtins = []*Function{
+ 
+ 			size := v.Len()
+ 			ret := []any{}
+-			var seenStrings map[string]struct{}
+-
+-			eq := func(value any) bool {
+-				for _, r := range ret {
+-					if runtime.Equal(value, r) {
+-						return true
+-					}
+-				}
+-
+-				return false
+-			}
++			// Scan small sets linearly and index them once they grow.
++			var index *uniqIndex
+ 
+ 			for i := 0; i < size; i += 1 {
+ 				value := v.Index(i).Interface()
+-				// Strings can only equal other strings in runtime.Equal.
+-				// Index them once the scan grows, keeping small sets cheap.
+-				if str, ok := value.(string); ok && len(ret) >= 16 {
+-					if seenStrings == nil {
+-						seenStrings = make(map[string]struct{})
+-						for _, r := range ret {
+-							if s, ok := r.(string); ok {
+-								seenStrings[s] = struct{}{}
+-							}
+-						}
+-					}
+-					if _, exists := seenStrings[str]; exists {
++				if index == nil && len(ret) >= 16 {
++					index = newUniqIndex(ret)
++				}
++				if index != nil {
++					if index.has(value) {
+ 						continue
+ 					}
+-					seenStrings[str] = struct{}{}
+-				} else if eq(value) {
++					index.add(value)
++				} else if containsEqual(ret, value) {
+ 					continue
+ 				}
+ 
+diff --git a/builtin/builtin_test.go b/builtin/builtin_test.go
+--- a/builtin/builtin_test.go
++++ b/builtin/builtin_test.go
+@@ -3,6 +3,8 @@ package builtin_test
+ import (
+ 	"errors"
+ 	"fmt"
++	"math"
++	"math/rand"
+ 	"reflect"
+ 	"strings"
+ 	"testing"
+@@ -18,6 +20,7 @@ import (
+ 	"github.com/expr-lang/expr/conf"
+ 	"github.com/expr-lang/expr/parser"
+ 	"github.com/expr-lang/expr/test/mock"
++	"github.com/expr-lang/expr/vm/runtime"
+ )
+ 
+ func TestBuiltin_UniqStrings(t *testing.T) {
+@@ -63,6 +66,58 @@ func TestBuiltin_UniqStrings(t *testing.T) {
+ 	require.Equal(t, want, got)
+ }
+ 
++func TestBuiltin_UniqNumbers(t *testing.T) {
++	type namedInt int
++	big := int64(1) << 53
++	base := []any{
++		1, int8(1), uint64(1), 1.0, 1.5,
++		-1, uint64(math.MaxUint64), uint(math.MaxUint), int64(-1), math.Exp2(64),
++		big, float64(big), uint64(big),
++		0, math.Copysign(0, -1), math.NaN(), math.NaN(), math.Inf(1), math.Inf(-1),
++		namedInt(1), time.Duration(1), true, nil, "1", []any{1},
++	}
++	for i := 0; i < 40; i++ {
++		base = append(base, i, float64(i)/2)
++	}
++
++	// The indexed path must agree with a plain runtime.Equal scan in any order.
++	rnd := rand.New(rand.NewSource(1))
++	for n := 0; n < 50; n++ {
++		values := append(append([]any{}, base...), base...)
++		rnd.Shuffle(len(values), func(i, j int) { values[i], values[j] = values[j], values[i] })
++
++		want := scanned(values)
++
++		env := map[string]any{"values": values}
++		got, err := expr.Eval(`uniq(values)`, env)
++		require.NoError(t, err)
++		require.Equal(t, len(want), len(got.([]any)))
++		for i := range want {
++			w, g := want[i], got.([]any)[i]
++			if f, ok := w.(float64); ok && math.IsNaN(f) {
++				require.True(t, math.IsNaN(g.(float64)))
++				continue
++			}
++			require.Equal(t, w, g, "index %d", i)
++		}
++	}
++}
++
++// scanned is what uniq returns, found by comparing every value with every other.
++func scanned(values []any) []any {
++	kept := []any{}
++next:
++	for _, v := range values {
++		for _, k := range kept {
++			if runtime.Equal(v, k) {
++				continue next
++			}
++		}
++		kept = append(kept, v)
++	}
++	return kept
++}
++
+ func TestBuiltin(t *testing.T) {
+ 	ArrayWithNil := []any{42}
+ 	env := map[string]any{
+@@ -816,7 +871,7 @@ func TestBuiltin_bitOpsFunc(t *testing.T) {
+ 		{`bitxor(15, 32)`, 47},
+ 		{`bitshl(39, 3)`, 312},
+ 		{`bitshr(5, 1)`, 2},
+-		{`bitushr(-5, 2)`, 4611686018427387902},
++		{`bitushr(-5, 2)`, int((math.MaxUint - 4) >> 2)}, // uint(-5) >> 2
+ 		{`bitnand(35, 9)`, 34},
+ 	}
+ 
