@@ -1,0 +1,125 @@
+diff --git a/src/model/levels.test.ts b/src/model/levels.test.ts
+new file mode 100644
+index 0000000..0664182
+--- /dev/null
++++ b/src/model/levels.test.ts
+@@ -0,0 +1,15 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { atLevels, LevelsError, parseLevels } from "./levels.ts";
++
++test("alerts get the level that was chosen for their rule", () => {
++  const levels = parseLevels('{"levels":{"fog/dense":"off","wind/gale":"notice"}}');
++  const alerts = ["fog/dense", "wind/gale", "tide/low"].map((rule) => ({ rule, level: "alarm" as const, text: "" }));
++
++  assert.deepEqual(atLevels(alerts, levels).map(({ rule, level }) => `${rule} ${level}`), ["wind/gale notice", "tide/low alarm"]);
++});
++
++test("a file can leave the levels out, but not give a wrong one", () => {
++  assert.equal(parseLevels("{}").size, 0);
++  assert.throws(() => parseLevels('{"levels":{"tide/low":"loud"}}'), LevelsError);
++});
+diff --git a/src/model/levels.ts b/src/model/levels.ts
+new file mode 100644
+index 0000000..d46e4ac
+--- /dev/null
++++ b/src/model/levels.ts
+@@ -0,0 +1,32 @@
++import { type Alert, type Level, RULES } from "./alert.ts";
++
++export type Levels = ReadonlyMap<string, Level | "off">;
++
++export class LevelsError extends Error {}
++
++const isLevel = (value: unknown): value is Level | "off" => value === "alarm" || value === "notice" || value === "off";
++
++const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
++
++// parseLevels reads the levels from the text of foghorn.json.
++export function parseLevels(text: string): Levels {
++  const settings: unknown = JSON.parse(text);
++  if (!isObject(settings)) throw new LevelsError("foghorn.json is not an object");
++  const { levels = {}, ...others } = settings;
++  if (!isObject(levels) || Object.keys(others).length > 0) throw new LevelsError('foghorn.json holds an object "levels" and nothing else');
++  const chosen = new Map<string, Level | "off">();
++  for (const [rule, level] of Object.entries(levels)) {
++    if (!Object.hasOwn(RULES, rule)) throw new LevelsError(`foghorn.json sets a level for "${rule}", which is not a rule`);
++    if (!isLevel(level)) throw new LevelsError(`the level of ${rule} in foghorn.json is not alarm, notice or off`);
++    chosen.set(rule, level);
++  }
++  return chosen;
++}
++
++// atLevels gives the alerts at the levels that were chosen, without those that are off.
++export function atLevels(alerts: readonly Alert[], levels: Levels): Alert[] {
++  return alerts.flatMap((alert) => {
++    const level = levels.get(alert.rule) ?? alert.level;
++    return level === "off" ? [] : [{ ...alert, level }];
++  });
++}
+diff --git a/src/stores/harbour.test.ts b/src/stores/harbour.test.ts
+new file mode 100644
+index 0000000..4f6b90f
+--- /dev/null
++++ b/src/stores/harbour.test.ts
+@@ -0,0 +1,20 @@
++import assert from "node:assert/strict";
++import { mkdtemp, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { endQuiet, isQuiet, keepAlarms, readSettings } from "./harbour.ts";
++
++test("a folder is quiet until the quiet ends", async () => {
++  const folder = await mkdtemp(join(tmpdir(), "harbour-"));
++  await writeFile(join(folder, ".quiet"), "");
++
++  assert.deepEqual([await isQuiet(folder), await endQuiet(folder), await isQuiet(folder), await endQuiet(folder)], [true, true, false, false]);
++});
++
++test("settings are optional, and so are alarms", async () => {
++  const folder = await mkdtemp(join(tmpdir(), "harbour-"));
++  await keepAlarms(folder, []);
++
++  assert.equal(await readSettings(folder), undefined);
++});
+diff --git a/src/stores/harbour.ts b/src/stores/harbour.ts
+index 5d43e11..d5d9466 100644
+--- a/src/stores/harbour.ts
++++ b/src/stores/harbour.ts
+@@ -1,7 +1,14 @@
+-import { access, readFile } from "node:fs/promises";
++import { access, appendFile, readFile, unlink } from "node:fs/promises";
+ import { join } from "node:path";
+ 
+ export const readReadings = (folder: string): Promise<string> => readFile(join(folder, "readings.json"), "utf8");
+ 
++const absent = (error: NodeJS.ErrnoException) => {
++  if (error.code === "ENOENT") return undefined;
++  throw error;
++};
++
++export const readSettings = (folder: string): Promise<string | undefined> => readFile(join(folder, "foghorn.json"), "utf8").catch(absent);
++
+ export async function isQuiet(folder: string): Promise<boolean> {
+   try {
+@@ -13,2 +20,19 @@ export async function isQuiet(folder: string): Promise<boolean> {
+   }
+ }
++
++// endQuiet lets a folder report again. It tells whether the folder was quiet, and fails when there is no such folder.
++export async function endQuiet(folder: string): Promise<boolean> {
++  try {
++    await unlink(join(folder, ".quiet"));
++    return true;
++  } catch (error) {
++    absent(error as NodeJS.ErrnoException);
++    await access(folder);
++    return false;
++  }
++}
++
++// keepAlarms adds the lines to alarms.log, in their order.
++export async function keepAlarms(folder: string, lines: readonly string[]): Promise<void> {
++  for (const line of lines) await appendFile(join(folder, "alarms.log"), `${new Date().toISOString()} ${line}\n`);
++}

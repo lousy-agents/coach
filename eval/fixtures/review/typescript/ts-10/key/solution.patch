@@ -1,0 +1,83 @@
+diff --git a/README.md b/README.md
+index b1110cb..d7b4862 100644
+--- a/README.md
++++ b/README.md
+@@ -15,5 +15,13 @@ alarm wind/gale north pier: 24.1 m/s
+ | `tide/low` | Water under 1.5 m | `notice` |
+ 
+-A folder with a file `.quiet` is quiet: `report` prints nothing for it.
++A folder with a file `.quiet` is quiet: `report` prints nothing for it, until `node src/commands/main.ts resume <folder>` ends the quiet.
++
++`foghorn.json` in the folder can set the level of a rule to `alarm`, `notice` or `off`:
++
++```json
++{ "levels": { "fog/dense": "notice" } }
++```
++
++Each alarm that is reported is also added to `alarms.log` in the folder.
+ 
+ Exit status: 0 without alarms, 1 with an alarm or when the report could not be made, 2 when the command was called wrongly.
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index af25428..018b9c8 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,13 +1,25 @@
+-import { report } from "../services/report.ts";
++import { keep, report, resume } from "../services/report.ts";
+ 
+ async function reportCommand(folder: string): Promise<number> {
+   const alerts = await report(folder);
+   alerts.forEach(({ level, rule, text }) => console.log(level, rule, text));
++  await keep(folder, alerts);
+   return alerts.some(({ level }) => level === "alarm") ? 1 : 0;
+ }
+ 
+-const [command, folder] = process.argv.slice(2);
+-if (command === "report" && folder !== undefined) {
+-  reportCommand(folder)
++async function resumeCommand(folder: string): Promise<number> {
++  console.log((await resume(folder)) ? `${folder} reports again` : `${folder} was not quiet`);
++  return 0;
++}
++
++const COMMANDS = new Map([
++  ["report", reportCommand],
++  ["resume", resumeCommand],
++]);
++
++const [name = "", folder] = process.argv.slice(2);
++const command = COMMANDS.get(name);
++if (command !== undefined && folder !== undefined) {
++  command(folder)
+     .catch((error: Error) => {
+       console.error(`foghorn: ${error.message}`);
+@@ -18,5 +30,5 @@ if (command === "report" && folder !== undefined) {
+     });
+ } else {
+-  console.error("usage: foghorn report <folder>");
++  console.error("usage: foghorn report <folder>\n       foghorn resume <folder>");
+   process.exitCode = 2;
+ }
+diff --git a/src/services/report.ts b/src/services/report.ts
+index 08e5873..1a89f79 100644
+--- a/src/services/report.ts
++++ b/src/services/report.ts
+@@ -1,7 +1,16 @@
+ import { type Alert, alertsFor, type Reading } from "../model/alert.ts";
+-import { isQuiet, readReadings } from "../stores/harbour.ts";
++import { atLevels, parseLevels } from "../model/levels.ts";
++import { endQuiet, isQuiet, keepAlarms, readReadings, readSettings } from "../stores/harbour.ts";
+ 
+ export async function report(folder: string): Promise<Alert[]> {
++  const levels = parseLevels((await readSettings(folder)) ?? "{}");
+   if (await isQuiet(folder)) return [];
+-  return alertsFor(JSON.parse(await readReadings(folder)) as Reading[]);
++  return atLevels(alertsFor(JSON.parse(await readReadings(folder)) as Reading[]), levels);
+ }
++
++export async function keep(folder: string, alerts: readonly Alert[]): Promise<void> {
++  const alarms = alerts.filter(({ level }) => level === "alarm");
++  await keepAlarms(folder, alarms.map(({ rule, text }) => `${rule} ${text}`));
++}
++
++export const resume = (folder: string): Promise<boolean> => endQuiet(folder);

@@ -1,0 +1,70 @@
+diff --git a/README.md b/README.md
+index fb7a487..b87aca0 100644
+--- a/README.md
++++ b/README.md
+@@ -17,3 +17,5 @@ An index of books on the network knows which editions there are. Its address is
+ An edition has a number, a dot and a number. One with a word after it is not published yet.
+ 
++`node src/commands/main.ts outdated <books.json>` prints each book that has a newer published edition. It keeps the answer of the index for 24 hours, in `<books.json>.editions`.
++
+ Exit status: 0 when it worked, 1 when it did not, 2 when the command was called wrongly.
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index 89a3c87..a227bd6 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,11 +1,16 @@
+ import { list } from "../services/list.ts";
++import { outdated } from "../services/outdated.ts";
+ 
+ async function main(): Promise<void> {
+   const [command, path, ...extra] = process.argv.slice(2);
+-  if (command !== "list" || path === undefined || extra.length > 0) {
++  if ((command !== "list" && command !== "outdated") || path === undefined || extra.length > 0) {
+     process.exitCode = 2;
+-    return console.error("usage: almanac list <books.json>");
++    return console.error("usage: almanac list <books.json>\n       almanac outdated <books.json>");
+   }
+-  for (const { title, edition } of await list(path)) console.log(`${title}, ${edition}`);
++  if (command === "list") {
++    for (const { title, edition } of await list(path)) console.log(`${title}, ${edition}`);
++    return;
++  }
++  for (const { title, edition, newest } of await outdated(path)) console.log(`${title}, ${edition} -> ${newest}`);
+ }
+ 
+diff --git a/src/services/outdated.ts b/src/services/outdated.ts
+new file mode 100644
+index 0000000..59e9851
+--- /dev/null
++++ b/src/services/outdated.ts
+@@ -0,0 +1,30 @@
++import { inBatches } from "../model/batches.ts";
++import type { Book } from "../model/book.ts";
++import { newest } from "../model/edition.ts";
++import { type Editions, saveAnswer, savedAnswer } from "../stores/answers.ts";
++import { askIndex, MOST_TITLES } from "../stores/bookIndex.ts";
++import { list } from "./list.ts";
++
++export interface Outdated extends Book {
++  readonly newest: string;
++}
++
++async function editionsOf(titles: string[], answerPath: string): Promise<Editions> {
++  const saved = await savedAnswer(answerPath);
++  if (saved !== undefined && titles.every((title) => Object.hasOwn(saved, title))) return saved;
++  const answers: Editions[] = [];
++  for (const batch of inBatches(titles, MOST_TITLES)) answers.push(await askIndex(batch));
++  const editions = Object.fromEntries(titles.map((title) => [title, answers.flatMap((answer) => (Object.hasOwn(answer, title) ? (answer[title] ?? []) : []))]));
++  await saveAnswer(answerPath, editions);
++  return editions;
++}
++
++// outdated gives the books of the list that have a newer edition.
++export async function outdated(path: string): Promise<Outdated[]> {
++  const books = await list(path);
++  const editions = await editionsOf([...new Set(books.map(({ title }) => title))], `${path}.editions`);
++  return books.flatMap((book) => {
++    const latest = newest([book.edition, ...(editions[book.title] ?? [])]);
++    return latest === undefined || latest === book.edition ? [] : [{ ...book, newest: latest }];
++  });
++}

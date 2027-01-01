@@ -1,0 +1,93 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/commands/words.ts",
+          "symbol": "outcome",
+          "start_line": 5,
+          "end_line": 8
+        },
+        {
+          "kind": "import",
+          "path": "src/commands/words.ts",
+          "symbol": "../stores/projectFiles.ts",
+          "start_line": 2,
+          "end_line": 2
+        },
+        {
+          "kind": "call",
+          "path": "src/commands/words.ts",
+          "symbol": "sourceNames",
+          "start_line": 7,
+          "end_line": 7
+        }
+      ],
+      "patch": "problems/1-forbidden_import.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/kit.ts",
+          "symbol": "withTools",
+          "start_line": 35,
+          "end_line": 38
+        }
+      ],
+      "patch": "problems/2-parameter_mutation.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "dropped_error",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/projectFiles.ts",
+          "symbol": "detectTools",
+          "start_line": 22,
+          "end_line": 26
+        }
+      ],
+      "patch": "problems/3-dropped_error.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "shared_state_or_missing_await",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/kitFile.ts",
+          "symbol": "saveKit",
+          "start_line": 11,
+          "end_line": 15
+        }
+      ],
+      "patch": "problems/4-shared_state_or_missing_await.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}
