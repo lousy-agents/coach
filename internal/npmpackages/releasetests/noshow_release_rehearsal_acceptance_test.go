@@ -22,9 +22,11 @@ var noshowInOrder = []string{
 	noshowPackage,
 }
 
-// noshowPackagesOf packs a made-up release whose program answers with the schema version, in place of a scan. The
+const noshowAnswer = `{"schema_version":"1","report":{}}`
+
+// noshowPackagesOf packs a made-up release whose program answers as given, in place of a scan. The
 // program is also a command of the package, so that npm makes it executable.
-func noshowPackagesOf(version, schema string) string {
+func noshowPackagesOf(version, answer, exit string) string {
 	GinkgoHelper()
 	folder := GinkgoT().TempDir()
 	for _, name := range noshowInOrder[:len(noshowInOrder)-1] {
@@ -33,7 +35,7 @@ func noshowPackagesOf(version, schema string) string {
 	writeTarball(folder, noshowPackage, version,
 		packedFile{"package/package.json", `{"name":"` + noshowPackage + `","version":"` + version + `","main":"index.js","bin":{"made-up-noshow-scan":"program.sh"}}`},
 		packedFile{"package/index.js", "exports.binaryPath = () => require('node:path').join(__dirname, 'program.sh');\n"},
-		packedFile{"package/program.sh", "#!/bin/sh\ncat >/dev/null\necho '{\"schema_version\":\"" + schema + "\",\"report\":{}}'\n"})
+		packedFile{"package/program.sh", "#!/bin/sh\ncat >/dev/null\necho '" + answer + "'\nexit " + exit + "\n"})
 	return folder
 }
 
@@ -53,7 +55,7 @@ var _ = Describe("a release of noshow-scan on a real registry on this machine (#
 		if runtime.GOOS == "windows" {
 			Skip("the made-up program is a shell script")
 		}
-		packages = noshowPackagesOf("1.2.3", "1")
+		packages = noshowPackagesOf("1.2.3", noshowAnswer, "0")
 	})
 
 	It("lists what it would send without asking a registry", func() {
@@ -100,13 +102,28 @@ var _ = Describe("a release of noshow-scan on a real registry on this machine (#
 		Expect(result.output).To(ContainSubstring("noshow-scan 1.2.3 installs and runs here"))
 	})
 
-	It("fails the install test when the installed program answers with no report", func() {
-		wrong := noshowPackagesOf("1.2.4", "none")
-		Expect(to.sendNoshow(wrong, "1.2.4", "publish").exitCode).To(BeZero())
+	DescribeTable("fails the install test",
+		func(version, answer, exit, says string) {
+			wrong := noshowPackagesOf(version, answer, exit)
+			Expect(to.sendNoshow(wrong, version, "publish").exitCode).To(BeZero())
 
-		result := runToEnd(to.command("./run-published.sh", "noshow-scan", "1.2.4"))
+			result := runToEnd(to.command("./run-published.sh", "noshow-scan", version))
+
+			Expect(result.exitCode).To(Equal(1), result.output)
+			Expect(result.output).To(ContainSubstring(says))
+		},
+		Entry("when the program fails", "1.2.4", noshowAnswer, "3", "ended with 3"),
+		Entry("when it answers under another schema version", "1.2.5", `{"schema_version":"2","report":{}}`, "0", "answered"),
+		Entry("when it answers with no report", "1.2.6", `{"schema_version":"1"}`, "0", "answered"),
+	)
+
+	It("names noshow-scan's own publish job when npm does not show a package in time", func() {
+		hidden := noshowPackagesOf("9.9.9", noshowAnswer, "0")
+
+		result := to.script("await-packages.mjs", hidden, "9.9.9", "--minutes", "0", "--release", "noshow-scan")
 
 		Expect(result.exitCode).To(Equal(1), result.output)
+		Expect(result.output).To(ContainSubstring("run the job noshow-npm-publish again"))
 	})
 
 	It("refuses a release that it does not know", func() {

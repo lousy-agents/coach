@@ -23,6 +23,7 @@ const fakeNoshowGitHubCLI = `#!/bin/sh
 [ "$1" = api ] || { echo "fake gh: unexpected command $1" >&2; exit 2; }
 case "$2" in
 */environments/noshow-release) file=environment.json ;;
+*/environments/noshow-release/deployment-branch-policies*) file=policies.json ;;
 */actions/workflows/noshow-install-desktop.yml/runs\?*head_sha=` + releasedSHA + `*) file=runs.json ;;
 */actions/runs/*/jobs\?*)
   id="${2#*/actions/runs/}"
@@ -35,6 +36,9 @@ cat "$FAKE_GH_DIR/$file"
 
 type noshowGate struct {
 	environment any
+	policies    []any
+	noRuns      bool
+	repository  string
 	runs        []ciRun
 	jobs        []gateJob
 	noJobs      bool
@@ -57,8 +61,12 @@ func desktopJobs() []gateJob {
 	return jobs
 }
 
+func versionTags() []any {
+	return []any{map[string]any{"name": "v*", "type": "tag"}}
+}
+
 func reviewedEnvironment() any {
-	return map[string]any{"protection_rules": []any{
+	return map[string]any{"deployment_branch_policy": map[string]any{"custom_branch_policies": true}, "protection_rules": []any{
 		map[string]any{"type": "branch_policy"},
 		map[string]any{"type": "required_reviewers", "reviewers": []any{map[string]any{"type": "User"}}},
 	}}
@@ -75,7 +83,10 @@ func (g noshowGate) run(arguments ...string) (string, error) {
 	if g.environment != nil {
 		write("environment.json", g.environment)
 	}
-	write("runs.json", map[string]any{"workflow_runs": g.runs})
+	write("policies.json", map[string]any{"branch_policies": g.policies})
+	if !g.noRuns {
+		write("runs.json", map[string]any{"workflow_runs": g.runs})
+	}
 	if !g.noJobs {
 		write("jobs-21.json", map[string]any{"jobs": g.jobs})
 	}
@@ -86,7 +97,7 @@ func (g noshowGate) run(arguments ...string) (string, error) {
 	command := exec.Command(script, arguments...)
 	command.Env = append(os.Environ(),
 		"PATH="+folder+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"GITHUB_REPOSITORY="+gateRepository,
+		"GITHUB_REPOSITORY="+g.repository,
 		"FAKE_GH_DIR="+folder,
 	)
 	output, runErr := command.CombinedOutput()
@@ -97,7 +108,7 @@ var _ = Describe("the gate before noshow-scan's packages are published (#1611)",
 	var gate noshowGate
 
 	BeforeEach(func() {
-		gate = noshowGate{environment: reviewedEnvironment(), runs: []ciRun{desktopRun()}, jobs: desktopJobs()}
+		gate = noshowGate{environment: reviewedEnvironment(), policies: versionTags(), repository: gateRepository, runs: []ciRun{desktopRun()}, jobs: desktopJobs()}
 	})
 
 	It("passes when a maintainer must approve, and the installs passed on the released commit", func() {
@@ -129,6 +140,18 @@ var _ = Describe("the gate before noshow-scan's packages are published (#1611)",
 		Entry("the rule names no reviewer", func(g *noshowGate) {
 			g.environment = map[string]any{"protection_rules": []any{map[string]any{"type": "required_reviewers", "reviewers": []any{}}}}
 		}, "required reviewer"),
+		Entry("any ref may use the environment", func(g *noshowGate) {
+			g.environment = map[string]any{"protection_rules": reviewedEnvironment().(map[string]any)["protection_rules"]}
+		}, "v* tags"),
+		Entry("the environment has no tag rule", func(g *noshowGate) { g.policies = nil }, "v* tags"),
+		Entry("the environment also allows a branch", func(g *noshowGate) {
+			g.policies = append(g.policies, map[string]any{"name": "main", "type": "branch"})
+		}, "v* tags"),
+		Entry("the rule is for a branch named like a tag", func(g *noshowGate) {
+			g.policies = []any{map[string]any{"name": "v*", "type": "branch"}}
+		}, "v* tags"),
+		Entry("the repository is not named", func(g *noshowGate) { g.repository = "" }, "GITHUB_REPOSITORY"),
+		Entry("the runs cannot be listed", func(g *noshowGate) { g.noRuns = true }, "could not list the runs"),
 		Entry("no run exists", func(g *noshowGate) { g.runs = nil }, "noshow-install-desktop.yml"),
 		Entry("the run failed", func(g *noshowGate) { g.runs[0] = g.runs[0].with("conclusion", "failure") }, "noshow-install-desktop.yml"),
 		Entry("the run has not ended", func(g *noshowGate) { g.runs[0] = g.runs[0].with("status", "in_progress") }, "noshow-install-desktop.yml"),
