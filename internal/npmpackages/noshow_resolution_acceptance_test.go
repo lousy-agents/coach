@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -168,4 +169,29 @@ var _ = Describe("the program that @lousy-agents/noshow-scan names", func() {
 		Expect(got.Code).To(Equal("NOSHOW_SCAN_UNSUPPORTED_PLATFORM"), got.Path)
 		Expect(got.Message).To(And(ContainSubstring("-mips"), ContainSubstring("win32-arm64")))
 	})
+})
+
+// Windows is stood in for here: its rule for long paths is the only thing these rows are about.
+var _ = Describe("the path that @lousy-agents/noshow-scan gives on Windows", func() {
+	DescribeTable("is namespaced only when Windows could not start it as it is",
+		func(folder, prefix string) {
+			machine := newResolution()
+			machine.nodeModules = filepath.Join(machine.project, folder, "node_modules")
+			machine.project = filepath.Dir(machine.nodeModules)
+			installNoshow(machine.nodeModules, noshowPackage)
+			installed := installNoshow(machine.nodeModules, noshowPlatformPackage("win32-x64"))
+			preload := filepath.Join(machine.base, "windows.js")
+			Expect(os.WriteFile(preload, []byte(`Object.defineProperty(process, "platform", { value: "win32" });
+Object.defineProperty(process, "arch", { value: "x64" });
+require("node:path").toNamespacedPath = (path) => "namespaced:" + path;
+`), 0o644)).To(Succeed())
+			machine.preload = []string{"--require", preload}
+
+			got := machine.resolve(machine.script())
+
+			Expect(got.Path).To(Equal(prefix+filepath.Join(installed, "bin", "noshow-scan.exe")), got.Message)
+		},
+		Entry("a short path", "short", ""),
+		Entry("a path of 260 characters or more", filepath.Join(strings.Repeat("a", 120), strings.Repeat("b", 120)), "namespaced:"),
+	)
 })
