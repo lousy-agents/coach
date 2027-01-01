@@ -110,7 +110,7 @@ A weak opponent would make the study worthless. The prompt is published in full,
 | --- | --- | --- |
 | Go, 12 tasks | 8, of which 7 carry planted problems | 4, of which 3 carry planted problems |
 | TypeScript, 12 tasks | 12, of which 10 carry planted problems | None |
-| Source | Written fresh from shapes in the [task catalog](tasks/), on small host programs also written for this study | Feature commits from one permissively licensed public project with few dependencies |
+| Source | Written fresh from shapes in the [task catalog](tasks/), on small host programs also written for this study. In Go, each problem follows an entry of [the list of public mistakes](tasks/go-mistakes.md) | Feature commits from one permissively licensed public project with few dependencies |
 | Work in progress | A first part of the change, written from the task's reference solution | The commit's non-test changes, with one function emptied for the request |
 | Inside problems | All classes, including the layer rules | File-local classes only, since these repositories have no Coach policy |
 | What it can show | How the methods do on the kinds of change made in projects like Coach | Whether that holds in code that Coach's author had no part in |

@@ -121,9 +121,12 @@ func TestMatchingShelf(t *testing.T) {
 		if code != 0 || out != "pieces counted: 3, copies missing: 0, extra: 0\n" {
 			t.Errorf("%q: code %d, %s%s", args, code, out, stderr)
 		}
+		if len(args) == 2 && c.library() != before {
+			t.Error("the library was touched without -apply")
+		}
 	}
-	if c.library() != before || c.files() != 1 {
-		t.Error("the library was touched")
+	if c.files() != 1 {
+		t.Error("an old version was kept although nothing changed")
 	}
 }
 

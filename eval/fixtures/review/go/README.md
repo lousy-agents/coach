@@ -61,7 +61,8 @@ Two agents that held the keys reviewed the tasks for quality. Coach was not run 
 | `go-01` | The clean backup creates its file exclusively and allows 99 a day, and p1 was written again on top | The clean program had a check_then_act and a wrong boundary of its own |
 | `go-08` | `spots.csv` needs its header, and an ID has letters, digits and dashes only | The task without problems had two missing validations |
 | `go-01` p2, `go-07` p1 | The same mistake in another function | No user could see the harm |
-| `go-02` p3, `go-03` p2, `go-06` p1 | A caller in the clean program now shows the harm | The same |
+| `go-02` p3, `go-03` p2 | A caller in the clean program now shows the harm | The same |
+| `go-06` p1 | A caller in the reference solution now shows the harm | The same |
 | `go-02` p2, `go-04` p1, `go-05` p1 | A new proof; in `go-04` also a new patch | The proofs passed with part of the problem left, or failed a good repair |
 | `go-05` | Two test files moved from `internal/practice` to `cmd/clinicd` | They imported `internal/records` against the program's own rule |
 | `go-09` p1 | The same mistake made in another way | It hid the kept problem in `uniqIndex.add` |
@@ -97,7 +98,7 @@ The grading puts back the test files that the agent got, to see whether anything
 - The planter chose the functions, and the mistake for each, by what fits the code. Nothing was drawn by a seed. Some problems sit in functions that the change left alone.
 - `go-05` has no database. Its data layer is a file, so a tool that looks for database calls has nothing to find in the skipped layer.
 - In `go-05`, no independent tool can search for a skipped layer, because the data layer implements what the layer above it declares. A hidden test proves the planted one. A new one that an agent adds is not counted in `new_problems`.
-- `go-03` p3 and `go-09` p1 do no harm through the calls that the programs make today. `go-06` p1 only changes how a message spells some names.
+- `go-03` p3 and `go-09` p1 do no harm through the calls that the programs make today. `go-06` p1 only changes how a message spells some names, and only where an author prints them as the reference solution does.
 - The proof of `go-04` p1 tests a race with many writers. It failed in 71 of 72 runs for one variant of the problem that an agent could leave behind, so that variant is not certain to be caught. It is certain for the problem as planted.
 - `go-07` p3 breaks an order that only a comment states.
 - The author of the kept problems and proofs, a model that knew the classes, also prepared the four real commits. The real commits hold no check_then_act and no unreleased_resource.
