@@ -107,6 +107,10 @@ var _ = Describe("what a reader sees on the report page", func() {
 		Expect(text()).To(ContainSubstring("The study’s plan was still marked as a draft when this scan ran."))
 	})
 
+	It("(R32) says beside the Go verdicts that the Go problems follow Coach's published rules", func() {
+		Expect(text()).To(MatchRegexp(`Go: Coach hook against the blind review[^~]{0,700}written after shapes from Coach’s published rules, which favors Coach`))
+	})
+
 	It("(R32) puts the verdict on speed and tokens in one sentence with the one on missed problems", func() {
 		Expect(text()).To(ContainSubstring("Missed problems: blind review better. Time: Coach better. Tokens: too close to call."))
 	})
