@@ -11,6 +11,7 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | `e7bb61b2` | `deviations`: the scan itself | It happened | No |
 | The commit that adds this line | `pins`: model, effort and generator version filled in, and `real_repositories_sha256` removed. `publication.marker_string` filled in | The runner needs them. The tasks' hashes already cover the real commits | No |
 | The commit that adds this line | `matching`: when a problem is unknown at the end, and what labellers do not see | The grading code works this way, and the thread that wrote it asked for the rules to be stated. That thread did not know of the scan | No. Both hold for every arm |
+| The commit that adds this line | `exclusions`: five restarts after a fault instead of two, and tries that the runner stops are not counted. `agent_limits`: no commits, and caps for each process | Reviews of the runner found that an outage of ten minutes could use up every try. The other two state what the runner does | The ban on commits protects Coach's arms from missing the change; without it they would fail for a reason outside the method. The caps favor the blind review. Restarts hold for every arm |
 
 ## Changes to the TypeScript tasks
 

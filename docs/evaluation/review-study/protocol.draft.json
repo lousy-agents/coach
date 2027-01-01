@@ -212,7 +212,8 @@
   },
   "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-01, and a run still open at 18:30 is stopped and its block left out as unfinished",
   "exclusions": [
-    "a block stopped by a harness fault, the network or a usage limit starts again whole, at most twice, and is listed",
+    "a block stopped by a harness fault, the network or a usage limit starts again whole, at most five times, and is listed",
+    "a try that the runner stops itself, at the protocol's stop time or on the owner's word, is listed as stopped and does not count as a restart",
     "a block that never finishes is reported as unfinished and not replaced",
     "a block with a step that has no record or no published grades is left out whole and listed",
     "a method's own failure (cap reached, no findings list, crash, a hook that did not run) is an outcome: unreported problems are gaps, and time and tokens count as measured; those of a hook that did not run are unknown",
@@ -438,5 +439,9 @@
   "clock": {
     "last_start": "2027-01-01T18:00:00Z",
     "stop_open_runs": "2027-01-01T18:30:00Z"
+  },
+  "agent_limits": {
+    "commits": "git commit is denied in every arm, because coach looks at uncommitted changes only",
+    "caps": "per agent process: the blind arm has two (review, act), the tool arm one that does both; cap hits are listed by arm"
   }
 }
