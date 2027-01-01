@@ -120,6 +120,41 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(analysis.LeftOut[0].Reason).To(Equal("grades_held_back"))
 	})
 
+	Describe("the labels of what it takes to find a problem", func() {
+		labels := func(p2 string) string {
+			of := `{"p1":"one_function","p2":"` + p2 + `"}`
+			path := filepath.Join(dir, "needs.json")
+			Expect(os.WriteFile(path, []byte(`{"go":{"labeled_by":"a","labeled_on":"2027-01-01","knew_coach_result":false,"tasks":{"go-01":`+of+`,"go-02":`+of+`,"go-03":`+of+`}}}`), 0o600)).To(Succeed())
+			return path
+		}
+
+		It("(R56) groups the problems of an experiment by them", func() {
+			analysis, _ := run(append(args, "--needs", labels("time_or_design"))...)
+			experiment := analysis.Languages["go"].Experiments["A1"]
+
+			Expect(experiment.FoundByNeed).To(HaveLen(2))
+			total := reviewanalysis.Overlap{}
+			for _, each := range experiment.FoundByNeed {
+				total = reviewanalysis.Overlap{
+					Both: total.Both + each.Both, OnlyTreatment: total.OnlyTreatment + each.OnlyTreatment,
+					OnlyComparator: total.OnlyComparator + each.OnlyComparator, Neither: total.Neither + each.Neither,
+				}
+			}
+			Expect(total).To(Equal(experiment.Found))
+			Expect(total).NotTo(Equal(reviewanalysis.Overlap{}))
+		})
+
+		DescribeTable("(R56) refuses a problem without a known label", func(p2, says string) {
+			var stdout, stderr bytes.Buffer
+			Expect(studyreport.Run(append(args, "--needs", labels(p2)), &stdout, &stderr)).To(Equal(2))
+			Expect(stderr.String()).To(And(ContainSubstring("go-01 p2"), ContainSubstring(says)))
+			Expect(stdout.String()).To(BeEmpty())
+		},
+			Entry("an empty one", "", "no label"),
+			Entry("one that the task format does not have", "luck", "luck"),
+		)
+	})
+
 	It("(R31) prints numbers short enough to be the same on every processor", func() {
 		_, printed := run(args...)
 		Expect(printed).NotTo(MatchRegexp(`\.0*[1-9]\d{10}`))

@@ -67,6 +67,37 @@ var _ = Describe("a report of the scan alone", func() {
 		Expect(text()).To(ContainSubstring("in TypeScript: none of the kinds here is on the list"))
 	})
 
+	Describe("what it takes to find the problems", func() {
+		const needs = `{"go":{"labeled_by":"another agent","labeled_on":"2027-01-01","knew_coach_result":false,"tasks":{"go-01":{"p1":"one_function","p2":"time_or_design","p3":"another_place"},"go-09":{"p1":"one_function"}}},
+			"typescript":{"labeled_by":"another agent","labeled_on":"2027-01-01","knew_coach_result":false,"after_the_scan":true,"tasks":{"ts-01":{"p1":"time_or_design"}}}}`
+		page := func(labels string) (int, string, string) {
+			var stdout, stderr bytes.Buffer
+			code := studyreport.RunPage([]string{"--scan", scan, "--text", words, "--needs", write("needs.json", labels)}, &stdout, &stderr)
+			return code, stdout.String(), stderr.String()
+		}
+
+		It("(R56) gives what Coach found of each group, and when the labels were made", func() {
+			code, html, stderr := page(needs)
+			Expect(code).To(Equal(0), stderr)
+			shown, err := exec.Command("node", "-e", render, write("page.html", html)).CombinedOutput()
+			Expect(err).NotTo(HaveOccurred(), string(shown))
+			says := tags.ReplaceAllString(string(shown), "|")
+
+			Expect(says).To(MatchRegexp(`Only the function\|+2 of 2\|`))
+			Expect(says).To(MatchRegexp(`Another function, type, file or the request\|+0 of 1\|`))
+			Expect(says).To(MatchRegexp(`Timing, resources or design\|+0 of 1\|`))
+			Expect(says).To(ContainSubstring("The TypeScript labels were made after this scan"))
+			Expect(says).NotTo(ContainSubstring("The Go labels were made after this scan"))
+		})
+
+		It("(R56) refuses labels that leave out a problem of the scan", func() {
+			code, html, stderr := page(strings.Replace(needs, `,"p3":"another_place"`, "", 1))
+			Expect(code).To(Equal(2))
+			Expect(stderr).To(ContainSubstring("go-01 p3"))
+			Expect(html).To(BeEmpty())
+		})
+	})
+
 	It("(R32) says which findings on correct code the unfinished change added", func() {
 		Expect(text()).To(MatchRegexp(`a\.go:1\|+in the unfinished change\|`))
 		Expect(text()).To(MatchRegexp(`b\.go:1\|+in the code before it\|`))

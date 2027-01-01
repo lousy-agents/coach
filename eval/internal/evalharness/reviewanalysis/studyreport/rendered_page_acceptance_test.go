@@ -103,6 +103,19 @@ var _ = Describe("what a reader sees on the report page", func() {
 		Expect(shown).To(MatchRegexp(`still in the code at the end\|+70%\|+65%`))
 	})
 
+	It("(R55) says which problems only one of the two found, without a verdict", func() {
+		changed := analysis.Languages["go"].Experiments["A1"]
+		changed.Found = reviewanalysis.Overlap{Both: 11, OnlyTreatment: 3, OnlyComparator: 17, Neither: 5}
+		changed.FoundByNeed = map[string]reviewanalysis.Overlap{"time_or_design": {OnlyTreatment: 1, OnlyComparator: 9, Neither: 2}}
+		analysis.Languages["go"].Experiments["A1"] = changed
+		shown := text()
+
+		Expect(shown).To(MatchRegexp(`Planted problems\|+Found by both\|+Only by Coach\|+Only by the blind review\|+By neither`))
+		Expect(shown).To(MatchRegexp(`All 36\|+11\|+3\|+17\|+5\|`))
+		Expect(shown).To(MatchRegexp(`Timing, resources or design, 12\|+0\|+1\|+9\|+2\|`), "(R56)")
+		Expect(shown).To(ContainSubstring("These counts describe the runs and carry no verdict."))
+	})
+
 	It("(R32) says when the scan ran while the plan was a draft", func() {
 		Expect(text()).To(ContainSubstring("The study’s plan was still marked as a draft when this scan ran."))
 	})
