@@ -51,7 +51,7 @@ var fixtureName = regexp.MustCompile(`^(go\.mod|go\.sum|CLAUDE\.md|AGENTS\.md|.*
 var topLevel = regexp.MustCompile(`^(package|import|func|type|var|const)\b`)
 
 // mistakeEntry is a row of the list of public mistakes: its class and the address of the change that fixed or made it.
-var mistakeEntry = regexp.MustCompile(`(?m)^\| M\d+ \| `+"`(\\w+)`"+` \| [^(]*\((https://[^)]+)\)`)
+var mistakeEntry = regexp.MustCompile(`(?m)^\| M\d+ \| ` + "`(\\w+)`" + ` \| [^(]*\((https://[^)]+)\)`)
 
 func goReviewTask(id string) reviewTask {
 	GinkgoHelper()

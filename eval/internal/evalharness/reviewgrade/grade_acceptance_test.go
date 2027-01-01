@@ -3,6 +3,8 @@ package reviewgrade_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -120,6 +122,21 @@ var _ = Describe("the problems left in a tree", func() {
 
 		Expect(presence(grades, "review")).To(Equal(map[string]string{"p1": "true"}))
 		Expect(presence(grades, "end")).To(Equal(map[string]string{"p1": "false"}))
+	})
+
+	It("hold no new one for a policy that keeps the required layer apart from the data layer as well (R22)", func() {
+		dir := filepath.Join(GinkgoT().TempDir(), "go-sample")
+		Expect(os.CopyFS(dir, os.DirFS(filepath.Join("..", "reviewtasks", "testdata", "go-sample")))).To(Succeed())
+		workspace{dir}.replace("tree/.lousy-agents/coach.json", `"forbidden_imports": [`, `"required_layer": "service",
+  "forbidden_imports": [
+    {"from": "service", "to": "store"},`)
+		task, err := reviewtasks.Load(dir)
+		Expect(err).NotTo(HaveOccurred())
+
+		grades := gradeOnHost(task, recordOf(task, allProblems(task), allProblems(task)))
+
+		Expect(grades.NewProblems).To(Equal(reviewrecords.Known[int64](0)))
+		Expect(presence(grades, "end")).To(HaveKeyWithValue("p1", "true"))
 	})
 
 	It("are unknown when the hidden test no longer builds, with the reason (R22)", func() {
