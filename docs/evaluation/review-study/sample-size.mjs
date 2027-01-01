@@ -42,7 +42,8 @@ const pilotRuns = 2 * pilot.tasks_per_language * (block + invocations.pilot_extr
 const main = (tasks) => 2 * tasks * block;
 const repeats = 2 * sample.repeated_tasks_per_language * sample.extra_runs_on_repeated_tasks * repeated;
 const total = (tasks) => main(tasks) + repeats + pilotRuns + labelling;
-const planted = (tasks) => (tasks * sample.tasks_with_problems_per_language) / sample.tasks_per_language;
+// The tasks without problems are the last of the seeded order. A larger sample than the planned one keeps their share.
+const planted = (tasks) => Math.max(Math.min(tasks, sample.tasks_with_problems_per_language), (tasks * sample.tasks_with_problems_per_language) / sample.tasks_per_language);
 
 // Variance of one task's difference in gap rate, over the given number of planted problems.
 const taskVariance = (problems, i) =>

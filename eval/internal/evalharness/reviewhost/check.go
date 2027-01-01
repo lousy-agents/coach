@@ -361,7 +361,11 @@ func (h *Host) Start(ctx context.Context, fresh bool) int {
 		}
 	}
 	if err := h.Begin(ctx, ready); err != nil {
-		_, _ = fmt.Fprintf(h.Out, "\nThe study stopped before its end: %v\nTo go on from the last finished task, run the same command again.\n", err)
+		_, _ = fmt.Fprintf(h.Out, "\nThe study stopped before its end: %v\n", err)
+		var end *stopped
+		if !errors.As(err, &end) || end.code != pilotUnfinished {
+			_, _ = fmt.Fprintln(h.Out, "To go on from the last finished task, run the same command again.")
+		}
 		return 1
 	}
 	return 0

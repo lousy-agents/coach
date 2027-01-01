@@ -29,6 +29,14 @@ type status struct {
 	StudyCommit   string    `json:"study_commit"`
 	Protocol      *frozen   `json:"protocol"`
 	PilotBudget   budgetUse `json:"pilot_budget"`
+	Used          usedSoFar `json:"used_under_permission"`
+}
+
+// usedSoFar is what this run and earlier ones took of the permission. The size of the sample follows from the rest.
+type usedSoFar struct {
+	Trials   int     `json:"trials"`
+	Tokens   int64   `json:"tokens"`
+	RunHours float64 `json:"run_hours"`
 }
 
 // blockList lists every try at every block of a phase and every file it left.
@@ -99,6 +107,8 @@ func (s *session) outgoing(report status) (files map[string][]byte, pilot string
 	defer s.mu.Unlock()
 	report.SchemaVersion, report.RunID, report.UpdatedAt = "1", s.state.RunID, s.Now().UTC()
 	report.StudyCommit, report.Protocol, report.PilotBudget = s.state.Commit, s.state.Frozen, s.state.PilotBudget
+	report.Used.Trials, report.Used.Tokens = s.spent()
+	report.Used.RunHours = s.Permission.Caps.RunHours - s.hoursLeft(report.UpdatedAt).Hours()
 	files = map[string][]byte{}
 	documents := map[string]any{"status.json": report}
 	for _, phase := range []string{phasePilot, phaseConfirmatory, phaseLabelling} {

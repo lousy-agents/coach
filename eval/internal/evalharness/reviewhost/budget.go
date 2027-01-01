@@ -3,6 +3,7 @@ package reviewhost
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
@@ -41,6 +42,9 @@ func (a allowance) check() error {
 	}
 	if a.TokensPerRun <= 0 {
 		return errors.New("the protocol's budget has no tokens_per_run")
+	}
+	if a.TimeoutSeconds <= 0 {
+		return errors.New("the protocol's budget has no timeout_seconds")
 	}
 	for _, role := range reviewrun.Roles {
 		if a.Steps[role] <= 0 {
@@ -81,7 +85,7 @@ func (u *budgetUse) add(budget Budget, step string, process reviewrecords.Proces
 	if steps >= stated {
 		u.AtStated++
 	}
-	if steps > budget.NearStop || process.Exit.Reason == "turn_cap" {
+	if steps > budget.NearStop || slices.Contains([]string{"turn_cap", "token_cap", "timeout"}, process.Exit.Reason) {
 		u.NearStop++
 	}
 	u.Larger = u.NearStop > 0 || float64(u.AtStated) > budget.MostAtStated*float64(u.Processes)
@@ -102,11 +106,17 @@ func (b Budget) pick(larger bool) allowance {
 // covers says whether the owner's caps for one process are enough for the larger budget too. Otherwise the pilot could
 // ask for a budget that the runs would then not get.
 func (p Permission) covers(budget Budget) error {
-	if p.Caps.TokensPerRun < budget.Larger.TokensPerRun {
-		return fmt.Errorf("decision 15.15 allows %d tokens_per_run, and the larger budget can need %d", p.Caps.TokensPerRun, budget.Larger.TokensPerRun)
-	}
-	if p.Caps.TurnsPerRun < budget.Larger.TurnsPerRun {
-		return fmt.Errorf("decision 15.15 allows %d turns_per_run, and the larger budget can need %d", p.Caps.TurnsPerRun, budget.Larger.TurnsPerRun)
+	for _, limit := range []struct {
+		name            string
+		allowed, needed int64
+	}{
+		{"tokens_per_run", p.Caps.TokensPerRun, budget.Larger.TokensPerRun},
+		{"turns_per_run", int64(p.Caps.TurnsPerRun), int64(budget.Larger.TurnsPerRun)},
+		{"timeout_seconds", int64(p.Caps.TimeoutSeconds), int64(budget.Larger.TimeoutSeconds)},
+	} {
+		if limit.allowed < limit.needed {
+			return fmt.Errorf("decision 15.15 allows %d %s, and the larger budget can need %d", limit.allowed, limit.name, limit.needed)
+		}
 	}
 	return nil
 }

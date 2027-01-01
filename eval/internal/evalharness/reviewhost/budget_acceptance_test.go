@@ -247,9 +247,11 @@ var _ = Describe("The budget of an agent process", func() {
 	It("is published with all that was used under the permission, which the rule for the size needs (R57)", func() {
 		s.runner.PilotOnly = true
 		Expect(s.runner.Start(context.Background())).To(Succeed())
-		folder := filepath.Join(s.home, "earlier", "20270101-000000", "state")
-		Expect(os.MkdirAll(filepath.Dir(folder), 0o700)).To(Succeed())
-		Expect(os.Rename(filepath.Join(s.home, "state"), folder)).To(Succeed())
+		aside := filepath.Join(s.home, "earlier", "20270101-000000")
+		Expect(os.MkdirAll(aside, 0o700)).To(Succeed())
+		for _, name := range []string{"state", "records"} {
+			Expect(os.Rename(filepath.Join(s.home, name), filepath.Join(aside, name))).To(Succeed())
+		}
 		trials := func() float64 {
 			var status struct {
 				Used struct {

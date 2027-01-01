@@ -142,7 +142,7 @@
       0.4,
       0.5
     ],
-    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: the smaller of two numbers, rounded down, at most 12. By time: minutes x parallel_runs / (2 x pilot minutes). By tokens: (the permission's tokens_total - all tokens used so far - 5 million for labelling - 5 x tokens_per_run of the budget in use) / (2 x pilot tokens). The last part is what one more block may take, which the runner holds back before it starts one. Pilot minutes and pilot tokens are the means of the finished try of the two pilot blocks. If the pilot makes the budget larger, the minutes are multiplied by 1.5 and the tokens by 2. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The number of runs may not go over the permission either. Below six tasks no confirmatory run starts, and none when a pilot block never finished. Nothing that a run found has a part in this.",
+    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: the smaller of two numbers, rounded down, at most 12. By time: minutes x parallel_runs / (2 x pilot minutes). By tokens: (the permission's tokens_total - all tokens used so far - 5 million for labelling - 5 x tokens_per_run of the budget in use) / (2 x pilot tokens). The last part is what one more block may take, which the runner holds back before it starts one. Pilot minutes and pilot tokens are the means of the finished try of the two pilot blocks. If the pilot makes the budget larger, the minutes are multiplied by 1.5 and the tokens by 2. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The number of runs may not go over the permission either. Both pilot tasks are small written programs, and real commits can need more. So the runner can stop at the token total a block or two before the last one, and the report then says so. Below six tasks no confirmatory run starts, and none when a pilot block never finished. Nothing that a run found has a part in this.",
     "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both. In each language the tasks without planted problems come last, in seeded order among themselves. So a smaller sample loses those first, and six tasks are six with problems"
   },
   "matching": {
@@ -533,6 +533,7 @@
     },
     "turns_per_run": 50,
     "tokens_per_run": 5000000,
+    "timeout_seconds": 1200,
     "near_stop": 40,
     "most_at_stated": 0.3,
     "larger": {
@@ -543,8 +544,9 @@
         "review_and_act": 48
       },
       "turns_per_run": 80,
-      "tokens_per_run": 10000000
+      "tokens_per_run": 10000000,
+      "timeout_seconds": 1800
     },
-    "rule": "Each agent is told the steps of its role. A step is one reply of the process's main agent, with any number of tool calls in it, counted from the calls in its raw record. The CLI's own num_turns is not used, because it also goes up with every tool result. review_and_act has the sum of review and act. turns_per_run, which the CLI counts in replies, stops any process, and so do tokens_per_run, which counts cached tokens too, and the time cap of the permission. No run starts unless the permission allows for each process what the larger budget needs. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them took more than near_stop steps or was stopped at turns_per_run, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. A pilot with a block that never finished decides nothing, and no confirmatory run starts. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
+    "rule": "Each agent is told the steps of its role. A step is one reply of the process's main agent, with any number of tool calls in it, counted from the calls in its raw record. The CLI's own num_turns is not used, because it also goes up with every tool result. review_and_act has the sum of review and act. turns_per_run, which the CLI counts in replies, stops any process, and so do tokens_per_run, which counts cached tokens too, and timeout_seconds. No run starts unless the permission allows for each process what the larger budget needs. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them took more than near_stop steps or was stopped at a limit of turns, tokens or time, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. A pilot with a block that never finished decides nothing, and no confirmatory run starts. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
   }
 }

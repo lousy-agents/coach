@@ -25,4 +25,4 @@ These are the complete prompts of the study. The harness adds nothing to them, a
 - With Coach as a hook there is no prompt for the review. The author is told its 25 steps and nothing about the fixes that the hook asks for, and sees what the hook script prints.
 - When a review lists nothing, `act.md` is not sent, because there is nothing to act on.
 - The files do not mention a study, planted problems or another kind of review.
-- The prompts are fixed by hash before the first run that counts. They do not change after the pilot either. If it shows that one does not work, no confirmatory run starts.
+- The prompts are fixed by hash before the first run that counts. They do not change after the pilot either.

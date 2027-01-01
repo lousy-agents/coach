@@ -43,8 +43,8 @@ How often a true difference in gap rate gets a label, at the high and at the low
 
 | Tasks per language | Total runs | Gap rate, corrected | Time or tokens, corrected |
 | --- | --- | --- | --- |
-| 6 | 80 | ±0.55 to ±0.79 | ×/÷ 3.17 |
-| 8 | 100 | ±0.41 to ±0.58 | ×/÷ 2.42 |
+| 6 | 80 | ±0.45 to ±0.65 | ×/÷ 3.17 |
+| 8 | 100 | ±0.35 to ±0.49 | ×/÷ 2.42 |
 | **12** | 140 | ±0.29 to ±0.41 | ×/÷ 1.92 |
 | 16 | 180 | ±0.24 to ±0.34 | ×/÷ 1.71 |
 | 20 | 220 | ±0.20 to ±0.29 | ×/÷ 1.60 |

@@ -217,7 +217,7 @@ func (s *session) settings(phase string, protocol Protocol) reviewrun.Settings {
 		RunID: s.state.RunID, Phase: phase, Protocol: reviewrecords.Protocol{ID: protocol.ProtocolID, SHA256: protocol.SHA256},
 		Versions: s.Versions, Arms: protocol.Arms, Seed: protocol.Seeds.Order, Marker: protocol.Publication.MarkerString,
 		Prompts: s.Prompts, Steps: allowed.Steps, Token: s.Token, Now: s.Now,
-		Caps: reviewrun.Caps{Tokens: min(caps.TokensPerRun, allowed.TokensPerRun), Turns: min(caps.TurnsPerRun, allowed.TurnsPerRun), Timeout: time.Duration(caps.TimeoutSeconds) * time.Second},
+		Caps: reviewrun.Caps{Tokens: min(caps.TokensPerRun, allowed.TokensPerRun), Turns: min(caps.TurnsPerRun, allowed.TurnsPerRun), Timeout: time.Duration(min(caps.TimeoutSeconds, allowed.TimeoutSeconds)) * time.Second},
 	}
 }
 

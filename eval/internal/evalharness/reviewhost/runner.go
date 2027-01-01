@@ -199,6 +199,8 @@ func (s *session) run(ctx context.Context) error {
 	return nil
 }
 
+const pilotUnfinished = "pilot_unfinished"
+
 // pilotFinished ends the run when a pilot block failed for good. Half a pilot can say neither which budget the runs
 // need nor how many of them fit.
 func (s *session) pilotFinished(ctx context.Context, pilot blocks) error {
@@ -208,7 +210,7 @@ func (s *session) pilotFinished(ctx context.Context, pilot blocks) error {
 	if failed == 0 {
 		return nil
 	}
-	end := &stopped{code: "pilot_unfinished", text: "a pilot block never finished, so no confirmatory run may start"}
+	end := &stopped{code: pilotUnfinished, text: "a pilot block never finished, so no confirmatory run may start. Once its cause is repaired, a new run with --fresh can"}
 	return errors.Join(end, s.publishSurely(ctx, status{State: "stopped", Reasons: []string{end.code}}))
 }
 
