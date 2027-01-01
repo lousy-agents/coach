@@ -81,7 +81,7 @@ Coach still analyzes a TypeScript file that no tsconfig selects, and labels it `
 
 ## Check your layers
 
-For a Go repository, Coach can propose a policy from the imports your committed code has today. This needs no terminal and writes nothing:
+For a Go repository, Coach can propose a policy from the imports your committed code has today. A *policy* is a file that lists your *layers* and the imports between them that are not allowed. A *layer* is a named group of directories. Getting a proposal needs no terminal and writes nothing:
 
 ```text
 coach codesignal --init
@@ -95,7 +95,7 @@ git add .lousy-agents/coach.json && git commit -m "Add Coach policy"
 coach codesignal --baseline
 ```
 
-Coach never proposes a `required_layer`. TypeScript policies are not proposed yet.
+Coach never proposes a *required layer*, the layer every route handler must call through to reach the database (the `required_layer` key). TypeScript policies are not proposed yet.
 
 A policy at `.lousy-agents/coach.json` declares your layers and the rules between them. This policy is for a Go service whose HTTP handlers must reach the database through `internal/usecases`:
 
