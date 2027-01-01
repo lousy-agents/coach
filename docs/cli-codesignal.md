@@ -295,7 +295,7 @@ A run with no status prints nothing on standard output and one message on standa
 | Exit | When |
 | --- | --- |
 | `1` | Not a git repository, no commit, or a read or write that fails. |
-| `2` | A flag, flag value or argument that `--init` does not take, `--init=false`, a TypeScript request with no TypeScript policy, an existing policy that is not valid, or an `--output` path that `--init` will not write: one already on disk or at `HEAD`, outside the repository, under a missing directory, or one that would take the place of a policy for another language. |
+| `2` | A flag, flag value or argument that `--init` does not take, `--init=false`, a TypeScript request with no TypeScript policy (`--project-language typescript`, or a repository with TypeScript and no `go.mod` or TypeScript policy), an existing policy that is not valid, or an `--output` path that `--init` will not write: one already on disk or at `HEAD`, outside the repository, under a missing directory when there is a file to write (`--init` creates `.lousy-agents`), or one that would take the place of a policy for another language. |
 
 When a policy is already there, `--init` reports `already_configured` and writes nothing, whatever `--output` names.
 
@@ -306,12 +306,12 @@ When a policy is already there, `--init` reports `already_configured` and writes
 | `schema_version` | `"1"`, the version of this document. |
 | `status`, `revision`, `language` | The status above, the commit read, and `go`, or `typescript` for an existing TypeScript policy. |
 | `other_languages` | Always empty. |
-| `policy_path`, `written` | Where the policy is or would go, and the file this run created, else `null`. |
+| `policy_path`, `written` | `policy_path` is where the policy for this language is, or would go. `written` is the file this run created, else `null`, and can differ from `policy_path`. |
 | `policy` | The proposed [policy file](#write-the-policy-file), `null` unless `proposed`. |
 | `file_rules` | The rule IDs that need no policy. |
-| `rules` | One entry for each rule, with `id` and `state` (`proposed` or `off`). A proposed entry has `from`, `to`, `chain` (the shortest import chain behind it), `weak` (a step of the chain is a single import) and `compiler_enforced`. An `off` entry has `reason` and `turn_on`. |
+| `rules` | One entry for each rule, with `id` and `state` (`proposed` or `off`). A proposed entry has `from`, `to`, `chain` (the shortest import chain behind it), `weak` (a step of the chain is a single import) and `compiler_enforced`. An `off` entry has `reason` and `turn_on`. `rules` is empty for `already_configured`. |
 | `unproposed` | `cycle` and `unrelated`, the pairs with no rule, each with `count` and a `sample` of up to five pairs. |
-| `findings` | One entry for each rule the code already breaks: `rule_id`, `path`, `line`, `from`, `to`. |
+| `findings` | One entry for each proposed rule the code already breaks: `rule_id`, `path`, `line`, `from`, `to`. `findings` is empty unless `status` is `proposed`, so an empty list says nothing about an existing policy. |
 | `verification` | `complete` and `causes` for the check of the proposal, `null` unless `proposed`. |
 | `next_action` | `kind`, `requires_person` and `command`, as above. |
 
