@@ -38,12 +38,12 @@ func byStep(pilot []used) [][]used {
 	return steps
 }
 
-// replied gives a process so many replies of its main agent, and as many of a helper agent. The CLI's own count of turns
+// replied gives a process so many replies of its main agent, and as many of a subagent. The CLI's own count of turns
 // is another one, because it counts every tool result, and a reply can ask for several.
 func replied(process reviewrecords.Process, replies int) reviewrecords.Process {
 	process.Calls = []reviewrecords.Call{}
 	for range replies {
-		for _, agent := range []string{"main", "helper"} {
+		for _, agent := range []string{"main", "subagent"} {
 			process.Calls = append(process.Calls, reviewrecords.Call{At: process.StartedAt, Model: "claude-opus-5-6", Agent: agent, Tokens: process.Usage[0].SessionTotal})
 		}
 	}

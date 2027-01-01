@@ -109,7 +109,7 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		Entry("another order", func(p map[string]any) { p["seeds"].(map[string]any)["order"] = "x" }, "seeds.order"),
 		Entry("another version of a task", func(p map[string]any) { trees(p, "go")["go-01"] = strings.Repeat("c", 64) }, "seeds.tasks_sha256.go.go-01"),
 		Entry("a task the runner does not have", func(p map[string]any) { trees(p, "go")["go-09"] = strings.Repeat("c", 64) }, "seeds.tasks_sha256.go.go-09"),
-		Entry("a task left out without its count", func(p map[string]any) { delete(trees(p, "go"), "go-01") }, "sample"),
+		Entry("a task left out without its count", func(p map[string]any) { delete(trees(p, "go"), "go-03") }, "sample"),
 		Entry("a count without the task left out", func(p map[string]any) {
 			p["sample"].(map[string]any)["sources"].(map[string]any)["go"] = map[string]any{"synthetic": map[string]any{"tasks": 3, "with_problems": 1}}
 		}, "sample"),
