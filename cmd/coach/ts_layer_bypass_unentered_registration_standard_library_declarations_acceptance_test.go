@@ -103,7 +103,7 @@ var _ = Describe("a standard library declaration file the scan may not read leav
 	DescribeTable("the declaration file is not a regular file in the compiler's directory",
 		func(replace func(repo, entry string)) {
 			repo := unenteredGapRepo(unenteredGapHead+standardLibraryPrelude+unjudged, nil)
-			replace(repo, filepath.Join(standardLibraryDirectory(repo), "lib.es2025.full.d.ts"))
+			replace(repo, filepath.Join(standardLibraryDirectory(repo), fullStandardLibrary()))
 
 			expectWithoutDeclarations(repo)
 		},
@@ -119,10 +119,10 @@ var _ = Describe("a standard library declaration file the scan may not read leav
 		Entry("a link to a file reached through a directory that is a link", func(repo, entry string) {
 			real := filepath.Join(repo, "real-declarations")
 			Expect(os.MkdirAll(real, 0o755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(real, "lib.es2025.full.d.ts"), []byte("interface Array<T> { [index: number]: T; length: number }\n"), 0o644)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(real, fullStandardLibrary()), []byte("interface Array<T> { [index: number]: T; length: number }\n"), 0o644)).To(Succeed())
 			Expect(os.Symlink(real, filepath.Join(repo, "linked-declarations"))).To(Succeed())
 			Expect(os.Remove(entry)).To(Succeed())
-			Expect(os.Symlink(filepath.Join(repo, "linked-declarations", "lib.es2025.full.d.ts"), entry)).To(Succeed())
+			Expect(os.Symlink(filepath.Join(repo, "linked-declarations", fullStandardLibrary()), entry)).To(Succeed())
 		}),
 	)
 
@@ -133,3 +133,11 @@ var _ = Describe("a standard library declaration file the scan may not read leav
 		Expect(countProjectModelDiagnosticCode(read.report.ProjectCoverage.Diagnostics, "project_backend_unavailable")).To(Equal(0), "%+v", read.report.ProjectCoverage.Diagnostics)
 	})
 })
+
+// fullStandardLibrary is the declaration file the compiler under test reads for its default target.
+func fullStandardLibrary() string {
+	if strings.HasPrefix(realTypescriptVersion(), "7.0.") {
+		return "lib.es2025.full.d.ts"
+	}
+	return "lib.es2026.full.d.ts"
+}

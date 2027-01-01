@@ -11,6 +11,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/internal/tstestutil"
+
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 )
 
@@ -314,7 +316,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
 			compilerDir := installRealTypescriptCompiler(repo, true)
-			breakCompilerExportSubpath(compilerDir, "./unstable/fs")
+			breakCompilerExportSubpath(compilerDir, tstestutil.APIExportPrefix()+"fs")
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -326,7 +328,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			Expect(report.ProjectCoverage.Complete).To(BeFalse())
 
 			message := backendUnavailableDiagnosticMessage(report)
-			Expect(message).To(ContainSubstring(`does not declare a "./unstable/fs" export`), "expected the missing-unstable-API failure to surface, got: %s", message)
+			Expect(message).To(ContainSubstring(`does not declare a "`+tstestutil.APIExportPrefix()+`fs" export`), "expected the missing-unstable-API failure to surface, got: %s", message)
 
 			Expect(string(stdout)).NotTo(ContainSubstring(compilerDir), "the resolved compiler's absolute filesystem path must never appear in the serialized report")
 			Expect(message).NotTo(ContainSubstring(repo), "diagnostic must not contain the repository path")
@@ -346,7 +348,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
 			compilerDir := installRealTypescriptCompiler(repo, true)
-			repointCompilerExportSubpath(compilerDir, "./unstable/fs", "./lib/does-not-exist.js")
+			repointCompilerExportSubpath(compilerDir, tstestutil.APIExportPrefix()+"fs", "./lib/does-not-exist.js")
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -358,7 +360,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			Expect(report.ProjectCoverage.Complete).To(BeFalse())
 
 			message := backendUnavailableDiagnosticMessage(report)
-			Expect(message).To(ContainSubstring("failed to load typescript/unstable/fs from the resolved TypeScript compiler"), "expected the broken-export-target failure to surface, got: %s", message)
+			Expect(message).To(ContainSubstring("failed to load typescript/"+strings.TrimPrefix(tstestutil.APIExportPrefix(), "./")+"fs from the resolved TypeScript compiler"), "expected the broken-export-target failure to surface, got: %s", message)
 
 			Expect(string(stdout)).NotTo(ContainSubstring(compilerDir), "the resolved compiler's absolute filesystem path must never appear in the serialized report")
 			Expect(message).NotTo(ContainSubstring(repo), "diagnostic must not contain the repository path")

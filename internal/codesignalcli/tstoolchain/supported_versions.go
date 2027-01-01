@@ -12,7 +12,7 @@ import (
 // compiler versions this build will load, ascending. TypeScript does not
 // follow semantic versioning and the analyzer depends on
 // typescript/unstable/* subpaths, so no range is promised.
-var SupportedTypescriptVersions = []string{"7.0.2"}
+var SupportedTypescriptVersions = []string{"7.0.2", "7.1.2"}
 
 func NewestSupportedTypescriptVersion() string {
 	return SupportedTypescriptVersions[len(SupportedTypescriptVersions)-1]
