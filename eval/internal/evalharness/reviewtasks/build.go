@@ -84,6 +84,28 @@ func TreeHash(ctx context.Context, dir string) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(listing)), nil
 }
 
+// Diff is the difference between two directories in dir, with paths relative to them.
+func Diff(ctx context.Context, dir, from, to string) (string, error) {
+	output, err := gitIn{ctx: ctx, dir: dir}.command("-c", "core.quotePath=false", "diff", "--no-index", "--no-prefix", "--no-color", "--no-ext-diff", from, to).Output()
+	var exit *exec.ExitError
+	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		return "", fmt.Errorf("git diff: %w", err)
+	}
+	difference := []string{}
+	for line := range strings.Lines(string(output)) {
+		if strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "index ") {
+			continue
+		}
+		for marker, root := range map[string]string{"--- ": from, "+++ ": to} {
+			if path, header := strings.CutPrefix(line, marker+root+"/"); header {
+				line = marker + path
+			}
+		}
+		difference = append(difference, line)
+	}
+	return strings.Join(difference, ""), nil
+}
+
 func (t Task) patches(variant Variant) ([]string, error) {
 	key, err := t.Key()
 	if err != nil {
