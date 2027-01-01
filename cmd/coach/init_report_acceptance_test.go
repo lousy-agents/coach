@@ -195,20 +195,17 @@ var _ = Describe("the report of coach codesignal --init", func() {
 		}
 	})
 
-	When("the analysis of the proposal is incomplete", func() {
-		It("AC-3.3: prints the cause before the rule count and does not report zero rule breaks", func() {
+	// A file the proposal's own analysis cannot read is one the derivation cannot read either, so nothing is proposed.
+	When("the analysis of the proposal would be incomplete", func() {
+		It("AC-3.3: names the cause and does not report zero rule breaks", func() {
 			repo := newShopRepo()
 			commitFile(repo, "internal/store/broken.go", "package store\n\nfunc {\n")
 
-			report := initFullJSON(repo)
 			text := initText(repo)
 
-			Expect(report.Verification.Complete).To(BeFalse())
-			Expect(report.Verification.Causes).NotTo(BeEmpty())
-			cause := strings.Index(text, "Incomplete: "+report.Verification.Causes[0])
-			Expect(cause).To(BeNumerically(">=", 0), "%s", text)
-			Expect(cause).To(BeNumerically("<", strings.Index(text, "Proposed: ")))
-			Expect(text).NotTo(ContainSubstring("Rule breaks at this commit: 0"))
+			Expect(text).To(ContainSubstring("internal/store/broken.go"))
+			Expect(text).NotTo(ContainSubstring("Proposed: "))
+			Expect(text).NotTo(ContainSubstring("Rule breaks at this commit"))
 		})
 	})
 
