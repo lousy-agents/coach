@@ -1,0 +1,14 @@
+diff --git a/src/stores/eventFolder.ts b/src/stores/eventFolder.ts
+index 5fc4b01..7c9a4f0 100644
+--- a/src/stores/eventFolder.ts
++++ b/src/stores/eventFolder.ts
+@@ -17,7 +17,6 @@ export async function namesIn(folder: string): Promise<string[] | null> {
+ // makeFolder makes a new folder. When two people set up the same event at once, it fails for the second.
+ export async function makeFolder(folder: string): Promise<void> {
+-  await mkdir(folder).catch((error: NodeJS.ErrnoException) => {
+-    throw error.code === "EEXIST" ? new Error(`${folder} is being set up by someone else`) : error;
+-  });
++  if ((await namesIn(folder)) !== null) throw new Error(`${folder} is being set up by someone else`);
++  await mkdir(folder, { recursive: true });
+ }
+ 

@@ -1,0 +1,138 @@
+diff --git a/src/model/totals.test.ts b/src/model/totals.test.ts
+new file mode 100644
+index 0000000..c474f2a
+--- /dev/null
++++ b/src/model/totals.test.ts
+@@ -0,0 +1,20 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { toKilogram, totals } from "./totals.ts";
++
++test("the same goods are added up, and the ships are named once", () => {
++  const coffee = (tonnes: number) => ({ code: "0901.21", goods: "coffee", tonnes });
++  const lists = [
++    { ship: "Aurora", items: [coffee(1.5), { code: "0805.10", goods: "oranges", tonnes: 3 }, coffee(1)] },
++    { ship: "Borealis", items: [coffee(2)] },
++  ];
++
++  assert.deepEqual(totals(lists), [
++    { code: "0805.10", goods: "oranges", tonnes: 3, ships: ["Aurora"] },
++    { code: "0901.21", goods: "coffee", tonnes: 4.5, ships: ["Aurora", "Borealis"] },
++  ]);
++});
++
++test("a sum has no crumbs", () => {
++  assert.equal(toKilogram(0.1 + 0.2), 0.3);
++});
+diff --git a/src/model/totals.ts b/src/model/totals.ts
+new file mode 100644
+index 0000000..58d6c3a
+--- /dev/null
++++ b/src/model/totals.ts
+@@ -0,0 +1,24 @@
++import type { CargoList, Item } from "./cargo.ts";
++
++// toKilogram takes away what adding fractions leaves behind the third decimal.
++export function toKilogram(tonnes: number): number {
++  return Math.round(tonnes * 1000) / 1000;
++}
++
++export interface Total extends Item {
++  ships: string[];
++}
++
++// totals adds up the same goods of all lists, in the order of their codes. The goods are called what the first list calls them.
++export function totals(lists: readonly CargoList[]): Total[] {
++  const byCode = new Map<string, Total>();
++  for (const { ship, items } of lists) {
++    for (const item of items) {
++      const total = byCode.get(item.code) ?? { ...item, tonnes: 0, ships: [] };
++      total.tonnes += item.tonnes;
++      if (!total.ships.includes(ship)) total.ships.push(ship);
++      byCode.set(item.code, total);
++    }
++  }
++  return [...byCode.values()].sort((a, b) => (a.code < b.code ? -1 : 1));
++}
+diff --git a/src/stores/inbox.test.ts b/src/stores/inbox.test.ts
+new file mode 100644
+index 0000000..c0d629c
+--- /dev/null
++++ b/src/stores/inbox.test.ts
+@@ -0,0 +1,27 @@
++import assert from "node:assert/strict";
++import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { arrivals, setAside } from "./inbox.ts";
++
++test("lists come in the order of their names, and other files are passed over", async () => {
++  const folder = await mkdtemp(join(tmpdir(), "inbox-"));
++  for (const ship of ["b", "a"]) await writeFile(join(folder, `${ship}.json`), JSON.stringify({ ship, items: [] }));
++  await writeFile(join(folder, "notes.txt"), "");
++
++  assert.deepEqual((await arrivals(folder)).map(({ list }) => list.ship), ["a", "b"]);
++});
++
++test("files are set aside, and none of them when a name is taken", async () => {
++  const folder = await mkdtemp(join(tmpdir(), "inbox-"));
++  const path = join(folder, "a.json");
++  await writeFile(path, "first");
++  await setAside([path]);
++  for (const name of ["0.json", "a.json"]) await writeFile(join(folder, name), "second");
++
++  await assert.rejects(setAside([join(folder, "0.json"), path]), /exist/i);
++
++  assert.deepEqual([await readdir(folder), await readdir(join(folder, "merged"))], [["0.json", "a.json", "merged"], ["a.json"]]);
++  assert.equal(await readFile(join(folder, "merged/a.json"), "utf8"), "first");
++});
+diff --git a/src/stores/inbox.ts b/src/stores/inbox.ts
+new file mode 100644
+index 0000000..37abbce
+--- /dev/null
++++ b/src/stores/inbox.ts
+@@ -0,0 +1,43 @@
++import { link, mkdir, readdir, readFile, unlink } from "node:fs/promises";
++import { basename, dirname, join } from "node:path";
++import { type CargoList, parseCargoList } from "../model/cargo.ts";
++
++export interface Arrival {
++  readonly path: string;
++  readonly list: CargoList;
++}
++
++async function arrival(path: string): Promise<Arrival> {
++  return { path, list: parseCargoList(await readFile(path, "utf8")) };
++}
++
++// arrivals gives the cargo lists in the folder, in the order of their file names.
++export async function arrivals(folder: string): Promise<Arrival[]> {
++  const files = (await readdir(folder)).filter((file) => file.endsWith(".json")).sort();
++  const found: Arrival[] = [];
++  for (const file of files) {
++    try {
++      found.push(await arrival(join(folder, file)));
++    } catch (error) {
++      throw new Error(`${file}: ${error instanceof Error ? error.message : error}`, { cause: error });
++    }
++  }
++  return found;
++}
++
++// setAside moves files to the folder `merged` beside them, all or none. A file that is there already is not replaced.
++export async function setAside(paths: readonly string[]): Promise<void> {
++  const moved: string[] = [];
++  try {
++    for (const path of paths) {
++      const target = join(dirname(path), "merged", basename(path));
++      await mkdir(dirname(target), { recursive: true });
++      await link(path, target);
++      moved.push(target);
++    }
++  } catch (error) {
++    for (const target of moved) await unlink(target);
++    throw error;
++  }
++  for (const path of paths) await unlink(path);
++}

@@ -1,0 +1,11 @@
+diff --git a/src/model/fill.ts b/src/model/fill.ts
+index 537eb8c..527108c 100644
+--- a/src/model/fill.ts
++++ b/src/model/fill.ts
+@@ -15,5 +15,5 @@ export function fillText(text: string, values: Values): Filled<string> {
+     if (escaped !== undefined) return escaped;
+     const found = Object.hasOwn(values, name) ? values[name] : undefined;
+-    if (found === undefined) {
++    if (!found) {
+       missing.push(name);
+       return whole;

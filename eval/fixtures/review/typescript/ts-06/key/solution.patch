@@ -1,0 +1,39 @@
+diff --git a/src/commands/main.ts b/src/commands/main.ts
+index 612a522..79e0dac 100644
+--- a/src/commands/main.ts
++++ b/src/commands/main.ts
+@@ -1,3 +1,4 @@
+ import { sync } from "../services/sync.ts";
++import { outcome } from "./words.ts";
+ 
+ const [command, folder, ...extra] = process.argv.slice(2);
+@@ -8,5 +9,5 @@ if (command !== "sync" || folder === undefined || extra.length > 0) {
+ } else {
+   await sync(folder).then(
+-    (lines) => lines.forEach((line) => console.log(line)),
++    (added) => console.log(outcome(added)),
+     (error: Error) => {
+       console.error(`quartermaster: ${error.message}`);
+diff --git a/src/services/sync.ts b/src/services/sync.ts
+index 1f7ade6..47e41a1 100644
+--- a/src/services/sync.ts
++++ b/src/services/sync.ts
+@@ -1,8 +1,12 @@
+-import { join } from "node:path";
+-import { fromToolVersions } from "../model/tool.ts";
+-import { readText } from "../stores/texts.ts";
++import { missingFrom, parseKit, withTools } from "../model/kit.ts";
++import type { Tool } from "../model/tool.ts";
++import { readKitText, saveKit } from "../stores/kitFile.ts";
++import { detectTools } from "../stores/projectFiles.ts";
+ 
+-export async function sync(folder: string): Promise<string[]> {
+-  const tools = fromToolVersions(await readText(join(folder, ".tool-versions")));
+-  return tools.map(({ name, version }) => `${name} ${version}`);
++// sync adds the tools of the project to its kit, and gives those that it added.
++export async function sync(folder: string): Promise<Tool[]> {
++  const kit = parseKit(await readKitText(folder));
++  const missing = missingFrom(kit, await detectTools(folder));
++  if (missing.length > 0) await saveKit(folder, withTools(kit, missing));
++  return missing;
+ }

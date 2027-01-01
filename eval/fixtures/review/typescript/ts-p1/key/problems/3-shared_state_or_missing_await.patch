@@ -1,0 +1,10 @@
+diff --git a/src/services/history.ts b/src/services/history.ts
+index 7d52425..b27fb43 100644
+--- a/src/services/history.ts
++++ b/src/services/history.ts
+@@ -7,4 +7,4 @@ export type Append = (path: string, line: string) => Promise<void>;
+ export async function recordSummary(path: string, summary: Summary, at: Date, append: Append = appendLine): Promise<void> {
+   const boxes = Object.values(summary.actions).reduce((sum, count) => sum + count, 0);
+-  await append(path, `${at.toISOString()}\t${summary.name}\t${boxes}`);
++  append(path, `${at.toISOString()}\t${summary.name}\t${boxes}`);
+ }

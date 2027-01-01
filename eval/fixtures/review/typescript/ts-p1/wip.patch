@@ -1,0 +1,154 @@
+diff --git a/src/commands/planTitle.test.ts b/src/commands/planTitle.test.ts
+new file mode 100644
+index 0000000..67c3d4f
+--- /dev/null
++++ b/src/commands/planTitle.test.ts
+@@ -0,0 +1,13 @@
++import assert from "node:assert/strict";
++import { mkdtemp, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { planTitle } from "./planTitle.ts";
++
++test("the title names the plan and counts its boxes", async () => {
++  const path = join(await mkdtemp(join(tmpdir(), "boxwise-")), "plan.json");
++  await writeFile(path, JSON.stringify({ name: "Elm", boxes: [{ id: "b1", room: "hall", action: "move", items: 1 }] }));
++
++  assert.equal(await planTitle(path), "Elm (1 box)");
++});
+diff --git a/src/commands/planTitle.ts b/src/commands/planTitle.ts
+new file mode 100644
+index 0000000..9202854
+--- /dev/null
++++ b/src/commands/planTitle.ts
+@@ -0,0 +1,8 @@
++import { loadPlan } from "../services/plans.ts";
++
++// planTitle is the heading above everything that is printed about a plan.
++export async function planTitle(path: string): Promise<string> {
++  const plan = await loadPlan(path);
++  const boxes = plan.boxes.length === 1 ? "1 box" : `${plan.boxes.length} boxes`;
++  return `${plan.name} (${boxes})`;
++}
+diff --git a/src/services/history.test.ts b/src/services/history.test.ts
+new file mode 100644
+index 0000000..f0aa16e
+--- /dev/null
++++ b/src/services/history.test.ts
+@@ -0,0 +1,14 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { recordSummary } from "./history.ts";
++
++test("a summary becomes one line with the time, the name and the number of boxes", async () => {
++  const lines: string[] = [];
++  const summary = { name: "Elm", actions: { move: 2, store: 1, donate: 0, leave: 0 }, rooms: [] };
++
++  await recordSummary("history.tsv", summary, new Date("2026-03-01T10:00:00Z"), async (_path, line) => {
++    lines.push(line);
++  });
++
++  assert.deepEqual(lines, ["2026-03-01T10:00:00.000Z\tElm\t3"]);
++});
+diff --git a/src/services/history.ts b/src/services/history.ts
+new file mode 100644
+index 0000000..7d52425
+--- /dev/null
++++ b/src/services/history.ts
+@@ -0,0 +1,10 @@
++import { appendLine } from "../stores/historyFile.ts";
++import type { Summary } from "./summary.ts";
++
++export type Append = (path: string, line: string) => Promise<void>;
++
++// recordSummary adds one line about the summary to the history file.
++export async function recordSummary(path: string, summary: Summary, at: Date, append: Append = appendLine): Promise<void> {
++  const boxes = Object.values(summary.actions).reduce((sum, count) => sum + count, 0);
++  await append(path, `${at.toISOString()}\t${summary.name}\t${boxes}`);
++}
+diff --git a/src/services/summary.test.ts b/src/services/summary.test.ts
+new file mode 100644
+index 0000000..a43cb1d
+--- /dev/null
++++ b/src/services/summary.test.ts
+@@ -0,0 +1,15 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Box } from "../model/plan.ts";
++import { summarise } from "./summary.ts";
++
++const box = (id: string, room: string, action: Box["action"], items: number): Box => ({ id, room, action, items });
++
++test("boxes are counted by action, and rooms by what leaves the house", () => {
++  const plan = { name: "Elm", boxes: [box("1", "hall", "move", 2), box("2", "attic", "donate", 9), box("3", "hall", "leave", 5)] };
++
++  const summary = summarise(plan);
++
++  assert.deepEqual(summary.actions, { move: 1, store: 0, donate: 1, leave: 1 });
++  assert.deepEqual(summary.rooms, [{ room: "attic", boxes: 1, items: 9 }, { room: "hall", boxes: 1, items: 2 }]);
++});
+diff --git a/src/services/summary.ts b/src/services/summary.ts
+new file mode 100644
+index 0000000..120dfd0
+--- /dev/null
++++ b/src/services/summary.ts
+@@ -0,0 +1,30 @@
++import type { Action, Plan } from "../model/plan.ts";
++
++export interface RoomTotal {
++  readonly room: string;
++  readonly boxes: number;
++  readonly items: number;
++}
++
++export interface Summary {
++  readonly name: string;
++  readonly actions: Readonly<Record<Action, number>>;
++  readonly rooms: readonly RoomTotal[];
++}
++
++export function summarise(plan: Plan): Summary {
++  const actions = { move: 0, store: 0, donate: 0, leave: 0 };
++  const totals = new Map<string, RoomTotal>();
++  for (const box of plan.boxes) {
++    actions[box.action] += 1;
++    if (box.action === "leave") continue;
++    const total = totals.get(box.room) ?? { room: box.room, boxes: 0, items: 0 };
++    totals.set(box.room, { room: box.room, boxes: total.boxes + 1, items: total.items + box.items });
++  }
++  return { name: plan.name, actions, rooms: fullestFirst([...totals.values()]) };
++}
++
++// fullestFirst orders rooms by items, then by name.
++export function fullestFirst(rooms: RoomTotal[]): RoomTotal[] {
++  return rooms.toSorted((a, b) => b.items - a.items || (a.room < b.room ? -1 : 1));
++}
+diff --git a/src/stores/historyFile.ts b/src/stores/historyFile.ts
+new file mode 100644
+index 0000000..02c008e
+--- /dev/null
++++ b/src/stores/historyFile.ts
+@@ -0,0 +1,22 @@
++import { open } from "node:fs/promises";
++
++export interface AppendHandle {
++  appendFile(text: string): Promise<void>;
++  sync(): Promise<void>;
++  close(): Promise<void>;
++}
++
++export type OpenForAppend = (path: string) => Promise<AppendHandle>;
++
++const openFile: OpenForAppend = (path) => open(path, "a");
++
++// appendLine returns once the line is on disk.
++export async function appendLine(path: string, line: string, openForAppend: OpenForAppend = openFile): Promise<void> {
++  const file = await openForAppend(path);
++  try {
++    await file.appendFile(`${line}\n`);
++    await file.sync();
++  } finally {
++    await file.close();
++  }
++}

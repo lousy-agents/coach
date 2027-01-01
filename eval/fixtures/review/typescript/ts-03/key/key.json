@@ -1,0 +1,86 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/commands/notices.ts",
+          "symbol": "notices",
+          "start_line": 5,
+          "end_line": 12
+        },
+        {
+          "kind": "import",
+          "path": "src/commands/notices.ts",
+          "symbol": "../stores/folderList.ts",
+          "start_line": 2,
+          "end_line": 2
+        }
+      ],
+      "patch": "problems/1-forbidden_import.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/walk.ts",
+          "symbol": "joinWalks",
+          "start_line": 10,
+          "end_line": 18
+        }
+      ],
+      "patch": "problems/2-parameter_mutation.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "missing_validation_or_permission",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/skipList.ts",
+          "symbol": "parseSkipList",
+          "start_line": 4,
+          "end_line": 10
+        }
+      ],
+      "patch": "problems/3-missing_validation_or_permission.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "unreleased_resource",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/folderList.ts",
+          "symbol": "firstEntries",
+          "start_line": 23,
+          "end_line": 32
+        }
+      ],
+      "patch": "problems/4-unreleased_resource.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}

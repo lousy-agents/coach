@@ -1,0 +1,21 @@
+diff --git a/src/model/fill.ts b/src/model/fill.ts
+index 537eb8c..dcca1ed 100644
+--- a/src/model/fill.ts
++++ b/src/model/fill.ts
+@@ -31,7 +31,6 @@ function fillList(items: Node[], values: Values): Filled<Node[]> {
+ export class NameError extends Error {}
+ 
+-// checkedName refuses a property name that is taken or that would change the object itself.
+-function checkedName(name: string, taken: ReadonlySet<string>): string {
+-  if (taken.has(name)) throw new NameError(`two properties are called "${name}" once they are filled in`);
++// checkedName refuses a property name that would change the object itself.
++function checkedName(name: string): string {
+   if (name === "__proto__") throw new NameError(`a property cannot be called "${name}"`);
+   return name;
+@@ -48,5 +47,5 @@ export function fillNode(node: Node, values: Values): Filled<Node> {
+     const filledName = fillText(name, values);
+     const filledItem = fillNode(item, values);
+-    properties.set(checkedName(filledName.value, new Set(properties.keys())), filledItem.value);
++    properties.set(checkedName(filledName.value), filledItem.value);
+     missing.push(...filledName.missing, ...filledItem.missing);
+   }

@@ -1,0 +1,12 @@
+diff --git a/src/services/mapLimit.ts b/src/services/mapLimit.ts
+index 37ab1e2..a7e570e 100644
+--- a/src/services/mapLimit.ts
++++ b/src/services/mapLimit.ts
+@@ -15,6 +15,5 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, call: (
+     }
+   };
+-  const workers = await Promise.allSettled(Array.from({ length: limit }, work));
+-  for (const worker of workers) if (worker.status === "rejected") throw worker.reason;
++  await Promise.allSettled(Array.from({ length: limit }, work));
+   return results;
+ }

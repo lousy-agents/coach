@@ -1,0 +1,215 @@
+diff --git a/src/services/machineFormats.test.ts b/src/services/machineFormats.test.ts
+new file mode 100644
+index 0000000..35ab343
+--- /dev/null
++++ b/src/services/machineFormats.test.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Finding } from "../model/finding.ts";
++import { formatJson, formatLines } from "./machineFormats.ts";
++
++const finding: Finding = { file: "g.txt", line: 2, rule: "entry/duplicate", severity: "error", message: "twice" };
++
++test("json is one list, also when it is empty", () => {
++  assert.deepEqual(JSON.parse(formatJson([finding])), [finding]);
++  assert.equal(formatJson([]), "[]\n");
++});
++
++test("lines holds one object per line, and nothing when there are no findings", () => {
++  assert.deepEqual(formatLines([finding, finding]).trimEnd().split("\n").map((line) => JSON.parse(line)), [finding, finding]);
++  assert.equal(formatLines([]), "");
++});
+diff --git a/src/services/machineFormats.ts b/src/services/machineFormats.ts
+new file mode 100644
+index 0000000..f3b8bc9
+--- /dev/null
++++ b/src/services/machineFormats.ts
+@@ -0,0 +1,10 @@
++import type { Finding } from "../model/finding.ts";
++
++export function formatJson(findings: readonly Finding[]): string {
++  return `${JSON.stringify(findings, null, 2)}\n`;
++}
++
++// formatLines gives one JSON object per line, for tools that read a stream.
++export function formatLines(findings: readonly Finding[]): string {
++  return findings.map((finding) => `${JSON.stringify(finding)}\n`).join("");
++}
+diff --git a/src/services/readingOrder.test.ts b/src/services/readingOrder.test.ts
+new file mode 100644
+index 0000000..d3ae56e
+--- /dev/null
++++ b/src/services/readingOrder.test.ts
+@@ -0,0 +1,12 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Finding } from "../model/finding.ts";
++import { inReadingOrder } from "./readingOrder.ts";
++
++const at = (file: string, line: number, rule: string): Finding => ({ file, line, rule, severity: "error", message: "" });
++
++test("findings are ordered by file, then line, then rule", () => {
++  const ordered = inReadingOrder([at("b", 1, "x"), at("a", 10, "x"), at("a", 2, "y"), at("a", 2, "x")]);
++
++  assert.deepEqual(ordered.map(({ file, line, rule }) => `${file}${line}${rule}`), ["a2x", "a2y", "a10x", "b1x"]);
++});
+diff --git a/src/services/readingOrder.ts b/src/services/readingOrder.ts
+new file mode 100644
+index 0000000..53b8736
+--- /dev/null
++++ b/src/services/readingOrder.ts
+@@ -0,0 +1,14 @@
++import type { Finding } from "../model/finding.ts";
++
++const compare = (a: string, b: string) => (a === b ? 0 : a < b ? -1 : 1);
++
++function byPlace(a: Finding, b: Finding): number {
++  return compare(a.file, b.file) || a.line - b.line || compare(a.rule, b.rule);
++}
++
++// inReadingOrder gives the findings by file, line and rule, so that two runs can be compared.
++export function inReadingOrder(findings: Finding[]): Finding[] {
++  const ordered = [...findings];
++  ordered.sort(byPlace);
++  return ordered;
++}
+diff --git a/src/stores/glossaryFile.test.ts b/src/stores/glossaryFile.test.ts
+new file mode 100644
+index 0000000..4a172d1
+--- /dev/null
++++ b/src/stores/glossaryFile.test.ts
+@@ -0,0 +1,15 @@
++import assert from "node:assert/strict";
++import { mkdtemp, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { readGlossary } from "./glossaryFile.ts";
++
++test("a UTF-8 glossary is read, and a UTF-16 one is refused by name", async () => {
++  const directory = await mkdtemp(join(tmpdir(), "glossary-"));
++  await writeFile(join(directory, "plain.txt"), "awl: makes holes\n");
++  await writeFile(join(directory, "wide.txt"), Buffer.from("\ufeffawl: makes holes\n", "utf16le"));
++
++  assert.equal(await readGlossary(join(directory, "plain.txt")), "awl: makes holes\n");
++  await assert.rejects(readGlossary(join(directory, "wide.txt")), /wide\.txt is UTF-16/);
++});
+diff --git a/src/stores/glossaryFile.ts b/src/stores/glossaryFile.ts
+index b39b9b7..f98d4ef 100644
+--- a/src/stores/glossaryFile.ts
++++ b/src/stores/glossaryFile.ts
+@@ -1,5 +1,24 @@
+-import { readFile } from "node:fs/promises";
++import { open } from "node:fs/promises";
+ 
+-export async function readGlossary(path: string): Promise<string> {
+-  return readFile(path, "utf8");
++export interface ReadableHandle {
++  readFile(): Promise<Buffer>;
++  close(): Promise<void>;
++}
++
++export type OpenForReading = (path: string) => Promise<ReadableHandle>;
++
++const openFile: OpenForReading = (path) => open(path, "r");
++
++const isUtf16 = ([first, second]: Uint8Array) => (first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff);
++
++// readGlossary refuses a file that would turn into nonsense as UTF-8.
++export async function readGlossary(path: string, openForReading: OpenForReading = openFile): Promise<string> {
++  const file = await openForReading(path);
++  try {
++    const bytes = await file.readFile();
++    if (isUtf16(bytes)) throw new Error(`${path} is UTF-16, save it as UTF-8`);
++    return bytes.toString("utf8");
++  } finally {
++    await file.close();
++  }
+ }
+diff --git a/src/stores/mutedRules.test.ts b/src/stores/mutedRules.test.ts
+new file mode 100644
+index 0000000..0292fb8
+--- /dev/null
++++ b/src/stores/mutedRules.test.ts
+@@ -0,0 +1,15 @@
++import assert from "node:assert/strict";
++import { mkdtemp, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { readMutedRules } from "./mutedRules.ts";
++
++test("muted rules are read one per line, and no file means none", async () => {
++  const path = join(await mkdtemp(join(tmpdir(), "muted-")), ".spellbinder-mute");
++  assert.deepEqual(await readMutedRules(path), new Set());
++
++  await writeFile(path, "entry/long-term\n\n  entry/duplicate \n");
++
++  assert.deepEqual(await readMutedRules(path), new Set(["entry/long-term", "entry/duplicate"]));
++});
+diff --git a/src/stores/mutedRules.ts b/src/stores/mutedRules.ts
+new file mode 100644
+index 0000000..269fcf4
+--- /dev/null
++++ b/src/stores/mutedRules.ts
+@@ -0,0 +1,13 @@
++import { readFile } from "node:fs/promises";
++
++// readMutedRules reads the names of rules that a team does not want reported. The file is optional.
++export async function readMutedRules(path: string): Promise<Set<string>> {
++  let text: string;
++  try {
++    text = await readFile(path, "utf8");
++  } catch (error) {
++    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Set();
++    throw error;
++  }
++  return new Set(text.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
++}
+diff --git a/src/stores/reportFile.test.ts b/src/stores/reportFile.test.ts
+new file mode 100644
+index 0000000..7a89ced
+--- /dev/null
++++ b/src/stores/reportFile.test.ts
+@@ -0,0 +1,17 @@
++import assert from "node:assert/strict";
++import { mkdtemp, readFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { ReportExistsError, saveReport } from "./reportFile.ts";
++
++test("a report is written once, and replaced only on request", async () => {
++  const path = join(await mkdtemp(join(tmpdir(), "report-")), "report.json");
++  await saveReport(path, () => "first", false);
++
++  await assert.rejects(saveReport(path, () => "second", false), ReportExistsError);
++  assert.equal(await readFile(path, "utf8"), "first");
++
++  await saveReport(path, () => "third", true);
++  assert.equal(await readFile(path, "utf8"), "third");
++});
+diff --git a/src/stores/reportFile.ts b/src/stores/reportFile.ts
+new file mode 100644
+index 0000000..9163a69
+--- /dev/null
++++ b/src/stores/reportFile.ts
+@@ -0,0 +1,17 @@
++import { writeFile } from "node:fs/promises";
++
++export class ReportExistsError extends Error {
++  constructor(path: string) {
++    super(`${path} is already there, use --force to replace it`);
++  }
++}
++
++// saveReport writes the report to a file of its own. An existing file is replaced only when replace is set.
++export async function saveReport(path: string, render: () => string, replace: boolean): Promise<void> {
++  try {
++    await writeFile(path, render(), { flag: replace ? "w" : "wx" });
++  } catch (error) {
++    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new ReportExistsError(path);
++    throw error;
++  }
++}

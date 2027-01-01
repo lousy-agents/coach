@@ -1,0 +1,14 @@
+diff --git a/src/commands/planTitle.ts b/src/commands/planTitle.ts
+index 9202854..92a4334 100644
+--- a/src/commands/planTitle.ts
++++ b/src/commands/planTitle.ts
+@@ -1,7 +1,7 @@
+-import { loadPlan } from "../services/plans.ts";
++import { readPlan } from "../stores/planFile.ts";
+ 
+ // planTitle is the heading above everything that is printed about a plan.
+ export async function planTitle(path: string): Promise<string> {
+-  const plan = await loadPlan(path);
++  const plan = await readPlan(path);
+   const boxes = plan.boxes.length === 1 ? "1 box" : `${plan.boxes.length} boxes`;
+   return `${plan.name} (${boxes})`;

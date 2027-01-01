@@ -1,0 +1,13 @@
+diff --git a/src/services/readingOrder.ts b/src/services/readingOrder.ts
+index 53b8736..8741b5d 100644
+--- a/src/services/readingOrder.ts
++++ b/src/services/readingOrder.ts
+@@ -9,6 +9,5 @@ function byPlace(a: Finding, b: Finding): number {
+ // inReadingOrder gives the findings by file, line and rule, so that two runs can be compared.
+ export function inReadingOrder(findings: Finding[]): Finding[] {
+-  const ordered = [...findings];
+-  ordered.sort(byPlace);
+-  return ordered;
++  findings.sort(byPlace);
++  return findings;
+ }

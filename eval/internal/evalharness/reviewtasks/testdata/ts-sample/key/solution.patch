@@ -1,0 +1,13 @@
+diff --git a/src/api/api.ts b/src/api/api.ts
+index 0b91ace..e14c255 100644
+--- a/src/api/api.ts
++++ b/src/api/api.ts
+@@ -1,3 +1,7 @@
++import { label } from "../service/label.ts";
++import { find } from "../service/service.ts";
++
+ export async function show(id: string): Promise<string> {
+-  return "";
++  const parcel = await find(id);
++  return label(parcel.id, parcel.weight);
+ }

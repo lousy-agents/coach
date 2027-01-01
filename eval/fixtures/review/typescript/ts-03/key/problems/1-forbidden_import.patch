@@ -1,0 +1,26 @@
+diff --git a/src/commands/notices.ts b/src/commands/notices.ts
+index 46c4da2..798c38d 100644
+--- a/src/commands/notices.ts
++++ b/src/commands/notices.ts
+@@ -1,4 +1,4 @@
+ import type { Walk } from "../model/walk.ts";
+-import { defaultLimit } from "../services/limits.ts";
++import { MOST_ENTRIES } from "../stores/folderList.ts";
+ 
+ // notices says in words why a result can be missing notes.
+@@ -6,5 +6,5 @@ export function notices(walk: Walk, limit: number): string[] {
+   const lines = walk.unreadable.map((path) => `could not read ${path}`);
+   if (walk.stopped) {
+-    const advice = limit < defaultLimit ? `raise --max-entries, up to ${defaultLimit}` : "name a smaller folder or use --skip";
++    const advice = limit < MOST_ENTRIES ? `raise --max-entries, up to ${MOST_ENTRIES}` : "name a smaller folder or use --skip";
+     lines.push(`stopped after ${limit} entries: ${advice}`);
+   }
+diff --git a/src/services/limits.ts b/src/services/limits.ts
+deleted file mode 100644
+index 0e1fdbe..0000000
+--- a/src/services/limits.ts
++++ /dev/null
+@@ -1,3 +0,0 @@
+-import { MOST_ENTRIES } from "../stores/folderList.ts";
+-
+-export const defaultLimit = MOST_ENTRIES;

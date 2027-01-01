@@ -1,0 +1,23 @@
+diff --git a/src/stores/turn.ts b/src/stores/turn.ts
+index aded6f4..5f3c15e 100644
+--- a/src/stores/turn.ts
++++ b/src/stores/turn.ts
+@@ -1,3 +1,4 @@
+-import { open, rm } from "node:fs/promises";
++import { existsSync } from "node:fs";
++import { rm, writeFile } from "node:fs/promises";
+ import { join } from "node:path";
+ 
+@@ -5,10 +6,9 @@ import { join } from "node:path";
+ export async function inTurn<T>(folder: string, work: () => Promise<T>): Promise<T> {
+   const marker = join(folder, ".checking");
+-  const handle = await open(marker, "wx").catch((error: NodeJS.ErrnoException) => {
+-    if (error.code === "EEXIST") throw new Error(`another check is running, or ${marker} was left behind`);
++  if (existsSync(marker)) throw new Error(`another check is running, or ${marker} was left behind`);
++  await writeFile(marker, "").catch((error: NodeJS.ErrnoException) => {
+     throw error.code === "ENOENT" ? error : new Error(`${marker} cannot be made, and a check needs it`, { cause: error });
+   });
+   try {
+-    await handle.close();
+     return await work();
+   } finally {

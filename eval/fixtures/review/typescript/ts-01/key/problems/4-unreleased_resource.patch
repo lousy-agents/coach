@@ -1,0 +1,19 @@
+diff --git a/src/stores/glossaryFile.ts b/src/stores/glossaryFile.ts
+index f98d4ef..7330429 100644
+--- a/src/stores/glossaryFile.ts
++++ b/src/stores/glossaryFile.ts
+@@ -15,10 +15,7 @@ const isUtf16 = ([first, second]: Uint8Array) => (first === 0xff && second === 0
+ export async function readGlossary(path: string, openForReading: OpenForReading = openFile): Promise<string> {
+   const file = await openForReading(path);
+-  try {
+-    const bytes = await file.readFile();
+-    if (isUtf16(bytes)) throw new Error(`${path} is UTF-16, save it as UTF-8`);
+-    return bytes.toString("utf8");
+-  } finally {
+-    await file.close();
+-  }
++  const bytes = await file.readFile();
++  if (isUtf16(bytes)) throw new Error(`${path} is UTF-16, save it as UTF-8`);
++  await file.close();
++  return bytes.toString("utf8");
+ }

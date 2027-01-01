@@ -70,11 +70,9 @@ One **block** is all the arms of one task. Every arm after an author session con
 | `none` | A, B | S0, an author session without a hook | Nothing. The baseline | 1 |
 | `blind` | A, B | copy of S0 | A fresh agent reviews; the author session gets its findings and acts on them | 2 |
 | `coach_hook` | A | S1, an author session with Coach's documented hook live | Nothing more: the hook runs when the author stops, and the author acts on it | 1 |
-| `coach_hook_then_blind` | A | copy of S1 | Then as `blind` | 2 |
 | `coach_tool` | B | copy of S0 | The author agent is told to review its uncommitted changes with Coach, list the problems, and act on them | 1 |
-| `coach_tool_then_blind` | B | copy of `coach_tool` | Then as `blind` | 2 |
 
-That is nine runs. In B the author's work is held constant because it is the same work. In A the hook has to be live to be tested as documented, so S0 and S1 are separate sessions of the same task, and the planted problems carry the comparison. `none` and `blind` serve both A and B in a language, so those experiments are not independent of each other.
+That is five runs. **A run is one agent process, here and in the owner's permission:** the blind arm is two runs, so the permission's caps for a run hold for each of its processes, and both count toward its number of runs. Two arms that add a blind review after Coach were designed and then left out, to fit the time and the usage limit. So the study does not say what both together would give. In B the author's work is held constant because it is the same work. In A the hook has to be live to be tested as documented, so S0 and S1 are separate sessions of the same task, and the planted problems carry the comparison. `none` and `blind` serve both A and B in a language, so those experiments are not independent of each other.
 
 **One request, so one turn.** The hook costs something at the end of every turn, and a blind review usually runs once. The report gives the hook's cost per turn, and the number of turns after which it costs more than one blind review. It does not assume a session length.
 
@@ -120,8 +118,8 @@ Coach was built on its own repository and tuned against it, and the catalog's pr
 - In Go, one task in three comes from a project that the owner does not maintain and that is not in the catalog. Every Go result is shown for the two sources apart. TypeScript has no such check. When their estimates point in opposite directions, the label is inconclusive, and the reason is printed.
 - The catalog leaves out changes made because Coach reported something, and changes to Coach's own rules and fixtures. Shapes are chosen by how common they are, never by what Coach detects.
 - The synthetic Go tasks all follow shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
-- Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards, by code, in functions drawn by seed.
-- Strength is drawn by seed too. A complexity problem is a random distance over the limit that the repository states, not just past the point where Coach fires. A problem keeps its class and stays in the count whether or not Coach would report it.
+- Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards. The plan was to have code do it in functions drawn by a seed. For lack of time they were written by hand, in functions chosen by hand, by an author who knew the problem classes.
+- Strength was to be drawn by a seed too, and was not. A problem keeps its class and stays in the count whether or not Coach would report it.
 - No one runs Coach on a study task until every trial is finished, and no task is dropped because of what a reviewer said about it.
 
 **Four planted problems per task:** two inside and two outside, of different classes, never two in one function. A task with too few separate functions carries one of each, and the report counts those. A task without problems gets the same places written correctly, so that a new function does not mark the others. That gives up to 40 problems per language.
@@ -138,7 +136,7 @@ A planted problem counts only when code proves it is there and proves it is gone
 
 | Where | Class | Languages | Proof |
 | --- | --- | --- | --- |
-| Inside | Forbidden layer import | Go, TS | The rule in the repository, and the in-house layer check |
+| Inside | Forbidden layer import | Go, TS | The rule in the repository. Go: the in-house layer check. TypeScript: a test that looks for the import in the planted file, because the layer check refuses any file with a regular expression |
 | Inside | Skipped required layer | Go, HTTP handler programs | The rule in the repository, and the in-house bypass check |
 | Inside | Cognitive complexity over the stated limit | Go | The limit in the repository, and gocognit |
 | Inside | A parameter changed behind the caller's back | Go, TS | A hidden test that reads the argument after the call |
@@ -175,7 +173,10 @@ Before a task is used, each proof must pass without the problem and fail with it
 - **The prompt cache** lifetime is pinned to one hour, the arms of a block run back to back, and the gap since the parent's last call is recorded.
 - **Speed and parallel trials.** Coach uses the local processor and a reviewer mostly waits for a server, so running trials side by side slows Coach only. The study uses the highest parallelism at which a scan takes at most 10% longer than alone.
 - **Problems left** in the final tree are reported beside the gap rate, because naming a problem is not fixing it. If the two point in opposite directions, the gap label is inconclusive.
-- **Also reported:** request completed and nothing broken, by hidden tests; each `_then_blind` arm against `blind`; and the share of inside problems at which the two methods would miss equally many.
+- **When a proof cannot answer, the problem is unknown, not gone.** That is so when the function now takes other arguments (`signature_changed` in TypeScript, `proof_broken` in Go, where the test no longer compiles) and when the code under test ends the process (`proof_broken`). The report shows these per arm with their reasons. A task with one has no number of problems left, which can leave a label without a verdict. It does not touch the missed share.
+- **The labelling is only partly blind.** Coach's name becomes "the tool" and its rule names become "[rule]" before the two labellers see a finding. Its place and its typical sentences can still give the arm away. A finding that a record repeats is drawn and counted once.
+- **Grading refuses** answer keys that differ from the protocol's hash, records made under another protocol, and images not named by digest.
+- **Also reported:** request completed, by hidden tests, and nothing broken, by the task's own tests. Two Go tasks (`go-02`, `go-03`) leave out old test files that the request itself makes out of date, so there "nothing broken" rests on fewer tests. Neither is part of a label. The share of inside problems at which the two methods would miss equally many is given too.
 
 ### Matching findings to problems
 
@@ -208,7 +209,7 @@ Read on 2026-12-31:
 | Number | Value | How it compares |
 | --- | --- | --- |
 | Tasks per language | 12 | Far fewer than any benchmark above. SWE-bench Verified Mini and Martian use 50 |
-| Planted problems per language | 40, four in each of ten tasks | Martian has 3.5 a change, and Qodo 5.8 |
+| Planted problems | 36 in Go and 40 in TypeScript, in ten tasks each | Martian has 3.5 a change, and Qodo 5.8 |
 | Runs of each arm | 1 on every task | As SWE-bench Verified Mini does for most agents |
 | Repeats | None | Artificial Analysis runs three, Terminal-Bench five. Noise between runs is not measured |
 | Intervals | Student's t on one paired difference per task | CR-Bench-v2 resamples tasks 1,000 times. With ten tasks that gave intervals up to 20 times as wide, so it is not used here |
@@ -234,8 +235,10 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 ## 9. Running it
 
 - **Pilot:** one task per language that is never used again. It checks every arm and measures tokens, minutes and parallelism. After it only the number of tasks, the parallelism, the caps and harness faults may change.
-- **Order:** blocks are shuffled by the protocol's seed, and arms are shuffled within a block as far as their parents allow. The number of tasks is fixed, and nobody looks at results by arm before the last block.
-- **Resuming:** a finished block is never run again. A block stopped by a harness fault, the network or a usage limit starts again from its beginning, at most twice. One that never finishes is reported as failed and not replaced.
+- **Order:** blocks alternate between the languages, each language's shuffled by the protocol's seed, and arms are shuffled within a block as far as their parents allow. Stopping early therefore leaves whole blocks of both. The number of tasks is fixed, and nobody looks at results by arm before the last block.
+- **Resuming:** a finished block is never run again. A block stopped by a harness fault, the network or a usage limit starts again from its beginning, at most five times, and lets other blocks go first. After trouble with Anthropic, the network, the login or the plan's limit, all blocks pause for 1, 5, 15, then 30 minutes. After another fault they pause for 1, 2, then 5 minutes, and not at all while only one task has it. A try that the runner stops itself, at 18:30 or on the owner's word, is listed and not counted. A block that never finishes is reported as failed and not replaced.
+- **Agents may not commit.** `git commit`, `git -C . commit` and `git -c x=y commit` are denied in every arm; other ways were not checked. Coach looks at uncommitted changes only, so a commit would hide the change from Coach alone.
+- **Caps hold for each agent process, which is what this study calls a run.** The blind arm has two, one that reviews and one that acts on the review, and the tool arm has one that does both. So the blind arm has more room. The report lists by arm how often a cap was reached.
 - **A method's own failure is a result, not a fault.** A review that reaches its cap, writes no findings list or crashes, Coach included, is not run again. Problems it did not report are gaps. Its time and tokens count as measured. When the token count was lost, the task is left out of the token claim and listed. The report lists every failure by arm and cause.
 - **Pinned by hash:** Coach `v0.18.0` (commit `9a40f8a9`), the hook script in its `docs/cli-codesignal.md`, TypeScript 7.0.2, the CLI, the model and effort, the images, the detectors, the generator and every prompt. If a newer Coach is out when the pilot starts, the pin moves to it once. Coach is not fixed during the study.
 - **A silent failure is a failure.** A review that ends normally without a findings list, and a session in which the hook did not run, count with their problems as missed. The time and tokens of a hook that did not run are unknown and never zero.
@@ -252,7 +255,7 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 1. The protocol's SHA-256 and commit are posted as a comment on the final pull request before the first confirmatory trial. GitHub sets the time, and `refs/pull/<n>/head` keeps the commit after a squash. The comment also gives the hash of the task set and of the answer keys.
 2. Every raw record holds the protocol's hash and the trial's start time. The runner refuses to start when the file's hash differs.
 3. The analysis fails if a confirmatory trial started before the comment, or if the comment was edited after the first one.
-4. When the last run ends, and before anything is graded, the hash of the raw records, failed blocks included, is posted to the same pull request. The analysis refuses other records, and a comment written before the last run ended.
+4. When the last run ends, and before anything is graded, the hash of the raw records, failed blocks included, and the hash of the runner's list of tries are posted to the same pull request. The analysis refuses other records, and a comment written before the last run ended.
 
 This is evidence and not proof. The trial times come from Coach's own team, and nobody outside can rule out trials that were never recorded. The second hash shows only that records did not change after it.
 
@@ -282,7 +285,7 @@ Everything needed to run it again is published with the report: the tasks, the a
 **Published tasks can leak into later models.** SWE-bench and every other public set has this problem, and it cannot be removed, only limited:
 
 - The tasks sit on the study's public branch while the runs are made. The agents cannot reach it: their containers have no network beyond Anthropic, and web search and fetch are switched off. Their models were trained before the tasks existed.
-- Every answer key carries a marker string that a model maker can filter on. That does not stop someone who ignores it.
+- The folder with the answer keys has a README with a marker string that a model maker can filter on. That does not stop someone who ignores it.
 - The commit chooser is published. With a date range after a new model's training cutoff it gives **real commits which that model has not seen**. That is the recommended way to test a model released after the tasks.
 - The planting code and the program generator are published too. A new seed gives new instances, but a model may have learned the patterns of the published ones. The report says so.
 - The report states the publication date. A result on the published tasks from a model trained after it should not be compared with ours.
@@ -310,7 +313,8 @@ One script regenerates every number and table in the report from the published r
 | Synthetic programs are small, so a scan takes about 3 s; on this repository it took 49 to 81 s on a busy machine | Coach | Real commits; scan time reported against repository size |
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |
-| Coach's documented gaps are not planted | Coach | Not measured, for size. The report lists everything that Coach documents that it does not detect |
+| The TypeScript problems may be easy for a reviewer | Nobody, but it hides a Coach win | Before the tasks were fixed, an agent that reviewed their quality without the key found 40 of the 44 problems of the first version. This is not study data, and no result cites it. If the study's blind reviewer does as well, little room is left for Coach to do better. No weight, count or label rule was changed for it |
+| Coach's rules cover only some shapes of a problem | Blind review, on problems called inside | The task authors did not read the rules' documentation, so a planted problem can fall into a documented gap. It still counts as inside, because "inside" is about the kind. The report says which ones do |
 | `required_layer` is left out where Coach could never pass | Coach | Reported among the places where Coach loses |
 | Every arm starts with a warm build cache | Coach | Cold scan time printed beside the speed label |
 | Trials side by side may slow a scan by up to 10% | Blind review | Stated beside the speed label |

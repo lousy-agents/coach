@@ -1,0 +1,10 @@
+diff --git a/src/services/summary.ts b/src/services/summary.ts
+index 120dfd0..cbe5f17 100644
+--- a/src/services/summary.ts
++++ b/src/services/summary.ts
+@@ -27,4 +27,4 @@ export function summarise(plan: Plan): Summary {
+ // fullestFirst orders rooms by items, then by name.
+ export function fullestFirst(rooms: RoomTotal[]): RoomTotal[] {
+-  return rooms.toSorted((a, b) => b.items - a.items || (a.room < b.room ? -1 : 1));
++  return rooms.sort((a, b) => b.items - a.items || (a.room < b.room ? -1 : 1));
+ }

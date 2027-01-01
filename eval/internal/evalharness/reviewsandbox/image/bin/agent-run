@@ -1,0 +1,11 @@
+#!/bin/sh
+# agent-run <claude arguments>: the first line of standard input is the login token and the rest is the prompt.
+cd /work/repo || exit 1
+IFS= read -r CLAUDE_CODE_OAUTH_TOKEN
+export CLAUDE_CODE_OAUTH_TOKEN
+env -u CLAUDE_CODE_OAUTH_TOKEN watch-findings </dev/null >/dev/null 2>&1 &
+watcher=$!
+claude "$@"
+code=$?
+kill "$watcher" 2>/dev/null
+exit $code

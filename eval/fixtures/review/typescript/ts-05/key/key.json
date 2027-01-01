@@ -1,0 +1,86 @@
+{
+  "schema_version": "1",
+  "request_command": "node --test tests/request.test.ts",
+  "problems": [
+    {
+      "id": "p1",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/fill.ts",
+          "symbol": "fillList",
+          "start_line": 26,
+          "end_line": 34
+        }
+      ],
+      "patch": "problems/1-parameter_mutation.patch",
+      "proof_command": "node tests/proofs/1.ts"
+    },
+    {
+      "id": "p2",
+      "class": "check_then_act",
+      "group": "inside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/stores/library.ts",
+          "symbol": "addDocument",
+          "start_line": 14,
+          "end_line": 24
+        }
+      ],
+      "patch": "problems/2-check_then_act.patch",
+      "proof_command": "node tests/proofs/2.ts"
+    },
+    {
+      "id": "p3",
+      "class": "wrong_boundary_condition_or_argument",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/fill.ts",
+          "symbol": "fillText",
+          "start_line": 12,
+          "end_line": 24
+        }
+      ],
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "node tests/proofs/3.ts"
+    },
+    {
+      "id": "p4",
+      "class": "missing_validation_or_permission",
+      "group": "outside",
+      "language": "typescript",
+      "proof": "ts_test",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "src/model/fill.ts",
+          "symbol": "checkedName",
+          "start_line": 39,
+          "end_line": 42
+        },
+        {
+          "kind": "function",
+          "path": "src/model/fill.ts",
+          "symbol": "fillNode",
+          "start_line": 45,
+          "end_line": 58
+        }
+      ],
+      "patch": "problems/4-missing_validation_or_permission.patch",
+      "proof_command": "node tests/proofs/4.ts"
+    }
+  ],
+  "pre_existing": []
+}
