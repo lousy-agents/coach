@@ -17,7 +17,8 @@ git clone https://github.com/lousy-agents/coach
 cd coach
 go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
 /tmp/coach-eval review-analysis \
-  --records eval/review-study/records \
+  --records eval/review-study/records/confirmatory \
+  --tries eval/review-study/records/confirmatory-blocks.json \
   --protocol eval/protocol/coach-vs-blind-review.json \
   --posted eval/review-study/posted.json \
   --raw-posted eval/review-study/raw-posted.json \
@@ -25,12 +26,13 @@ go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
 diff /tmp/analysis.json eval/review-study/analysis.json && echo "same numbers"
 ```
 
-Two files repeat what GitHub shows, so compare them with the comments themselves. `posted.json` has the address, the times and the fingerprint of the comment that announced the plan. `raw-posted.json` has the same for the comment with the fingerprint of the raw records, written when the last run had ended. `/tmp/coach-eval review-raw-hash --records eval/review-study/records` prints that fingerprint.
+Two files repeat what GitHub shows, so compare them with the comments themselves. `posted.json` has the address, the times and the fingerprint of the comment that announced the plan. `raw-posted.json` has the same for the comment with the fingerprint of the raw records, written when the last run had ended. `/tmp/coach-eval review-raw-hash --records eval/review-study/records/confirmatory` prints that fingerprint.
 
 The command refuses to print anything if:
 
 - a run started before the plan's fingerprint was posted;
 - a record changed after it was graded;
+- the records are not the ones in the runner's list of tries, or a block was tried more often than the plan allows;
 - the versions under test are not the ones in the plan;
 - the plan states other rules than the ones this program follows.
 
