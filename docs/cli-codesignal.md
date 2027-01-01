@@ -449,13 +449,26 @@ A Go project scan reads within fixed limits, applied to each revision on its own
 | --- | --- | --- | --- |
 | Module files | 5,000 files and 50 MiB | `go.mod` and `go.work` | `project_root_incomplete` |
 | Walk | 500,000 | every file and directory that module discovery visits | `project_root_incomplete` |
-| Go sources | 5,000 files and 50 MiB | `.go` files of the modules under the policy's `roots` | `project_file_budget_exceeded` |
+| Go sources | 20,000 files and 100 MiB | `.go` files of the modules under the policy's `roots` | `project_file_budget_exceeded` |
 
 Any other file, whatever its number, counts only against the walk. `testdata`, `vendor` and dot directories are not visited.
 
 The diagnostic's message names the limit that stopped the scan, its value, and either the count or that there are more than the value. Module discovery walks the whole repository whatever `roots` says, so narrowing `roots` never clears `project_root_incomplete`. At a Go source limit, the message suggests narrowing `roots` only when the policy sets no `required_layer` and one module directory, as the only root, leaves a module out and fits; the modules outside the roots are then not analysed. In every other case no setting or command raises the limit. File-local results are not affected.
 
 No working-set (memory) limit is enforced: `project_coverage.budgets.working_set_bytes` reads `0`.
+
+#### Sizing a Go project scan
+
+The limits say how much a scan reads, not that every search over it finishes inside its deadline. The `required_layer` bypass search is not promised to finish on a large repository. The figures below come from one machine (4 vCPUs, 15 GiB, Go 1.27.5), generated modules, an empty Go build cache and `--base --scope all`. Wall time covers both revisions, and memory is the peak summed resident set of `coach` and the `go` processes it starts. Your code and hardware will differ.
+
+| Go files | MiB | `required_layer` | Wall time | Peak memory | Result |
+| --- | --- | --- | --- | --- | --- |
+| 5,000 | 25 | not set | 6 s | 0.13 GB | complete |
+| 10,000 | 50 | not set | 11 s | 0.25 GB | complete |
+| 19,900 | 99 | not set | 21 s | 0.42 GB | complete |
+| 5,000 | 25 | set | 70 s | 2.9 GB | complete |
+| 10,000 | 50 | set | 128 s | 5.6 GB | incomplete, deadline |
+| 19,900 | 99 | set | 145 s | 5.8 GB | incomplete, deadline |
 
 ### Warming the Go build cache before a scan with `--fail-on-incomplete-coverage`
 
