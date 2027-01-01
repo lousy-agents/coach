@@ -354,11 +354,13 @@ var _ = Describe("An unattended run", func() {
 	})
 
 	It("ends at once when Anthropic refuses the login (R24)", func() {
-		s.work = func(context.Context, reviewrun.Settings, reviewrun.Block, func(reviewrun.Limits)) error {
+		calls := 0
+		s.runner.RunBlock = func(context.Context, reviewrun.Settings, reviewrun.Block, func(reviewrun.Limits), reviewhost.Keep) error {
+			calls++
 			return &reviewrun.Broken{Step: "author", Reason: "harness_error", Cause: reviewrun.ErrLogin}
 		}
 		Expect(s.runner.Start(context.Background())).To(MatchError(reviewrun.ErrLogin))
-		Expect(s.started).To(HaveLen(1))
+		Expect(calls).To(Equal(1))
 		Expect(s.published("status.json")).To(ContainSubstring("login_refused"))
 	})
 
@@ -523,6 +525,65 @@ var _ = Describe("An outage in the night", func() {
 		Expect(ended).To(BeClosed())
 	})
 
+	It("is not what three bad tasks look like: the good ones do not wait for them (R29)", func() {
+		s.freezeOnce(nil)
+		var finished time.Time
+		s.work = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits)) error {
+			if settings.Phase == "confirmatory" && block.Task.Language == "go" {
+				return broken("harness_error")
+			}
+			finished = s.now()
+			return nil
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(finished.Sub(noon.Add(-6 * time.Hour))).To(BeNumerically("<", 30*time.Minute))
+		for _, block := range s.listing("confirmatory").Blocks {
+			Expect(block.Status).To(Equal(map[bool]string{true: "failed", false: "finished"}[strings.HasPrefix(block.BlockID, "go")]))
+		}
+		Expect(s.clock).To(BeTemporally("<", noon), "the labels do not wait for hours either")
+	})
+
+	It("in which the login is refused is waited out from the first answer on, before any block finished (R29)", func() {
+		s.runner.PilotOnly = true
+		refused := 0
+		s.work = func(context.Context, reviewrun.Settings, reviewrun.Block, func(reviewrun.Limits)) error {
+			if refused++; refused <= 2 {
+				return &reviewrun.Broken{Step: "blind", Reason: "harness_error", Cause: reviewrun.ErrLogin}
+			}
+			return nil
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed(), "the author session's record shows that the login works")
+	})
+
+	It("does not hold the runner beyond the last start (R29)", func() {
+		s.onSleep = func(n int) {
+			if n == 1 {
+				s.freeze(nil)
+				s.clock = noon.Add(5*time.Hour + 40*time.Minute)
+				outage(3*time.Hour, errors.New("the API failed with status 529"))
+			}
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.published("status.json")).To(ContainSubstring("last_start"))
+		Expect(s.clock).To(BeTemporally("<", noon.Add(8*time.Hour)), "the labelling has an end too")
+	})
+
+	It("that killed the runner leaves tries without an outcome, which count, and the blocks go on (R29)", func() {
+		s.runner.PilotOnly = true
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		path := filepath.Join(s.home, "state", "state.json")
+		data, err := os.ReadFile(path)
+		Expect(err).NotTo(HaveOccurred())
+		var state map[string]any
+		Expect(json.Unmarshal(data, &state)).To(Succeed())
+		try := state["blocks"].(map[string]any)["pilot"].(map[string]any)["go-p1"].([]any)[0].(map[string]any)
+		try["outcome"], try["ended_at"] = "", nil
+		Expect(os.WriteFile(path, s.encode(state), 0o600)).To(Succeed())
+		s.started = nil
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.started).To(Equal([]string{"pilot/go-p1.2"}))
+	})
+
 	It("or an owner who stops and starts the runner uses up no try of a block (R29)", func() {
 		s.runner.PilotOnly = true
 		for range 8 {
@@ -589,6 +650,16 @@ var _ = Describe("The owner's totals", func() {
 		s.runner.Permission.Caps.TokensTotal = 3*s.runner.Permission.Caps.TokensPerRun + 100
 		Expect(s.runner.Start(context.Background())).To(MatchError(ContainSubstring("tokens")))
 		Expect(s.started).To(HaveLen(1))
+	})
+
+	It("wait for a running block that will give tokens back, and do not end the phase (R24)", func() {
+		s := newStudy()
+		s.draft["parallel_runs"] = 2
+		s.runner.Draft, s.runner.PilotOnly = s.parse(), true
+		s.runner.Permission.Caps.TokensTotal = 4 * s.runner.Permission.Caps.TokensPerRun
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.started).To(HaveLen(2))
+		Expect(s.most).To(Equal(1))
 	})
 
 	It("still count what an earlier run used that --fresh put aside (R24)", func() {

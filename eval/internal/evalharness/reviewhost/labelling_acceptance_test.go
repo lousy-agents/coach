@@ -147,6 +147,20 @@ var _ = Describe("The labelling after the last confirmatory run", func() {
 		Expect(s.published("labelling/1.1.held.json")).To(ContainSubstring("private_term"))
 	})
 
+	It("counts the tokens of a call that failed (R24)", func() {
+		label := s.runner.Label
+		failed := false
+		s.runner.Label = func(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (reviewrun.Answer, error) {
+			if !failed {
+				failed = true
+				return reviewrun.Answer{Tokens: 77}, broken("token_cap")
+			}
+			return label(ctx, settings, prompt, limits)
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(s.published("labelling-blocks.json")).To(ContainSubstring(`"tokens": 77`))
+	})
+
 	It("counts an answer that was written just before a crash (R43)", func() {
 		label := s.runner.Label
 		s.runner.Label = func(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (reviewrun.Answer, error) {

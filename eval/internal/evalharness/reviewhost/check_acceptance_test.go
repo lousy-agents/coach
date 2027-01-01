@@ -213,6 +213,9 @@ var _ = Describe("The check before the owner leaves", func() {
 			c.host.StaysAwake = func(context.Context) error { return errors.New("it runs on its battery") }
 		}, "battery"),
 		Entry("too little disk", func(c *computer) { c.host.FreeDiskGiB = func(context.Context) (int, error) { return 5, nil } }, "GiB"),
+		Entry("totals that cannot hold the whole plan", func(c *computer) {
+			c.checkout.commit("small", map[string]string{permissionFile: permissionRecord(func(p map[string]any) { p["caps"].(map[string]any)["trials"] = 15 })})
+		}, "trials"),
 		Entry("no open final pull request", func(c *computer) { c.pulls = `[]` }, "pull request"),
 		Entry("a wrong clock", func(c *computer) {
 			c.host.ClockSkew = func(context.Context) (time.Duration, error) { return 5 * time.Minute, nil }
