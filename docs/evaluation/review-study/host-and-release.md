@@ -45,13 +45,23 @@ The runs share one account's usage limit with everything else that the account d
 - **When it runs out,** the runner stops starting runs, waits until the time the CLI gives for the reset, or 30 minutes when it gives none, and tries again. The block that was cut off starts again from its beginning. Waiting does not use up one of its five restarts; being cut off does. Pauses between restarts grow to 30 minutes, and other blocks go first. A fault that has nothing to do with Anthropic, the network, the login or the plan pauses for 5 minutes at most.
 - **Nothing is lost:** finished blocks are pushed as they finish, and they are never run again.
 - **No other credit:** it never goes on with paid usage credits.
-- **The pilot sets the size.** After it, tasks are cut until the expected time, with one wait for a reset added, ends by 16:30 UTC. Fewer than five tasks in a language give no verdict, so six is the smallest size worth starting.
+- **The pilot sets the size, by a rule.** Each language gets floor(minutes × parallel runs ÷ (2 × pilot minutes)) tasks, at most 12, from the front of its seeded order. *Pilot minutes* is the mean length of the two pilot blocks. *Minutes* is the smaller of the time from the freeze to 17:00 UTC and the permitted run hours that are left, less 30 minutes for labelling. That leaves an hour for one wait for a reset before 18:00. Nothing that a run found has a part in it. Fewer than five tasks in a language give no verdict, so below six no confirmatory run starts, and the report is the one without a model.
+
+Tasks per language by this rule, with two runs at a time and a cap of ten run hours. It assumes that the protocol is frozen 45 minutes after the pilot block time has passed. How long a block takes is not known before the pilot. 100 minutes is the most that its five runs may use.
+
+| The owner's start (UTC) | 25 min a block | 35 min | 50 min | 75 min | 100 min |
+| --- | --- | --- | --- | --- | --- |
+| 05:00 | 12 | 12 | 10 | 6 | none |
+| 07:00 | 12 | 12 | 10 | 6 | none |
+| 09:00 | 12 | 11 | 7 | none | none |
+| 11:00 | 11 | 8 | none | none | none |
+
 
 | Time (UTC, 1 January 2027) | What |
 | --- | --- |
-| 07:00 to 08:00 | Pilot, at most until 11:00 |
-| 09:00 | Protocol frozen and posted. At the latest 12:00 |
-| 16:30 | Runs planned to end |
+| 07:00 to 08:00 | Pilot, started at 11:00 at the latest |
+| 09:00 | Protocol frozen and posted. After a late start, as long as the rule above still gives six tasks |
+| 17:00 | Runs planned to end, at the latest |
 | 18:00 | No new block starts |
 | 18:30 | Open runs are stopped and their blocks reported as unfinished. Labelling starts |
 | 19:00 | Grading and analysis. A labelling agent starts by now at the latest, and ends by 19:30. Without labels the analysis goes on, and gives no verdict on the missed share |

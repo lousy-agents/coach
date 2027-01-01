@@ -11,7 +11,7 @@
   ],
   "method": [
     "Problems were planted by hand, and each has a test or an independent check that fails with the problem and passes without it. No proof uses Coach or an AI model. The people and agents who wrote the programs did not read Coach's rules first.",
-    "A problem counts as found when Coach reports something at its function or line. The first time is a scan with empty caches, and the second is the same scan again. A flag on the correct version of a program counts as false, unless an independent tool finds the same there."
+    "A problem counts as found when Coach reports something at its function or line. The first time is a scan with empty caches, and the second is the same scan again. A flag on the correct version of a program counts as false, unless an independent tool had reported something at the same place, whatever kind of problem. Those are listed as well."
   ],
   "limits": [
     "Few tasks, and all problems of one kind were planted by the same author. The shares say how the rules did on these programs, not how often they help in real work.",

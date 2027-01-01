@@ -255,7 +255,7 @@ If fewer tasks finish than planned, the report covers the finished ones and says
 1. The protocol's SHA-256 and commit are posted as a comment on the final pull request before the first confirmatory trial. GitHub sets the time, and `refs/pull/<n>/head` keeps the commit after a squash. The comment also gives the hash of the task set and of the answer keys.
 2. Every raw record holds the protocol's hash and the trial's start time. The runner refuses to start when the file's hash differs.
 3. The analysis fails if a confirmatory trial started before the comment, or if the comment was edited after the first one.
-4. When the last run ends, and before anything is graded, the hash of the raw records, failed blocks included, is posted to the same pull request. The analysis refuses other records, and a comment written before the last run ended.
+4. When the last run ends, and before anything is graded, the hash of the raw records, failed blocks included, and the hash of the runner's list of tries are posted to the same pull request. The analysis refuses other records, and a comment written before the last run ended.
 
 This is evidence and not proof. The trial times come from Coach's own team, and nobody outside can rule out trials that were never recorded. The second hash shows only that records did not change after it.
 
