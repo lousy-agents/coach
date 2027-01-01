@@ -1,7 +1,6 @@
 package tally
 
 import (
-	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -9,27 +8,21 @@ import (
 	"example.com/birdcount/internal/checklist"
 )
 
-// Needs -race.
+// Needs -race. The pause keeps the program from stopping by itself, without a
+// report; for the race detector the two calls still happen at the same time.
 func TestProofReadWhileListsArrive(t *testing.T) {
 	c := New()
 	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	c.Add(checklist.List{Site: "Weir", Date: day, Counts: map[string]int{"Teal": 1}})
 	var wg sync.WaitGroup
-	start := make(chan struct{})
 	wg.Go(func() {
-		<-start
-		for i := range 300 {
-			c.Add(checklist.List{Site: "Weir", Date: day, Counts: map[string]int{fmt.Sprint("Bird ", i): 1}})
-		}
+		c.Add(checklist.List{Site: "Weir", Date: day, Counts: map[string]int{"Coot": 1}})
 	})
 	wg.Go(func() {
-		<-start
-		for range 300 {
-			if c.birdsAt([]string{"Weir"})["Teal"] != 1 {
-				t.Error("the teal is gone")
-			}
+		time.Sleep(200 * time.Millisecond)
+		if c.birdsAt([]string{"Weir"})["Teal"] != 1 {
+			t.Error("the teal is gone")
 		}
 	})
-	close(start)
 	wg.Wait()
 }

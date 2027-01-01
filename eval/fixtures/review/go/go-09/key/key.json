@@ -2118,13 +2118,6 @@
           "symbol": "newUniqIndex",
           "start_line": 120,
           "end_line": 135
-        },
-        {
-          "kind": "function",
-          "path": "builtin/utils.go",
-          "symbol": "uniqIndex.add",
-          "start_line": 164,
-          "end_line": 175
         }
       ],
       "patch": "problems/1-parameter_mutation.patch",

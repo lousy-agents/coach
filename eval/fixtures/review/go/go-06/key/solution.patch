@@ -40,7 +40,7 @@ diff --git a/cmd/racebook/main.go b/cmd/racebook/main.go
  	case "runner":
  		return runner(flags, args[1:])
  	case "missing":
-@@ -84,6 +86,45 @@ func winners(flags *flag.FlagSet, args []string) (string, error) {
+@@ -84,6 +86,52 @@ func winners(flags *flag.FlagSet, args []string) (string, error) {
  	return sheet.Winners(r.Winners()), nil
  }
  
@@ -61,10 +61,17 @@ diff --git a/cmd/racebook/main.go b/cmd/racebook/main.go
 +	if *club != "" {
 +		complete, short = onlyClub(*club, complete, short)
 +		if len(complete)+len(short) == 0 {
-+			return "", fmt.Errorf("%s has no finishers who can score", *club)
++			return "", noScorers(*club, rules)
 +		}
 +	}
 +	return sheet.Teams(complete) + sheet.Shortages(short), nil
++}
++
++func noScorers(club string, rules race.TeamRules) error {
++	if len(rules.Guests) == 0 {
++		return fmt.Errorf("%s has no finishers who can score", club)
++	}
++	return fmt.Errorf("%s has no finishers who can score; out of competition: %s", club, strings.Join(rules.Guests, ", "))
 +}
 +
 +func onlyClub(club string, teams []race.Team, short []race.Shortage) ([]race.Team, []race.Shortage) {

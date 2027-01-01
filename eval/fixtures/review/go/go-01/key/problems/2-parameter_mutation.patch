@@ -1,33 +1,25 @@
 diff --git a/internal/library/stocktake.go b/internal/library/stocktake.go
 --- a/internal/library/stocktake.go
 +++ b/internal/library/stocktake.go
-@@ -70,20 +70,18 @@ func (s Stocktake) Totals() (missing, extra int) {
- // Correct sets the copies of each piece that differs to those on the shelf plus
- // those that are lent. It changes either all of them or none.
- func (l *Library) Correct(s Stocktake) error {
--	copies := make(map[int]int, len(s.Differences))
--	for _, d := range s.Differences {
--		i := l.index(d.Piece.ID)
--		if i < 0 {
--			return fmt.Errorf("%w: %s", ErrUnknownPiece, d.Piece.ID)
-+	for i := range s.Differences {
-+		p := &s.Differences[i].Piece
-+		if l.index(p.ID) < 0 {
-+			return fmt.Errorf("%w: %s", ErrUnknownPiece, p.ID)
- 		}
--		n := d.Counted + l.Lent(d.Piece.ID)
--		if n > MaxCopies {
--			return fmt.Errorf("%s would have %d copies, more than %d", d.Piece.ID, n, MaxCopies)
-+		p.Copies = s.Differences[i].Counted + l.Lent(p.ID)
-+		if p.Copies > MaxCopies {
-+			return fmt.Errorf("%s would have %d copies, more than %d", p.ID, p.Copies, MaxCopies)
- 		}
--		copies[i] = n
+@@ -30,14 +30,18 @@ func (l *Library) Compare(counts []Count
+ 		return Stocktake{}, err
  	}
--	for i, n := range copies {
--		l.Pieces[i].Copies = n
-+	for _, d := range s.Differences {
-+		l.Pieces[l.index(d.Piece.ID)].Copies = d.Piece.Copies
+ 	s := Stocktake{Counted: len(sums)}
+-	for _, p := range l.Pieces {
++	shelf := l.Pieces
++	for i := range shelf {
++		shelf[i].Copies -= l.Lent(shelf[i].ID)
++	}
++	for _, p := range shelf {
+ 		counted, ok := sums[p.ID]
+ 		if !ok {
+ 			s.NotCounted = append(s.NotCounted, p)
+ 			continue
+ 		}
+-		if expected := p.Copies - l.Lent(p.ID); counted != expected {
+-			s.Differences = append(s.Differences, Difference{Piece: p, Expected: expected, Counted: counted})
++		if counted != p.Copies {
++			s.Differences = append(s.Differences, Difference{Piece: p, Expected: p.Copies, Counted: counted})
+ 		}
  	}
- 	return nil
- }
+ 	return s, nil

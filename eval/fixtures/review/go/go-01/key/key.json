@@ -14,8 +14,8 @@
           "kind": "function",
           "path": "internal/storage/backup.go",
           "symbol": "File.Backup",
-          "start_line": 19,
-          "end_line": 61
+          "start_line": 18,
+          "end_line": 53
         }
       ],
       "patch": "problems/1-cognitive_complexity.patch",
@@ -32,9 +32,9 @@
         {
           "kind": "function",
           "path": "internal/library/stocktake.go",
-          "symbol": "Library.Correct",
-          "start_line": 72,
-          "end_line": 87
+          "symbol": "Library.Compare",
+          "start_line": 27,
+          "end_line": 48
         }
       ],
       "patch": "problems/2-parameter_mutation.patch",

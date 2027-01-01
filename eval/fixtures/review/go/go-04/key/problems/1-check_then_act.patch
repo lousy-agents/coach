@@ -1,7 +1,7 @@
 diff --git a/internal/journal/journal.go b/internal/journal/journal.go
 --- a/internal/journal/journal.go
 +++ b/internal/journal/journal.go
-@@ -20,6 +20,7 @@ const (
+@@ -20,6 +20,7 @@
  	eventsFile  = "journal.jsonl"
  	lockFile    = "journal.lock"
  	patience    = 5 * time.Second
@@ -9,18 +9,28 @@ diff --git a/internal/journal/journal.go b/internal/journal/journal.go
  )
  
  // Folder is the folder of a studio.
-@@ -120,6 +121,14 @@ func (f *Folder) lock() error {
+@@ -115,13 +116,23 @@ func (f *Folder) write(line []byte) (err
+ 
+ func (f *Folder) lock() error {
+ 	deadline := time.Now().Add(patience)
++	// A program that crashed leaves its lock behind.
++	info, err := f.root.Stat(lockFile)
++	crashed := err == nil && time.Since(info.ModTime()) > abandoned
+ 	for {
+ 		err := f.root.Mkdir(lockFile, 0o700)
  		if !errors.Is(err, fs.ErrExist) {
  			return err
  		}
-+		// A program that crashed leaves its lock behind.
-+		info, err := f.root.Stat(lockFile)
-+		if err == nil && time.Since(info.ModTime()) > abandoned {
+ 		if time.Now().After(deadline) {
+-			return fmt.Errorf("somebody else is writing; if not, delete %s", lockFile)
++			if !crashed {
++				return fmt.Errorf("somebody else is writing; if not, delete %s", lockFile)
++			}
 +			if err := f.root.Remove(lockFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
 +				return err
 +			}
++			crashed = false
 +			continue
-+		}
- 		if time.Now().After(deadline) {
- 			return fmt.Errorf("somebody else is writing; if not, delete %s", lockFile)
  		}
+ 		time.Sleep(20 * time.Millisecond)
+ 	}

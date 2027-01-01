@@ -204,7 +204,7 @@ diff --git a/internal/tally/trend.go b/internal/tally/trend.go
 new file mode 100644
 --- /dev/null
 +++ b/internal/tally/trend.go
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,125 @@
 +package tally
 +
 +import (
@@ -259,7 +259,8 @@ new file mode 100644
 +	before, after := older.birdsAt(sites), newer.birdsAt(sites)
 +	names := maps.Clone(before)
 +	maps.Copy(names, after)
-+	c := Comparison{Sites: len(sites), LeftOut: otherSites(older, newer, sites)}
++	c := Comparison{Sites: len(sites), LeftOut: slices.Concat(older.otherSites(sites), newer.otherSites(sites))}
++	slices.Sort(c.LeftOut)
 +	for name := range names {
 +		c.Trends = append(c.Trends, Trend{
 +			Name: name, Old: before[name], New: after[name],
@@ -286,17 +287,14 @@ new file mode 100644
 +	return common
 +}
 +
-+// otherSites returns the sites of both tallies that are not in common, in order.
-+func otherSites(a, b *Tally, common []string) []string {
++// otherSites returns the sites of the tally that are not in common.
++func (t *Tally) otherSites(common []string) []string {
 +	var others []string
-+	for _, t := range []*Tally{a, b} {
-+		for _, s := range t.Sites() {
-+			if !slices.Contains(common, s.Name) {
-+				others = append(others, s.Name)
-+			}
++	for _, s := range t.Sites() {
++		if !slices.Contains(common, s.Name) {
++			others = append(others, s.Name)
 +		}
 +	}
-+	slices.Sort(others)
 +	return others
 +}
 +

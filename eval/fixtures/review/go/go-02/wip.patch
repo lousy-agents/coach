@@ -135,6 +135,35 @@ new file mode 100644
 +	}
 +	return windows, nil
 +}
+diff --git a/internal/cli/cli.go b/internal/cli/cli.go
+--- a/internal/cli/cli.go
++++ b/internal/cli/cli.go
+@@ -2,6 +2,7 @@
+ package cli
+ 
+ import (
++	"errors"
+ 	"flag"
+ 	"fmt"
+ 	"io"
+@@ -10,6 +11,7 @@ import (
+ 
+ 	"example.com/tidebook/internal/almanac"
+ 	"example.com/tidebook/internal/render"
++	"example.com/tidebook/internal/tide"
+ )
+ 
+ // UsageError says what is wrong with the command line.
+@@ -63,6 +65,9 @@ func Run(args []string, out io.Writer) error {
+ 		return err
+ 	}
+ 	text, err := c.run(book, rest)
++	if errors.Is(err, tide.ErrNotCovered) {
++		return fmt.Errorf("%w; put a table for these days into %s", err, *tables)
++	}
+ 	if err != nil {
+ 		return err
+ 	}
 diff --git a/internal/render/passage.go b/internal/render/passage.go
 new file mode 100644
 --- /dev/null

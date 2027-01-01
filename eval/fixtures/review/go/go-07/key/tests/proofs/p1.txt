@@ -1,28 +1,26 @@
-package plan
+package food
 
 import (
-	"reflect"
 	"slices"
 	"testing"
-	"time"
-
-	"example.com/canteen/internal/food"
-	"example.com/canteen/internal/pantry"
 )
 
-func TestProofShoppingLeavesTheMealsAlone(t *testing.T) {
-	day := time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
-	meal := func(n int, title string, portions int64) Meal {
-		return Meal{Day: day.AddDate(0, 0, n), Portions: portions, Recipe: food.Recipe{Title: title, Serves: 1, Ingredients: []food.Ingredient{
-			{Name: "rice", Amount: food.Amount{Kind: food.Weight, Milli: 1000}},
-		}}}
+func TestProofTwoChildrenWithDifferentAllergies(t *testing.T) {
+	inDish := []string{"milk", "celery", "nuts"}
+	book := Book{"soup": {Title: "Soup", Serves: 1, Allergens: slices.Clone(inDish)}}
+	for _, c := range []struct {
+		allergens []string
+		want      bool
+	}{{[]string{"nuts"}, true}, {[]string{"eggs"}, false}, {[]string{"eggs", "milk"}, true}, {[]string{"celery"}, true}} {
+		asked := slices.Clone(c.allergens)
+		if got := book["soup"].ContainsAny(c.allergens); got != c.want {
+			t.Errorf("%v: %t, want %t", c.allergens, got, c.want)
+		}
+		if !slices.Equal(c.allergens, asked) {
+			t.Errorf("the allergens of the child were %v and are now %v", asked, c.allergens)
+		}
 	}
-	meals := []Meal{meal(0, "Soup", 10), meal(1, "Nuts", 0), meal(2, "Rice", 20)}
-	before := slices.Clone(meals)
-
-	Shopping(meals, pantry.NewStock(nil), pantry.Packs{})
-
-	if !reflect.DeepEqual(meals, before) {
-		t.Errorf("the meals of the caller were\n%+v\nand are now\n%+v", before, meals)
+	if got := book["soup"].Allergens; !slices.Equal(got, inDish) {
+		t.Errorf("the allergens in the dish were %v and are now %v", inDish, got)
 	}
 }

@@ -333,7 +333,7 @@ diff --git a/internal/storage/backup.go b/internal/storage/backup.go
 new file mode 100644
 --- /dev/null
 +++ b/internal/storage/backup.go
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,62 @@
 +package storage
 +
 +import (
@@ -356,38 +356,51 @@ new file mode 100644
 +	if err != nil {
 +		return "", err
 +	}
-+	name, err := f.backupName(day)
-+	if err != nil {
-+		return "", err
-+	}
-+	if err := writeFile(name, data); err != nil {
-+		return "", fmt.Errorf("backup: %w", err)
-+	}
-+	return name, nil
-+}
-+
-+// backupName returns the first name for a backup of that day that is free.
-+func (f *File) backupName(day library.Day) (string, error) {
-+	ext := filepath.Ext(f.path)
-+	base := fmt.Sprintf("%s-%s", strings.TrimSuffix(f.path, ext), day)
-+	name := base + ext
-+	for n := 2; n <= maxBackupsPerDay; n++ {
-+		_, err := os.Lstat(name)
-+		if errors.Is(err, fs.ErrNotExist) {
++	for n := 1; n <= maxBackupsPerDay; n++ {
++		name := f.backupName(day, n)
++		err := createFile(name, data)
++		if err == nil {
 +			return name, nil
 +		}
-+		if err != nil {
-+			return "", err
++		if !errors.Is(err, fs.ErrExist) {
++			return "", fmt.Errorf("backup: %w", err)
 +		}
-+		name = fmt.Sprintf("%s-%d%s", base, n, ext)
 +	}
 +	return "", fmt.Errorf("there are too many backups of %s already", day)
++}
++
++// backupName returns the name for the nth backup of a day.
++func (f *File) backupName(day library.Day, n int) string {
++	ext := filepath.Ext(f.path)
++	base := fmt.Sprintf("%s-%s", strings.TrimSuffix(f.path, ext), day)
++	if n == 1 {
++		return base + ext
++	}
++	return fmt.Sprintf("%s-%d%s", base, n, ext)
++}
++
++// createFile writes a new file. It fails if the file exists, and leaves no file
++// behind if it can't write all of it.
++func createFile(name string, data []byte) (err error) {
++	file, err := os.OpenFile(filepath.Clean(name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	if err != nil {
++		return err
++	}
++	defer func() {
++		if err = errors.Join(err, file.Close()); err != nil {
++			err = errors.Join(err, os.Remove(name))
++		}
++	}()
++	if _, err := file.Write(data); err != nil {
++		return err
++	}
++	return file.Sync()
 +}
 diff --git a/internal/storage/backup_test.go b/internal/storage/backup_test.go
 new file mode 100644
 --- /dev/null
 +++ b/internal/storage/backup_test.go
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,47 @@
 +package storage
 +
 +import (
@@ -414,5 +427,24 @@ new file mode 100644
 +		if got, err := os.ReadFile(name); err != nil || string(got) != string(content) {
 +			t.Errorf("%s contains %q, %v", name, got, err)
 +		}
++	}
++}
++
++func TestBackupsOfOneDay(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "lib.json")
++	if err := os.WriteFile(path, []byte("new"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	f := Open(path, 0)
++	for n := 1; n <= 99; n++ {
++		if _, err := f.Backup("2026-01-10"); err != nil {
++			t.Fatalf("backup %d: %v", n, err)
++		}
++	}
++	if name, err := f.Backup("2026-01-10"); err == nil {
++		t.Errorf("backup 100 is %s", name)
++	}
++	if _, err := f.Backup("2026-01-11"); err != nil {
++		t.Error(err)
 +	}
 +}

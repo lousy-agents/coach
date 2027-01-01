@@ -1,7 +1,7 @@
 diff --git a/internal/tally/trend.go b/internal/tally/trend.go
 --- a/internal/tally/trend.go
 +++ b/internal/tally/trend.go
-@@ -95,8 +95,6 @@ func otherSites(a, b *Tally, common []string) []string {
+@@ -93,8 +93,6 @@ func (t *Tally) otherSites(common []stri
  
  // birdsAt adds up the best counts at some sites for each species seen there.
  func (t *Tally) birdsAt(sites []string) map[string]int {

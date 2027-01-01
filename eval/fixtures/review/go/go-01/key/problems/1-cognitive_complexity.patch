@@ -1,79 +1,70 @@
 diff --git a/internal/storage/backup.go b/internal/storage/backup.go
 --- a/internal/storage/backup.go
 +++ b/internal/storage/backup.go
-@@ -3,6 +3,7 @@ package storage
- import (
- 	"errors"
- 	"fmt"
-+	"io"
- 	"io/fs"
- 	"os"
- 	"path/filepath"
-@@ -15,35 +16,46 @@ const maxBackupsPerDay = 99
- 
- // Backup copies the library file to a new file beside it that has the day in
- // its name, and returns that name.
--func (f *File) Backup(day library.Day) (string, error) {
--	data, err := os.ReadFile(f.path)
-+func (f *File) Backup(day library.Day) (_ string, err error) {
-+	src, err := os.Open(f.path)
+@@ -20,43 +20,34 @@ func (f *File) Backup(day library.Day) (
  	if err != nil {
  		return "", err
  	}
--	name, err := f.backupName(day)
--	if err != nil {
--		return "", err
--	}
--	if err := writeFile(name, data); err != nil {
--		return "", fmt.Errorf("backup: %w", err)
--	}
--	return name, nil
--}
-+	defer func() { err = errors.Join(err, src.Close()) }()
- 
--// backupName returns the first name for a backup of that day that is free.
--func (f *File) backupName(day library.Day) (string, error) {
- 	ext := filepath.Ext(f.path)
- 	base := fmt.Sprintf("%s-%s", strings.TrimSuffix(f.path, ext), day)
- 	name := base + ext
--	for n := 2; n <= maxBackupsPerDay; n++ {
--		_, err := os.Lstat(name)
--		if errors.Is(err, fs.ErrNotExist) {
--			return name, nil
-+	for n := 1; ; n++ {
-+		if n >= maxBackupsPerDay {
-+			return "", fmt.Errorf("there are too many backups of %s already", day)
-+		}
++	ext := filepath.Ext(f.path)
++	base := fmt.Sprintf("%s-%s", strings.TrimSuffix(f.path, ext), day)
+ 	for n := 1; n <= maxBackupsPerDay; n++ {
+-		name := f.backupName(day, n)
+-		err := createFile(name, data)
++		name := base + ext
 +		if n > 1 {
 +			name = fmt.Sprintf("%s-%d%s", base, n, ext)
 +		}
-+		if _, err := os.Lstat(name); err != nil {
-+			if !errors.Is(err, fs.ErrNotExist) {
-+				return "", err
++		file, err := os.OpenFile(filepath.Clean(name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++		if errors.Is(err, fs.ErrExist) {
++			continue
++		}
++		if err != nil {
++			return "", fmt.Errorf("backup: %w", err)
++		}
++		_, err = file.Write(data)
+ 		if err == nil {
+-			return name, nil
++			err = file.Sync()
+ 		}
+-		if !errors.Is(err, fs.ErrExist) {
++		if closing := file.Close(); closing != nil {
++			err = errors.Join(err, closing)
++		}
++		if err != nil {
++			if removing := os.Remove(name); removing != nil {
++				err = errors.Join(err, removing)
 +			}
-+			break
+ 			return "", fmt.Errorf("backup: %w", err)
  		}
--		if err != nil {
--			return "", err
-+	}
-+
-+	backup, err := os.CreateTemp(filepath.Dir(name), ".choirlib-*")
-+	if err != nil {
-+		return "", fmt.Errorf("backup: %w", err)
-+	}
-+	_, err = io.Copy(backup, src)
-+	if err == nil {
-+		err = backup.Sync()
-+	}
-+	if closing := backup.Close(); err == nil {
-+		err = closing
-+	}
-+	if err == nil {
-+		if err = os.Rename(backup.Name(), name); err == nil {
-+			return name, nil
- 		}
--		name = fmt.Sprintf("%s-%d%s", base, n, ext)
++		return name, nil
  	}
--	return "", fmt.Errorf("there are too many backups of %s already", day)
-+	return "", errors.Join(fmt.Errorf("backup: %w", err), os.Remove(backup.Name()))
+ 	return "", fmt.Errorf("there are too many backups of %s already", day)
  }
+-
+-// backupName returns the name for the nth backup of a day.
+-func (f *File) backupName(day library.Day, n int) string {
+-	ext := filepath.Ext(f.path)
+-	base := fmt.Sprintf("%s-%s", strings.TrimSuffix(f.path, ext), day)
+-	if n == 1 {
+-		return base + ext
+-	}
+-	return fmt.Sprintf("%s-%d%s", base, n, ext)
+-}
+-
+-// createFile writes a new file. It fails if the file exists, and leaves no file
+-// behind if it can't write all of it.
+-func createFile(name string, data []byte) (err error) {
+-	file, err := os.OpenFile(filepath.Clean(name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+-	if err != nil {
+-		return err
+-	}
+-	defer func() {
+-		if err = errors.Join(err, file.Close()); err != nil {
+-			err = errors.Join(err, os.Remove(name))
+-		}
+-	}()
+-	if _, err := file.Write(data); err != nil {
+-		return err
+-	}
+-	return file.Sync()
+-}

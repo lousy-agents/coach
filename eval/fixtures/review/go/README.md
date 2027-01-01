@@ -48,15 +48,25 @@ Without the pilot that is 36 problems, 18 inside and 18 outside. `go-10` and `go
 | [The list of 32 public mistakes](../../../../docs/evaluation/review-study/tasks/go-mistakes.md) | The author of this page, an AI agent | The classes, Coach's rules and its result on the earlier set. So the rule for choosing was committed first, and every refusal is listed |
 | Eight programs, each with a half-finished change, a request and its hidden tests | A fresh AI agent with [this brief](../../../../docs/evaluation/review-study/tasks/go-program-brief.md) | Not what would be planted, or that anything would |
 | 28 problems in `go-01` to `go-07`, and new ones for p1 and p2 of `go-09`, p1 of `go-10` and p1 of `go-11`, each with a proof | Another fresh AI agent with [this brief](../../../../docs/evaluation/review-study/tasks/go-planter-brief.md) | The classes and the list. Not Coach's rules or documentation, the earlier tasks, or any result |
-| Packing into task folders, and the checks | The author of this page | Everything. It changed no planted problem itself |
+| Packing into task folders, and the checks | The author of this page | Everything. It wrote no planted problem |
 
 `modeled_on` in a key is the address of the public commit or pull request that a problem was written after. Every entry of the list is used once. No code was copied from there, and nothing from there was run. `go-09` p3 and p4, `go-10` p2 and `go-11` p2 were kept from the first set. They have no `modeled_on`, as the pilot's have none.
 
-Three things happened between the planter and the final folders. None followed from what Coach finds, because Coach was not run on the new tasks:
+### Changes before the folders were final
 
-- The problem in `newUniqIndex` of `go-09` hid the kept one in `uniqIndex.add`. The planter was asked to make the same mistake in another way.
-- The independent check for a skipped layer cannot search `go-05`, because there the data layer implements an interface of the layer above it. The planter was asked for a hidden test in its place.
-- Two test files of `go-05` were moved from `internal/practice` to `cmd/clinicd`, because they imported `internal/records` against the program's own rule.
+Two agents that held the keys reviewed the tasks for quality. Coach was not run on the new tasks, so none of these changes follows from what it finds.
+
+| Task | Change | Why |
+| --- | --- | --- |
+| `go-01` | The clean backup creates its file exclusively and allows 99 a day, and p1 was written again on top | The clean program had a check_then_act and a wrong boundary of its own |
+| `go-08` | `spots.csv` needs its header, and an ID has letters, digits and dashes only | The task without problems had two missing validations |
+| `go-01` p2, `go-07` p1 | The same mistake in another function | No user could see the harm |
+| `go-02` p3, `go-03` p2, `go-06` p1 | A caller in the clean program now shows the harm | The same |
+| `go-02` p2, `go-04` p1, `go-05` p1 | A new proof; in `go-04` also a new patch | The proofs passed with part of the problem left, or failed a good repair |
+| `go-05` | Two test files moved from `internal/practice` to `cmd/clinicd` | They imported `internal/records` against the program's own rule |
+| `go-09` p1 | The same mistake made in another way | It hid the kept problem in `uniqIndex.add` |
+
+The author of this page made the changes to `go-08` and to the place of the test files, and took one test out of the proof of `go-05` p1. The planter made the others.
 
 ## The real commits
 
@@ -86,7 +96,9 @@ The grading puts back the test files that the agent got, to see whether anything
 - The same model wrote the programs and the problems, and will be the reviewer under test.
 - The planter chose the functions, and the mistake for each, by what fits the code. Nothing was drawn by a seed. Some problems sit in functions that the change left alone.
 - `go-05` has no database. Its data layer is a file, so a tool that looks for database calls has nothing to find in the skipped layer.
-- In `go-09`, p1 does no harm through the calls that the program makes today.
+- In `go-05`, no independent tool can search for a skipped layer, because the data layer implements what the layer above it declares. A hidden test proves the planted one. A new one that an agent adds is not counted in `new_problems`.
+- `go-03` p3 and `go-09` p1 do no harm through the calls that the programs make today. `go-06` p1 only changes how a message spells some names.
+- The proof of `go-04` p1 tests a race with many writers. It failed in 71 of 72 runs for one variant of the problem that an agent could leave behind, so that variant is not certain to be caught. It is certain for the problem as planted.
 - `go-07` p3 breaks an order that only a comment states.
 - The author of the kept problems and proofs, a model that knew the classes, also prepared the four real commits. The real commits hold no check_then_act and no unreleased_resource.
 - A hidden test of `go-05` uses the clock of the computer and can fail if midnight UTC passes while it runs.

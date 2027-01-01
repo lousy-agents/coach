@@ -32,9 +32,9 @@
         {
           "kind": "function",
           "path": "internal/tally/trend.go",
-          "symbol": "otherSites",
-          "start_line": 83,
-          "end_line": 95
+          "symbol": "Tally.otherSites",
+          "start_line": 84,
+          "end_line": 92
         }
       ],
       "patch": "problems/2-parameter_mutation.patch",
@@ -53,8 +53,8 @@
           "kind": "function",
           "path": "internal/tally/trend.go",
           "symbol": "Tally.birdsAt",
-          "start_line": 98,
-          "end_line": 112
+          "start_line": 95,
+          "end_line": 109
         }
       ],
       "patch": "problems/3-shared_state_or_missing_await.patch",

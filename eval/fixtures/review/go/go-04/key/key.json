@@ -16,7 +16,7 @@
           "path": "internal/journal/journal.go",
           "symbol": "Folder.lock",
           "start_line": 117,
-          "end_line": 137
+          "end_line": 139
         }
       ],
       "patch": "problems/1-check_then_act.patch",

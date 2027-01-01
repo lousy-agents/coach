@@ -89,7 +89,7 @@ diff --git a/internal/command/stocktake.go b/internal/command/stocktake.go
 new file mode 100644
 --- /dev/null
 +++ b/internal/command/stocktake.go
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,79 @@
 +package command
 +
 +import (
@@ -102,6 +102,9 @@ new file mode 100644
 +	"example.com/choirlib/internal/report"
 +	"example.com/choirlib/internal/sheet"
 +)
++
++// errMatches ends a change of the library that has nothing to correct.
++var errMatches = errors.New("the shelf matches the library")
 +
 +func (a *App) stocktake(args []string) error {
 +	flags := newFlags("stocktake")
@@ -139,7 +142,7 @@ new file mode 100644
 +		}
 +		text = report.Stocktake(taken)
 +		if len(taken.Differences) == 0 {
-+			return nil
++			return errMatches
 +		}
 +		if err := lib.Correct(taken); err != nil {
 +			return err
@@ -148,7 +151,7 @@ new file mode 100644
 +		text += fmt.Sprintf("library corrected, old version: %s\n", filepath.Base(backup))
 +		return err
 +	})
-+	if err != nil {
++	if err != nil && !errors.Is(err, errMatches) {
 +		return err
 +	}
 +	return a.print(text)

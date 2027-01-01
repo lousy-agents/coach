@@ -6,10 +6,15 @@ import (
 	"testing/fstest"
 )
 
-// proofFolder lists a file that is gone when somebody asks for its details.
+const proofTable = "2026-03-01 04:12 H 5.10\n2026-03-01 10:20 L 1.02\n"
+
+// proofFolder changes after it was listed: whoever asks for the details of a
+// file by its name or its entry gets old ones, or an error for a file that is
+// gone. An open file tells the truth.
 type proofFolder struct {
 	fstest.MapFS
-	gone string
+	gone string           // listed, but no longer there
+	old  map[string]int64 // sizes before the change
 }
 
 type proofGone struct{ name string }
@@ -21,19 +26,49 @@ func (e proofGone) Info() (fs.FileInfo, error) {
 	return nil, &fs.PathError{Op: "lstat", Path: e.name, Err: fs.ErrNotExist}
 }
 
+type proofOld struct {
+	fs.DirEntry
+	size int64
+}
+
+func (e proofOld) Info() (fs.FileInfo, error) {
+	info, err := e.DirEntry.Info()
+	return proofOldInfo{info, e.size}, err
+}
+
+type proofOldInfo struct {
+	fs.FileInfo
+	size int64
+}
+
+func (i proofOldInfo) Size() int64 { return i.size }
+
 func (f proofFolder) ReadDir(name string) ([]fs.DirEntry, error) {
 	entries, err := f.MapFS.ReadDir(name)
 	if err != nil || name != "." {
 		return entries, err
 	}
-	return append([]fs.DirEntry{proofGone{f.gone}}, entries...), nil
+	for i, e := range entries {
+		if size, ok := f.old[e.Name()]; ok {
+			entries[i] = proofOld{e, size}
+		}
+	}
+	if f.gone != "" {
+		entries = append([]fs.DirEntry{proofGone{f.gone}}, entries...)
+	}
+	return entries, nil
 }
 
-func TestProofTemporaryFileVanishesWhileLoading(t *testing.T) {
-	folder := proofFolder{
-		MapFS: fstest.MapFS{"z.tide": {Data: []byte("2026-03-01 04:12 H 5.10\n2026-03-01 10:20 L 1.02\n")}},
-		gone:  ".z.tide.swp",
+func (f proofFolder) Stat(name string) (fs.FileInfo, error) {
+	info, err := f.MapFS.Stat(name)
+	if size, ok := f.old[name]; ok && err == nil {
+		return proofOldInfo{info, size}, nil
 	}
+	return info, err
+}
+
+func proofLoad(t *testing.T, folder proofFolder) {
+	t.Helper()
 	a, err := Load(folder)
 	if err != nil {
 		t.Fatalf("the tables are fine, but: %v", err)
@@ -41,4 +76,12 @@ func TestProofTemporaryFileVanishesWhileLoading(t *testing.T) {
 	if _, err := a.Harbour("z"); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestProofTemporaryFileVanishesWhileLoading(t *testing.T) {
+	proofLoad(t, proofFolder{MapFS: fstest.MapFS{"z.tide": {Data: []byte(proofTable)}}, gone: ".z.tide.swp"})
+}
+
+func TestProofTableIsReplacedWhileLoading(t *testing.T) {
+	proofLoad(t, proofFolder{MapFS: fstest.MapFS{"z.tide": {Data: []byte(proofTable)}}, old: map[string]int64{"z.tide": 1 << 40}})
 }

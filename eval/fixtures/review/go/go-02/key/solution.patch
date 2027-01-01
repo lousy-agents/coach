@@ -24,7 +24,7 @@ diff --git a/README.md b/README.md
 diff --git a/internal/cli/cli.go b/internal/cli/cli.go
 --- a/internal/cli/cli.go
 +++ b/internal/cli/cli.go
-@@ -36,6 +36,7 @@ func commands() map[string]command {
+@@ -38,6 +38,7 @@ func commands() map[string]command {
  		"day":      {"HARBOUR DATE", 2, day},
  		"height":   {"HARBOUR DATE TIME", 3, height},
  		"extremes": {"HARBOUR FROM TO", 3, extremes},
@@ -32,7 +32,7 @@ diff --git a/internal/cli/cli.go b/internal/cli/cli.go
  	}
  }
  
-@@ -48,7 +49,7 @@ func Run(args []string, out io.Writer) error {
+@@ -50,7 +51,7 @@ func Run(args []string, out io.Writer) error {
  		return usagef("%v", err)
  	}
  	if flags.NArg() == 0 {

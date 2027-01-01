@@ -75,13 +75,6 @@
           "symbol": "parseHeader",
           "start_line": 45,
           "end_line": 67
-        },
-        {
-          "kind": "function",
-          "path": "internal/almanac/passable.go",
-          "symbol": "Harbour.Passable",
-          "start_line": 15,
-          "end_line": 24
         }
       ],
       "patch": "problems/4-missing_validation_or_permission.patch",

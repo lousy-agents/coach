@@ -13,14 +13,14 @@
       "sites": [
         {
           "kind": "function",
-          "path": "internal/plan/shopping.go",
-          "symbol": "needs",
-          "start_line": 21,
-          "end_line": 34
+          "path": "internal/food/recipe.go",
+          "symbol": "Recipe.ContainsAny",
+          "start_line": 32,
+          "end_line": 35
         }
       ],
       "patch": "problems/1-parameter_mutation.patch",
-      "proof_command": "sh tests/proof.sh p1 internal/plan",
+      "proof_command": "sh tests/proof.sh p1 internal/food",
       "modeled_on": "https://github.com/caddyserver/caddy/pull/5786"
     },
     {
@@ -74,8 +74,8 @@
           "kind": "function",
           "path": "internal/plan/shopping.go",
           "symbol": "Shopping",
-          "start_line": 39,
-          "end_line": 61
+          "start_line": 41,
+          "end_line": 63
         }
       ],
       "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
