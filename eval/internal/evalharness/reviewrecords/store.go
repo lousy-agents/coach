@@ -124,3 +124,6 @@ func (s Store) Scan(data []byte) ([]Hit, error) {
 	}
 	return scan(data, own)
 }
+
+// WriteDocument is Write for a JSON document that is neither a record nor its grades.
+func (s Store) WriteDocument(name string, data []byte) (Receipt, error) { return s.write(name, data) }

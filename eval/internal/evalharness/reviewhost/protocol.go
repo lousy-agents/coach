@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
@@ -48,6 +49,11 @@ type Protocol struct {
 		TasksSHA256 map[string]map[string]string `json:"tasks_sha256"`
 		KeysSHA256  string                       `json:"keys_sha256"`
 	} `json:"seeds"`
+	Clock struct {
+		// LastStart is when the last confirmatory block may start, and StopOpenRuns when the open ones are stopped.
+		LastStart    time.Time `json:"last_start"`
+		StopOpenRuns time.Time `json:"stop_open_runs"`
+	} `json:"clock"`
 	Publication struct {
 		MarkerString string `json:"marker_string"`
 	} `json:"publication"`
@@ -87,6 +93,37 @@ var mayChange = []string{
 
 // tasksPath may lose entries, for a smaller sample. The hashes that stay are as they were.
 const tasksPath = "seeds.tasks_sha256."
+
+// seededOrder is the order in which the blocks of all confirmatory tasks run: each language has its own, and they take
+// turns, so that an early end leaves whole blocks of both. A shorter sample keeps it.
+func (p Protocol) seededOrder(tasks []reviewtasks.Task) []string {
+	queues := [][]string{p.seededTasks(tasks, "go"), p.seededTasks(tasks, "typescript")}
+	var order []string
+	for len(queues[0])+len(queues[1]) > 0 {
+		for i, queue := range queues {
+			if len(queue) > 0 {
+				order, queues[i] = append(order, queue[0]), queue[1:]
+			}
+		}
+	}
+	return order
+}
+
+func (p Protocol) seededTasks(tasks []reviewtasks.Task, language string) []string {
+	var ids []string
+	for _, task := range tasks {
+		if task.Phase == phaseConfirmatory && task.Language == language {
+			ids = append(ids, task.ID)
+		}
+	}
+	return reviewrun.BlockOrder(ids, p.Seeds.Order)
+}
+
+// cutFromTheEnd says whether the named tasks of a language are the first ones of its seeded order.
+func (p Protocol) cutFromTheEnd(tasks []reviewtasks.Task, language string, named map[string]string) bool {
+	order := p.seededTasks(tasks, language)
+	return len(named) <= len(order) && !slices.ContainsFunc(order[:len(named)], func(id string) bool { _, in := named[id]; return !in })
+}
 
 // changesFrom lists the places where p differs from the draft and may not. A field that the draft does not have is
 // never allowed, also not beside one that the pilot sets.
@@ -156,7 +193,10 @@ func (p Protocol) ChooseTasks(tasks []reviewtasks.Task) ([]reviewtasks.Task, err
 			counted[tasks[at].Source] = count
 			chosen = append(chosen, tasks[at])
 		}
-		if len(named) != p.Sample.TasksPerLanguage || !maps.Equal(counted, p.Sample.Sources[language]) {
+		if !p.cutFromTheEnd(tasks, language, named) {
+			return nil, fmt.Errorf("the %s tasks left out are not the end of the seeded order", language)
+		}
+		if !maps.Equal(counted, p.Sample.Sources[language]) {
 			return nil, fmt.Errorf("sample states other numbers of %s tasks than seeds.tasks_sha256 names", language)
 		}
 	}

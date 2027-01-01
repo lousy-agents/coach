@@ -28,6 +28,7 @@ type resultEvent struct {
 	APIErrorStatus *int                  `json:"api_error_status"`
 	TerminalReason string                `json:"terminal_reason"`
 	StopReason     string                `json:"stop_reason"`
+	Result         string                `json:"result"`
 	NumTurns       *int64                `json:"num_turns"`
 	ModelUsage     map[string]modelUsage `json:"modelUsage"`
 }

@@ -76,7 +76,7 @@ func (p Pins) mismatches(protocol Protocol, permission Permission) []string {
 	}
 	for name, empty := range map[string]bool{
 		"seeds.order": protocol.Seeds.Order == "", "pins.generator_version": pins.GeneratorVersion == "",
-		"parallel_runs": protocol.ParallelRuns < 1, "publication.marker_string": protocol.Publication.MarkerString == "",
+		"parallel_runs": protocol.ParallelRuns < 1, "clock": protocol.Clock.LastStart.IsZero() || protocol.Clock.StopOpenRuns.Before(protocol.Clock.LastStart), "publication.marker_string": protocol.Publication.MarkerString == "",
 	} {
 		if empty {
 			wrong = append(wrong, name)

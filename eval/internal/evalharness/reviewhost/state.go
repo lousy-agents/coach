@@ -10,6 +10,7 @@ import (
 const (
 	phasePilot        = "pilot"
 	phaseConfirmatory = "confirmatory"
+	phaseLabelling    = "labelling"
 
 	outcomeFinished  = "finished"
 	outcomeLogin     = "login_refused"

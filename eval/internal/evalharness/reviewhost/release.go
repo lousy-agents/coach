@@ -39,7 +39,7 @@ func (s *session) released(ctx context.Context) (Protocol, []reviewtasks.Task, e
 			return found.protocol, found.tasks, s.accept(found)
 		}
 		s.say("Waiting for the frozen protocol. %s", strings.Join(reasons, "; "))
-		if err := s.publish(ctx, status{State: "waiting", Reasons: reasons}, true); err != nil && ctx.Err() == nil {
+		if err := s.publish(ctx, status{State: "waiting", Reasons: reasons}); err != nil && ctx.Err() == nil {
 			s.say("%v. It is tried again", err)
 		}
 		if err := s.Sleep(ctx, lookEvery); err != nil {
@@ -56,7 +56,7 @@ func (s *session) worthWaiting() error {
 	runs, _ := reviewrun.ModelRuns(s.Draft.Arms)
 	trials, tokens := s.state.spent()
 	caps := s.Permission.Caps
-	if s.Permission.expiry().Sub(now) < max(leastTimeToRun, block) || s.hoursLeft(now) <= block ||
+	if !now.Before(s.Draft.Clock.LastStart) || s.Permission.expiry().Sub(now) < max(leastTimeToRun, block) || s.hoursLeft(now) <= block ||
 		trials+runs > caps.Trials || tokens >= caps.TokensTotal {
 		return &stopped{code: "no_frozen_protocol", text: "no frozen protocol came while the permission still left enough time, trials and tokens for a block"}
 	}
@@ -123,7 +123,7 @@ func (s *session) differences(found *candidate) []string {
 		reasons = append(reasons, err.Error())
 	}
 	runs, err := reviewrun.ModelRuns(protocol.Arms)
-	if err != nil || trials+runs*len(found.tasks) > s.Permission.Caps.Trials {
+	if err != nil || trials+runs*len(found.tasks)+labelCalls > s.Permission.Caps.Trials {
 		reasons = append(reasons, "it needs more trials than the permission has left")
 	}
 	return reasons

@@ -53,10 +53,10 @@ type listedBlock struct {
 }
 
 // publishSurely tries for some minutes, for the moments after which nobody would try again.
-func (s *session) publishSurely(ctx context.Context, report status, records bool) error {
+func (s *session) publishSurely(ctx context.Context, report status) error {
 	var err error
 	for wait := time.Minute; wait <= 8*time.Minute; wait *= 2 {
-		if err = s.publish(ctx, report, records); err == nil {
+		if err = s.publish(ctx, report); err == nil {
 			return nil
 		}
 		if sleepErr := s.Sleep(ctx, wait); sleepErr != nil {
@@ -66,21 +66,21 @@ func (s *session) publishSurely(ctx context.Context, report status, records bool
 	return err
 }
 
-// publish pushes the status and the lists of blocks. The confirmatory records themselves go only with records set,
-// because nobody may look at results by arm before the last block.
-func (s *session) publish(ctx context.Context, report status, records bool) error {
+// publish pushes the status, the lists of blocks and every record so far, so that nothing is lost with this computer.
+// Nobody may look at results by arm before the last block (the protocol's stopping rule).
+func (s *session) publish(ctx context.Context, report status) error {
 	s.publishing.Lock()
 	defer s.publishing.Unlock()
-	files, pilot, err := s.outgoing(report, records)
+	files, pilot, err := s.outgoing(report)
 	if err == nil {
-		err = s.push(ctx, files, records)
+		err = s.push(ctx, files)
 	}
 	if err != nil {
 		return fmt.Errorf("the push to %s failed: %w", resultsBranch, err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if records && s.state.PilotPushed != pilot {
+	if s.state.PilotPushed != pilot {
 		s.state.PilotPushed = pilot
 		return s.save()
 	}
@@ -88,14 +88,14 @@ func (s *session) publish(ctx context.Context, report status, records bool) erro
 }
 
 // outgoing makes the files beside the records, and scans them like a record.
-func (s *session) outgoing(report status, records bool) (files map[string][]byte, pilot string, err error) {
+func (s *session) outgoing(report status) (files map[string][]byte, pilot string, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	report.SchemaVersion, report.RunID, report.UpdatedAt = "1", s.state.RunID, s.Now().UTC()
 	report.StudyCommit, report.Protocol = s.state.Commit, s.state.Frozen
 	files = map[string][]byte{}
 	documents := map[string]any{"status.json": report}
-	for _, phase := range []string{phasePilot, phaseConfirmatory} {
+	for _, phase := range []string{phasePilot, phaseConfirmatory, phaseLabelling} {
 		if len(s.state.Blocks[phase]) == 0 {
 			continue
 		}
@@ -155,7 +155,7 @@ func (s *session) list(phase string) (blockList, error) {
 }
 
 // push makes the results branch hold the files, on top of whatever it has.
-func (s *session) push(ctx context.Context, files map[string][]byte, records bool) error {
+func (s *session) push(ctx context.Context, files map[string][]byte) error {
 	clone, remote := s.Home.resultsClone(), s.Remotes.Results
 	if err := freshClone(ctx, clone, remote); err != nil {
 		return err
@@ -166,11 +166,9 @@ func (s *session) push(ctx context.Context, files map[string][]byte, records boo
 			return err
 		}
 	}
-	if records {
-		for _, phase := range []string{phasePilot, phaseConfirmatory} {
-			if err := mirror(s.Home.path("records", phase), filepath.Join(target, phase)); err != nil {
-				return err
-			}
+	for _, phase := range []string{phasePilot, phaseConfirmatory, phaseLabelling} {
+		if err := mirror(s.Home.path("records", phase), filepath.Join(target, phase)); err != nil {
+			return err
 		}
 	}
 	if _, err := gitOutput(ctx, clone, "add", "--all", "--", recordsPath); err != nil {

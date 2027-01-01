@@ -44,8 +44,12 @@ type Runner struct {
 	PilotOnly bool
 
 	RunBlock func(ctx context.Context, settings reviewrun.Settings, block reviewrun.Block, limits func(reviewrun.Limits), keep func(reviewrecords.Record) error) error
-	Now      func() time.Time
-	Sleep    func(ctx context.Context, d time.Duration) error
+	// Draw draws the findings that the labelling agents see, and Label asks one of them.
+	Draw        func(ctx context.Context, records []reviewrecords.Record, tasks []reviewtasks.Task, seed string) (Sample, error)
+	Label       func(ctx context.Context, settings reviewrun.Settings, prompt string, limits func(reviewrun.Limits)) (reviewrun.Answer, error)
+	LabelPrompt string
+	Now         func() time.Time
+	Sleep       func(ctx context.Context, d time.Duration) error
 	// Online says whether a block can run: Anthropic can be reached and Docker answers.
 	Online func(ctx context.Context) bool
 	Say    io.Writer
@@ -86,7 +90,7 @@ func (r *Runner) Start(ctx context.Context) error {
 			stop = &stopped{code: "error"}
 		}
 		s.say("Stopped: %v", err)
-		err = errors.Join(err, s.publishSurely(ctx, status{State: "stopped", Reasons: []string{stop.code}}, true))
+		err = errors.Join(err, s.publishSurely(ctx, status{State: "stopped", Reasons: []string{stop.code}}))
 	}
 	return err
 }
@@ -118,13 +122,17 @@ func (s *session) load() error {
 
 func (s *session) run(ctx context.Context) error {
 	s.say("Pilot")
-	if err := s.phase(ctx, phasePilot, s.Draft, pilotTasks(s.Tasks)); err != nil {
+	pilot, err := s.blocksOf(phasePilot, s.Draft, pilotTasks(s.Tasks))
+	if err != nil {
+		return err
+	}
+	if err := s.phase(ctx, pilot); err != nil {
 		return err
 	}
 	if s.PilotOnly {
-		return s.publishSurely(ctx, status{State: "pilot_done"}, true)
+		return s.publishSurely(ctx, status{State: "pilot_done"})
 	}
-	if err := s.publishSurely(ctx, status{State: "pilot_done"}, true); err != nil && ctx.Err() == nil {
+	if err := s.publishSurely(ctx, status{State: "pilot_done"}); err != nil && ctx.Err() == nil {
 		s.say("%v. It is tried again while the runner waits", err)
 	}
 	protocol, tasks, err := s.released(ctx)
@@ -132,10 +140,33 @@ func (s *session) run(ctx context.Context) error {
 		return err
 	}
 	s.say("The frozen protocol was accepted")
-	if err := s.phase(ctx, phaseConfirmatory, protocol, tasks); err != nil {
+	blocks, err := s.blocksOf(phaseConfirmatory, protocol, tasks)
+	if err != nil {
 		return err
 	}
-	if err := s.publishSurely(ctx, status{State: "done"}, true); err != nil {
+	end := status{State: "done"}
+	if err := s.phase(ctx, blocks); err != nil {
+		var early *stopped
+		if !errors.As(err, &early) || early.code == outcomeLogin {
+			return err
+		}
+		s.say("No further block starts: %v", err)
+		end.Reasons = []string{early.code}
+	}
+	if err := s.publishSurely(ctx, status{State: phaseLabelling}); err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
+		s.say("%v. It is tried again after the labelling", err)
+	}
+	if err := s.labelling(ctx, protocol, tasks); err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
+		s.say("The labelling is not complete: %v", err)
+		end.Reasons = append(end.Reasons, "labels_incomplete")
+	}
+	if err := s.publishSurely(ctx, end); err != nil {
 		return err
 	}
 	s.say("Done. The records are pushed")

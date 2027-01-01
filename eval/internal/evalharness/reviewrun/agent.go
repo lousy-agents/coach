@@ -32,6 +32,10 @@ type agentRun struct {
 // runAgent starts the coding agent in a box and reads its events until it ends or reaches a cap. The credential goes in
 // on standard input, ahead of the prompt, so that no command line and no container setting ever holds it.
 func runAgent(ctx context.Context, settings Settings, box Box, kind Kind, resume, prompt string, limits func(Limits)) agentRun {
+	return startAgent(ctx, settings, box, commandLine(settings, kind, resume), prompt, limits)
+}
+
+func startAgent(ctx context.Context, settings Settings, box Box, args []string, prompt string, limits func(Limits)) agentRun {
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	timer := time.AfterFunc(settings.Caps.Timeout, func() { stop(errTimeout) })
@@ -50,7 +54,7 @@ func runAgent(ctx context.Context, settings Settings, box Box, kind Kind, resume
 		}
 	})
 	code, err := box.Exec(ctx, Command{
-		Args: commandLine(settings, kind, resume), Stdin: strings.NewReader(settings.Token.Reveal() + "\n" + prompt), Stdout: run.stream,
+		Args: args, Stdin: strings.NewReader(settings.Token.Reveal() + "\n" + prompt), Stdout: run.stream,
 	})
 	run.ended = settings.Now()
 	run.exit, run.cause = classify(context.Cause(ctx), code, err, run.stream)

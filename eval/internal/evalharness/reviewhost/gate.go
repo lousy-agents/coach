@@ -14,15 +14,15 @@ const (
 )
 
 // mayRun holds the next block back until it may start, and returns an error when no further block may.
-func (s *session) mayRun(ctx context.Context, runs int) error {
+func (s *session) mayRun(ctx context.Context, b blocks) error {
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := s.withinCaps(runs); err != nil {
+		if err := s.withinCaps(b); err != nil {
 			return err
 		}
-		wait, err := s.planPause()
+		wait, err := s.planPause(b)
 		if err != nil {
 			return err
 		}
@@ -40,7 +40,7 @@ func (s *session) mayRun(ctx context.Context, runs int) error {
 	}
 }
 
-func (s *session) withinCaps(runs int) error {
+func (s *session) withinCaps(b blocks) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	caps, now := s.Permission.Caps, s.Now()
@@ -48,14 +48,20 @@ func (s *session) withinCaps(runs int) error {
 	switch {
 	case !now.Before(s.Permission.expiry()):
 		return &stopped{code: "permission_expired", text: "the owner's permission has expired"}
-	case trials+runs > caps.Trials:
+	case !b.lastStart.IsZero() && !now.Before(b.lastStart):
+		return afterLastStart()
+	case trials+b.runs+b.keep.trials > caps.Trials:
 		return &stopped{code: "trials_cap", text: "the next block would pass the permitted number of trials"}
 	case tokens >= caps.TokensTotal:
 		return &stopped{code: "tokens_cap", text: "the permitted number of tokens is used up"}
-	case s.hoursLeft(now) <= 0:
+	case s.hoursLeft(now) <= b.keep.time:
 		return &stopped{code: "run_hours_cap", text: "the permitted run hours are used up"}
 	}
 	return nil
+}
+
+func afterLastStart() error {
+	return &stopped{code: "last_start", text: "the protocol's time for the last start has passed"}
 }
 
 // hoursLeft needs s.mu. Hours count while at least one block runs, not while the runner waits.
@@ -67,7 +73,7 @@ func (s *session) hoursLeft(now time.Time) time.Duration {
 	return time.Duration(s.Permission.Caps.RunHours*float64(time.Hour)) - used
 }
 
-func (s *session) planPause() (time.Duration, error) {
+func (s *session) planPause(b blocks) (time.Duration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.limits.Rejected && s.limits.Used < s.Permission.PauseAtPlanUsage {
@@ -76,6 +82,9 @@ func (s *session) planPause() (time.Duration, error) {
 	now, resets := s.Now(), s.limits.ResetsAt
 	if resets.IsZero() {
 		resets = now.Add(unknownReset)
+	}
+	if !b.lastStart.IsZero() && !resets.Before(b.lastStart) {
+		return 0, afterLastStart()
 	}
 	if !resets.Before(s.Permission.expiry()) {
 		return 0, &stopped{code: "plan_usage", text: "the plan's usage is at the pause level, and its window resets only after the permission expires"}
