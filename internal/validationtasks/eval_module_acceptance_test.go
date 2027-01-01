@@ -12,7 +12,7 @@ import (
 const evalModulePath = "github.com/lousy-agents/coach/eval"
 
 var evalRingPrefixes = map[string][]string{
-	"tooling":    {"eval/cmd/coach-eval", "eval/internal/evalharness", "eval/internal/evalharness/reviewanalysis"},
+	"tooling":    {"eval/cmd/coach-eval", "eval/internal/evalharness", "eval/internal/evalharness/reviewanalysis", "eval/internal/evalharness/reviewrecords"},
 	"generation": {"eval/internal/evalgen", "eval/internal/evalgen/antipatternfixtures"},
 	"detection":  {"eval/internal/evaldetect"},
 	"grading":    {"eval/internal/evalgrade"},
