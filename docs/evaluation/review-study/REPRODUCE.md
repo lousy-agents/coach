@@ -1,0 +1,66 @@
+# Check the review study, or run it again
+
+> Draft. The commands for grading and for running a task are added when the runner is finished. Nobody outside the build has followed this page yet.
+
+You can stop after any step. Only step 3 uses an AI model.
+
+| Step | What you learn | What you need |
+| --- | --- | --- |
+| 1. Work out the numbers | Whether the report's numbers follow from the published records | Git, Go |
+| 2. Scan and grade again | Whether Coach finds what we say it finds | Git, Go, Docker |
+| 3. Run a task | What happens in a new run | Docker, a Claude subscription |
+
+## 1. Work out the numbers
+
+```sh
+git clone https://github.com/lousy-agents/coach
+cd coach
+go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
+/tmp/coach-eval review-analysis \
+  --records eval/review-study/records \
+  --protocol eval/protocol/coach-vs-blind-review.json \
+  --posted eval/review-study/posted.json \
+  --raw-posted eval/review-study/raw-posted.json \
+  --matcher-errors eval/review-study/matcher-errors.json > /tmp/analysis.json
+diff /tmp/analysis.json eval/review-study/analysis.json && echo "same numbers"
+```
+
+Two files repeat what GitHub shows, so compare them with the comments themselves. `posted.json` has the address, the times and the fingerprint of the comment that announced the plan. `raw-posted.json` has the same for the comment with the fingerprint of the raw records, written when the last run had ended. `/tmp/coach-eval review-raw-hash --records eval/review-study/records` prints that fingerprint.
+
+The command refuses to print anything if:
+
+- a run started before the plan's fingerprint was posted;
+- a record changed after it was graded;
+- the versions under test are not the ones in the plan;
+- the plan states other rules than the ones this program follows.
+
+To see the report page with your numbers:
+
+```sh
+/tmp/coach-eval review-report \
+  --analysis /tmp/analysis.json --scan eval/review-study/scan.json \
+  --text docs/evaluation/review-study/report-words.json > /tmp/report.html
+```
+
+### How a number is worked out
+
+- **Missed share of a task.** The share missed among problems that Coach has rules for, and the share missed among the others, averaged. The table shows the mean over tasks.
+- **Added time and tokens.** What the review and the response to it added to the session. For the hook: everything from its first start to the end of the session. Tokens read from the cache are left out of the main number and shown beside it in the analysis.
+- **Range.** Student's t interval over tasks, at 98.3% because each comparison has three claims. [interval-check.md](interval-check.md) shows how often such ranges are right with so few tasks. Time and tokens use the logarithm of the ratio of means.
+- **Verdict.** Only when the whole range is on one side, and the checks in [design.md](design.md#2-what-the-report-gives) agree.
+
+## 2. Scan and grade again
+
+To be added.
+
+## 3. Run a task
+
+To be added.
+
+One new run often differs from ours, and that alone does not make either wrong. Compare a pattern over several tasks.
+
+**Check the terms for your own account first.** The permission that we recorded covers our account only.
+
+## Use your own tasks
+
+Copy the layout in [task-format.md](task-format.md). Use new tasks when your model is newer than this study, because it may have seen ours.

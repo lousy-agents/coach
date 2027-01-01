@@ -39,7 +39,8 @@
       "estimator": "ratio_of_means",
       "tasks": "all",
       "must_agree": [
-        "direction in synthetic tasks and in real commits"
+        "task_source",
+        "missing_measurements"
       ]
     },
     "tokens": {
@@ -48,7 +49,8 @@
       "tasks": "all",
       "must_agree": [
         "added_total_tokens",
-        "direction in synthetic tasks and in real commits"
+        "task_source",
+        "missing_measurements"
       ]
     },
     "gap_rate": {
@@ -60,18 +62,19 @@
         "outside": 0.5
       },
       "must_agree": [
-        "place_and_category match",
-        "corrected for matcher error",
-        "sign of the difference in problems_left",
-        "direction in synthetic tasks and in real commits"
+        "place_and_category",
+        "matcher_error",
+        "problems_left",
+        "task_source",
+        "missing_measurements"
       ]
     }
   },
   "alpha_two_sided": 0.05,
   "unit": "task",
   "sample": {
-    "tasks_per_language": 50,
-    "tasks_with_problems_per_language": 40,
+    "tasks_per_language": 12,
+    "tasks_with_problems_per_language": 10,
     "planted_problems_per_task": {
       "inside": 2,
       "outside": 2,
@@ -81,14 +84,9 @@
       }
     },
     "runs_per_arm": 1,
-    "repeated_tasks_per_language": 10,
-    "extra_runs_on_repeated_tasks": 2,
-    "repeated_arms": [
-      "none",
-      "blind",
-      "coach_hook",
-      "coach_tool"
-    ],
+    "repeated_tasks_per_language": 0,
+    "extra_runs_on_repeated_tasks": 0,
+    "repeated_arms": [],
     "calculation": "docs/evaluation/review-study/sample-size.mjs",
     "planning": {
       "problem_difference_variance": [
@@ -102,27 +100,30 @@
       "cost_log_sd": 0.8
     },
     "sources": {
-      "synthetic": {
-        "tasks": 30,
-        "with_problems": 24,
-        "max_per_catalog_project": 10
+      "go": {
+        "synthetic": {
+          "tasks": 8,
+          "with_problems": 7
+        },
+        "real_commit": {
+          "tasks": 4,
+          "with_problems": 3,
+          "repositories": 1
+        }
       },
-      "real_commit": {
-        "tasks": 20,
-        "with_problems": 16,
-        "repositories": 4,
-        "max_per_repository": 5
+      "typescript": {
+        "synthetic": {
+          "tasks": 12,
+          "with_problems": 10
+        }
       }
     },
-    "repeated_tasks_from": {
-      "synthetic": 6,
-      "real_commit": 4
-    },
     "planned_differences_to_detect": [
-      0.17,
-      0.22,
-      0.3
-    ]
+      0.3,
+      0.4,
+      0.5
+    ],
+    "settings": "until the protocol is frozen, tasks per language can be reduced from the end of the seeded order, in one language or both, and a _then_blind arm can be left out"
   },
   "matching": {
     "primary": "place",
@@ -139,7 +140,7 @@
       "tests",
       "other"
     ],
-    "labelled_sample": 100,
+    "labelled_sample": 50,
     "second": "place_and_category",
     "error": "reported, and the gap rates corrected for it",
     "coach_rule_to_category": {
@@ -194,16 +195,26 @@
         "error_handling",
         "correctness"
       ]
+    },
+    "labels": {
+      "prompt": "label-findings",
+      "labellers": 2,
+      "counted": "findings on which both agree; the others are reported",
+      "wrong_match": "of the findings the program matched, the share that names no problem or another one",
+      "missed_match": "of the planted problems the program counts as missed, the share that a labelled finding names"
     }
   },
   "stopping_rule": "fixed number of tasks; no look at results by arm before the last block",
   "exclusions": [
     "a block stopped by a harness fault, the network or a usage limit starts again whole, at most twice, and is listed",
-    "a block that never finishes is reported as failed and not replaced",
-    "a method's own failure (cap reached, no findings list, crash) is an outcome: unreported problems are gaps, cost counts as measured or at the cap"
+    "a block that never finishes is reported as unfinished and not replaced",
+    "a block with a step that has no record or no published grades is left out whole and listed",
+    "a method's own failure (cap reached, no findings list, crash, a hook that did not run) is an outcome: unreported problems are gaps, and time and tokens count as measured; those of a hook that did not run are unknown",
+    "a task whose token count was lost is left out of the token claim and listed; nothing is filled in",
+    "a run with an integrity flag counts, and is listed"
   ],
   "pilot": {
-    "tasks_per_language": 5,
+    "tasks_per_language": 1,
     "tasks": "tuning only",
     "excluded_from_confirmatory": true
   },
@@ -222,20 +233,24 @@
     "prompts_sha256": {},
     "generator_version": null,
     "detectors": {},
-    "real_repositories_sha256": null,
-    "code_review_args": [
-      "--include-nits",
-      "--include-pre-existing",
-      "--max-findings",
-      "all"
-    ]
+    "real_repositories_sha256": null
   },
   "caps_ref": "eval/protocol/decisions/15.15.json",
   "seeds": {
     "order": null,
-    "tasks_sha256": null
+    "tasks_sha256": {
+      "go": {},
+      "typescript": {}
+    }
   },
-  "deviations": [],
+  "deviations": [
+    {
+      "date": "2026-12-31",
+      "what": "TypeScript has synthetic tasks only",
+      "why": "preparing a public project needed a package install that was not permitted",
+      "against": "the goal's balance of generated tasks and real code"
+    }
+  ],
   "problem_classes": {
     "inside": {
       "go": [
@@ -259,67 +274,54 @@
       "unreleased_resource"
     ],
     "real_commits_inside": "file-local classes only",
-    "allocation": "even within language and task kind; a dropped class gives its share to the others of its kind before the pilot",
+    "allocation": "even within language and task source, in the listed order, for whatever number of tasks is set; a dropped class gives its share to the others",
     "counts": {
       "note": "problems per language and task source; two inside and two outside in each task with problems; skipped_layer only in programs with an HTTP handler",
       "go": {
         "synthetic": {
           "inside": {
-            "forbidden_import": 10,
-            "skipped_layer": 10,
-            "cognitive_complexity": 10,
-            "parameter_mutation": 9,
-            "check_then_act": 9
+            "forbidden_import": 3,
+            "skipped_layer": 3,
+            "cognitive_complexity": 3,
+            "parameter_mutation": 3,
+            "check_then_act": 2
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 10,
-            "dropped_error": 10,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 9,
-            "unreleased_resource": 9
+            "wrong_boundary_condition_or_argument": 3,
+            "dropped_error": 3,
+            "missing_validation_or_permission": 3,
+            "shared_state_or_missing_await": 3,
+            "unreleased_resource": 2
           }
         },
         "real_commit": {
           "inside": {
-            "cognitive_complexity": 11,
-            "parameter_mutation": 11,
-            "check_then_act": 10
+            "cognitive_complexity": 2,
+            "parameter_mutation": 2,
+            "check_then_act": 2
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 7,
-            "dropped_error": 7,
-            "missing_validation_or_permission": 6,
-            "shared_state_or_missing_await": 6,
-            "unreleased_resource": 6
+            "wrong_boundary_condition_or_argument": 2,
+            "dropped_error": 1,
+            "missing_validation_or_permission": 1,
+            "shared_state_or_missing_await": 1,
+            "unreleased_resource": 1
           }
         }
       },
       "typescript": {
         "synthetic": {
           "inside": {
-            "forbidden_import": 16,
-            "parameter_mutation": 16,
-            "check_then_act": 16
+            "forbidden_import": 7,
+            "parameter_mutation": 7,
+            "check_then_act": 6
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 10,
-            "dropped_error": 10,
-            "missing_validation_or_permission": 10,
-            "shared_state_or_missing_await": 9,
-            "unreleased_resource": 9
-          }
-        },
-        "real_commit": {
-          "inside": {
-            "parameter_mutation": 16,
-            "check_then_act": 16
-          },
-          "outside": {
-            "wrong_boundary_condition_or_argument": 7,
-            "dropped_error": 7,
-            "missing_validation_or_permission": 6,
-            "shared_state_or_missing_await": 6,
-            "unreleased_resource": 6
+            "wrong_boundary_condition_or_argument": 4,
+            "dropped_error": 4,
+            "missing_validation_or_permission": 4,
+            "shared_state_or_missing_await": 4,
+            "unreleased_resource": 4
           }
         }
       }
@@ -343,7 +345,7 @@
       "coach_tool": 1,
       "coach_tool_then_blind": 2
     },
-    "pilot_extra_reviews_per_block": 1,
+    "pilot_extra_reviews_per_block": 0,
     "labellers": 2,
     "labelled_findings_per_call": 10,
     "assumed_per_week": 600
@@ -351,20 +353,21 @@
   "labels": {
     "supported": "the corrected interval lies wholly on Coach's side",
     "refuted": "it lies wholly on the blind review's side",
-    "inconclusive": "too close: the corrected interval includes no difference. Checks disagree: a must_agree check gives another label; the check is named",
+    "inconclusive": "too close: the corrected interval includes no difference. Checks disagree: a must_agree check gives another label or could not be made, or there are fewer than fewest_tasks tasks or no interval; the reason is named",
     "hypothesis": "supported if speed, tokens and gap_rate are; refuted if any is refuted; otherwise inconclusive",
     "always_printed": [
       "both values",
       "difference",
       "corrected interval",
       "plain 95% interval",
-      "range over the repeated tasks",
       "tasks, problems and runs",
       "failed runs"
     ],
     "speed_and_tokens_printed_with": "gap_rate label",
     "credit_in_B": "for the author using Coach; not separable from any second look",
-    "gap_rate_wording": "names the mix, with the break-even inside share on the same line"
+    "gap_rate_wording": "names the mix, with the break-even inside share on the same line",
+    "fewest_tasks": 5,
+    "most_left_out": 0.1
   },
   "descriptive": [
     "gap_rate inside only (conformance)",
@@ -373,23 +376,21 @@
     "then_blind arms against blind",
     "problems_left",
     "completion",
-    "coach_tool findings in and not in Coach's output",
+    "outside problems named in coach_tool",
     "hook cost per turn and turns to break even",
-    "whole-session difference S1 minus S0",
-    "list-price cost",
     "gap_rate over problems present when the review starts",
     "pre-existing and unconfirmed findings per change",
     "cold scan time",
     "failures by arm and cause"
   ],
   "intervals": {
-    "variation": "between tasks, one run each; the repeated runs describe noise and never enter an interval",
-    "method": "studentized paired resampling (bootstrap-t) of tasks within task source",
-    "resamples": 10000,
+    "variation": "between tasks, one run each; the task is the unit, not the planted problem",
+    "method": "Student's t on one paired difference per task (gap rate), and on linearised log ratios of means (speed, tokens)",
     "family": "the three claims of one experiment",
     "corrected_level": "1 - 0.05/3",
     "descriptive_level": 0.95,
-    "coverage": "checked by simulation before the protocol is frozen"
+    "coverage": "docs/evaluation/review-study/interval-check.mjs, run again for the frozen number of tasks; the report gives the result",
+    "least_spread": "gap rate: as if one task had differed by one planted problem; none for time and tokens"
   },
   "publication": {
     "when": "after the last confirmatory run",
@@ -399,12 +400,19 @@
       "answer keys"
     ],
     "marker_string": null,
-    "private_sources": "never named or described; only 'some task shapes came from private work'",
-    "record_hashes_posted": "daily, failed blocks included"
+    "record_hashes_posted": "raw records after the last run and before grading, failed blocks included; the analysis requires the comment"
   },
-  "reviewer_choice": {
-    "pilot": "more planted problems reported",
-    "tie": "a lead of 10 percentage points or less",
-    "on_tie": "fewer uncached tokens"
+  "blind_reviewer": "the study's own published prompt",
+  "checks": {
+    "task_source": "the estimates for synthetic tasks and for real commits do not point in opposite directions, where a language has both",
+    "missing_measurements": "at most labels.most_left_out of the finished tasks have no measurement; unfinished tasks are reported beside the results and are not counted here",
+    "added_total_tokens": "the label is the same with tokens read from the cache included",
+    "place_and_category": "the label is the same when a finding must also name the right kind of problem",
+    "matcher_error": "the label is the same after correction for the measured matching errors",
+    "problems_left": "the difference in problems still in the final tree does not point the other way"
+  },
+  "hook_tokens": {
+    "rule": "session total minus the calls before the hook's first start",
+    "unknown_when": "the calls in the transcript differ from the session total by more than 2%, in uncached or in cached tokens"
   }
 }
