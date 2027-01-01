@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "9e40900ca4fb792d23ec0e8a42efd66a38844e3a8141c72362b7c78d9b8c2a95",
+  "records_sha256": "20945c9345087d0222ad29a2d3d380133e6ef1f730dde7ba93dfa70420488a2a",
   "files": [
     {
       "name": "go-01.author.1.1.json",
@@ -297,6 +297,10 @@
       "sha256": "b0fc09a50b617d24b793edf831abfc818914119ca15b6896296c535dcf8192e0"
     },
     {
+      "name": "ts-03.author_with_hook.1.1.json",
+      "sha256": "72780f4d3fa247288cb2a751ab2c4d3caa4cce5f99bffc2704ed9b416bc780ef"
+    },
+    {
       "name": "ts-03.coach_tool.1.1.json",
       "sha256": "991e25603ec8945de624705c9934a38be792e1d5e8f20b18b2a077342dbd4716"
     },
@@ -573,6 +577,20 @@
           "step": "",
           "trials": 5,
           "tokens": 655683
+        }
+      ]
+    },
+    {
+      "block_id": "go-08",
+      "status": "unfinished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:49:24.328337Z",
+          "ended_at": "2027-01-01T23:50:40.988714Z",
+          "outcome": "harness_error",
+          "step": "",
+          "trials": 2,
+          "tokens": 80595
         }
       ]
     },
