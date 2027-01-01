@@ -295,6 +295,14 @@ var _ = Describe("the documented self-review hook does not call a review clean w
 						hookStrictExemptReasonFor(hookFrameworkTypesCause+" (+1 more: run coach codesignal --worktree to read them)")),
 				)
 
+				It("names the first cause when coach exited 3, whatever the mark says", func() {
+					report := hookStrictExemptReportWithCauses(hookBudgetCause, hookUnreadHandlerCause)
+
+					got := hookReason(runDocsHook(report, withJQ, mode), mode)
+
+					Expect(got).To(Equal(hookReasonFor(hookBudgetCause + " (+1 more: run coach codesignal --worktree to read them)")))
+				})
+
 				It("states the policy difference ahead of the mark", func() {
 					report := strings.Replace(hookStrictExemptReport(true), `"policy": null`, `"policy": {"matches_head": false}`, 1)
 
