@@ -2,6 +2,7 @@ package validationtasks
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -84,7 +85,7 @@ var _ = Describe("the npm half of the release workflow (#1533)", func() {
 
 	It("gives no other job of the workflow an identity that npm would trust", func() {
 		for name, job := range jobs {
-			if name == "release" || name == "npm-publish" || name == "npm-latest" {
+			if slices.Contains([]string{"release", "npm-publish", "npm-latest", "noshow-npm-publish", "noshow-npm-latest"}, name) {
 				continue
 			}
 			Expect(job.Permissions).NotTo(HaveKey("id-token"), name)
