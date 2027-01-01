@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain/verifiedcompiler"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -18,7 +19,7 @@ var fetchedCoachCache struct {
 	err  error
 }
 
-// giveFetchedCompiler makes the caches under home hold coach's copy, as after a first scan, for a spec whose
+// giveFetchedCompiler makes the caches under home hold coach's copy of each supported version, as after a first scan, for a spec whose
 // environment has no network.
 func giveFetchedCompiler(home string) {
 	GinkgoHelper()
@@ -27,9 +28,11 @@ func giveFetchedCompiler(home string) {
 	}
 	fetchedCoachCache.once.Do(func() {
 		fetchedCoachCache.dir, fetchedCoachCache.err = os.MkdirTemp("", "coach-fetched-cache-*")
-		if fetchedCoachCache.err == nil {
-			_, fetchedCoachCache.err = verifiedcompiler.Ensure(context.Background(), realTypescriptVersion(), "",
-				filepath.Join(fetchedCoachCache.dir, "coach"))
+		for _, version := range tstoolchain.SupportedTypescriptVersions {
+			if fetchedCoachCache.err == nil {
+				_, fetchedCoachCache.err = verifiedcompiler.Ensure(context.Background(), version, "",
+					filepath.Join(fetchedCoachCache.dir, "coach"))
+			}
 		}
 	})
 	Expect(fetchedCoachCache.err).NotTo(HaveOccurred())
