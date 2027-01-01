@@ -30,9 +30,9 @@ if [ $have_jq = yes ]; then
   # exempt: the strict flag exited 0 on a bypass search it marked incomplete for a cause it does not fail on in this release.
   exempt=$(printf '%s' "$report" | jq -r '.project_provenance.head.coverage.bypass_strict_exempt // false | tostring' 2>/dev/null) || exempt=false
   # cause: the first of incomplete_causes, the cause line of the text report, on one line and at most 300 characters.
-  # With the mark set it is the first cause the strict flag lets through, which coach may list after others.
-  cause=$(printf '%s' "$report" | jq -r --arg exempt "$exempt" '(.incomplete_causes // []) | map(tostring)
-    | (if $exempt == "true" then map(select(test("^ts_reachability_(unresolved_handler_gap|standard_library_gap|framework_types_unavailable):"))) else [] end) + .
+  # On exit 0 with the mark set it is the first cause the strict flag lets through, which coach may list after others.
+  cause=$(printf '%s' "$report" | jq -r --arg exempt "$exempt" --arg rc "$rc" '(.incomplete_causes // []) | map(tostring)
+    | (if $exempt == "true" and $rc == "0" then map(select(test("^ts_reachability_(unresolved_handler_gap|standard_library_gap|framework_types_unavailable):"))) else [] end) + .
     | first // "" | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | gsub("^ | $"; "") | if length > 300 then .[0:300] + "..." else . end' 2>/dev/null) || cause=""
   others=$(printf '%s' "$report" | jq -r '(((.incomplete_causes // []) | length) - 1) | if . < 0 then 0 else . end' 2>/dev/null) || others=0
 else
@@ -69,7 +69,7 @@ else
   causes=$(printf '%s' "$report" | tr '\n\r\t' '   ' | sed 's/\\\\/'"$bs"'/g; s/\\"/'"$qt"'/g' | sed -n 's/.*"incomplete_causes" *: *\[ *\(\("[^"]*" *,\{0,1\} *\)*\) *\].*/\1/p')
   strings=$(printf '%s' "$causes" | grep -o '"[^"]*"')
   picked=""
-  [ "$exempt" = true ] && picked=$(printf '%s\n' "$strings" | grep -e '^"ts_reachability_unresolved_handler_gap:' -e '^"ts_reachability_standard_library_gap:' -e '^"ts_reachability_framework_types_unavailable:' | head -n 1)
+  [ "$rc" = 0 ] && [ "$exempt" = true ] && picked=$(printf '%s\n' "$strings" | grep -e '^"ts_reachability_unresolved_handler_gap:' -e '^"ts_reachability_standard_library_gap:' -e '^"ts_reachability_framework_types_unavailable:' | head -n 1)
   [ -n "$picked" ] || picked=$(printf '%s\n' "$strings" | head -n 1)
   cause=$(printf '%s\n' "$picked" | sed 's/^"//; s/"$//; s/\\[nrt]/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g' | tr '\001\002' '\\"' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
   others=0
