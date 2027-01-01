@@ -43,7 +43,7 @@ var _ = Describe("coach-eval generate for a Go program", func() {
 			Expect(tree).To(HaveKey("scripts/coach-self-review.sh"))
 		})
 
-		It("emits a policy with the cell's layers, one forbidden edge and one required layer (AC-2)", func() {
+		It("emits a policy with the cell's layers, one forbidden edge and, for a program without an HTTP handler, no required layer (AC-2, R3)", func() {
 			program := generateOne(cacheHome, append(baseCell.flags(), "--seed", "7")...)
 
 			var policy policyFile
@@ -54,7 +54,7 @@ var _ = Describe("coach-eval generate for a Go program", func() {
 			Expect(policy.ForbiddenImports).To(HaveLen(1))
 			Expect(policy.ForbiddenImports[0].From).To(Equal(policy.Layers[0].Name))
 			Expect(policy.ForbiddenImports[0].To).To(Equal(policy.Layers[len(policy.Layers)-1].Name))
-			Expect(policy.RequiredLayer).To(Equal(policy.Layers[1].Name))
+			Expect(policy.RequiredLayer).To(BeEmpty())
 		})
 
 		It("emits layers times packages directories of source (AC-2)", func() {

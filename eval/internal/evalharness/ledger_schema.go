@@ -26,12 +26,17 @@ var historyRunSchemaJSON []byte
 
 const historyRunSchemaName = "history_run.schema.json"
 
+//go:embed review_study_run.schema.json
+var reviewStudyRunSchemaJSON []byte
+
+const reviewStudyRunSchemaName = "review_study_run.schema.json"
+
 // compiledLedgerLineSchema compiles the ledger line schema, which selects
-// the run schema by kind: a census run, a history run, or the study-shaped
-// run record.
+// the run schema by kind: a census run, a history run, a review study run, or
+// the study-shaped run record.
 var compiledLedgerLineSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
 	compiler := jsonschema.NewCompiler()
-	resources := map[string][]byte{runSchemaName: runSchemaJSON, censusRunSchemaName: censusRunSchemaJSON, historyRunSchemaName: historyRunSchemaJSON, ledgerLineSchemaName: ledgerLineSchemaJSON}
+	resources := map[string][]byte{runSchemaName: runSchemaJSON, censusRunSchemaName: censusRunSchemaJSON, historyRunSchemaName: historyRunSchemaJSON, reviewStudyRunSchemaName: reviewStudyRunSchemaJSON, ledgerLineSchemaName: ledgerLineSchemaJSON}
 	for name, raw := range resources {
 		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 		if err != nil {
