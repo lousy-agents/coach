@@ -308,7 +308,7 @@ One script regenerates every number and table in the report from the published r
 | Synthetic programs are small, so a scan takes about 3 s; on this repository it took 49 to 81 s on a busy machine | Coach | Real commits; scan time reported against repository size |
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |
-| Coach's documented gaps are not planted | Coach | Not measured, for size. The report lists everything that Coach documents that it does not detect |
+| Coach's rules cover only some shapes of a problem | Blind review, on problems called inside | The task authors did not read the rules' documentation, so a planted problem can fall into a documented gap. It still counts as inside, because "inside" is about the kind. The report says which ones do |
 | `required_layer` is left out where Coach could never pass | Coach | Reported among the places where Coach loses |
 | Every arm starts with a warm build cache | Coach | Cold scan time printed beside the speed label |
 | Trials side by side may slow a scan by up to 10% | Blind review | Stated beside the speed label |

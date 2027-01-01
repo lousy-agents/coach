@@ -259,6 +259,12 @@
       "what": "TypeScript has synthetic tasks only",
       "why": "preparing a public project needed a package install that was not permitted",
       "against": "the goal's balance of generated tasks and real code"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "Coach was run once on the twelve TypeScript tasks before the freeze, by the thread that builds the analysis",
+      "why": "to try the scan command; the rule in tasks/typescript.md against it was overlooked",
+      "consequence": "the TypeScript tasks, tree 907977d4b66f, are fixed from that moment: a change is made only for a fault that the task checks show, and is listed here. Nothing in the classes, weights, matching or labels is changed because of the result. The result was not given to the authors of tasks"
     }
   ],
   "problem_classes": {
@@ -322,21 +328,21 @@
       "typescript": {
         "synthetic": {
           "inside": {
-            "forbidden_import": 7,
-            "parameter_mutation": 7,
-            "check_then_act": 6
+            "forbidden_import": 5,
+            "parameter_mutation": 8,
+            "check_then_act": 7
           },
           "outside": {
-            "wrong_boundary_condition_or_argument": 4,
+            "wrong_boundary_condition_or_argument": 5,
             "dropped_error": 4,
             "missing_validation_or_permission": 4,
             "shared_state_or_missing_await": 4,
-            "unreleased_resource": 4
+            "unreleased_resource": 3
           }
         }
       }
     },
-    "not_planted": "documented gaps of Coach's rules; the report lists them from docs/cli-codesignal.md",
+    "not_planted": "no problem is planted to hit a documented gap of a Coach rule, and none is avoided for it, because the authors did not read the rules' documentation. An inside class means that Coach has a rule for that kind of problem, not for the exact shape. The report lists the documented gaps and says which planted problems fall into one",
     "synthetic_inside": "all classes"
   },
   "caches": {
