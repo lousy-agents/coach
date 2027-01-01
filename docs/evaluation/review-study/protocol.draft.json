@@ -62,10 +62,31 @@
       "must_agree": [
         "place_and_category",
         "matcher_error",
+        "bug_weighted_gap_rate",
         "problems_left",
         "task_source",
         "missing_measurements"
-      ]
+      ],
+      "bug_kinds": {
+        "go": {
+          "wrong_boundary_condition_or_argument": 31,
+          "missing_validation_or_permission": 14,
+          "shared_state_or_missing_await": 8,
+          "dropped_error": 4,
+          "unreleased_resource": 2,
+          "check_then_act": 1
+        },
+        "typescript": {
+          "wrong_boundary_condition_or_argument": 59,
+          "missing_validation_or_permission": 52,
+          "shared_state_or_missing_await": 21,
+          "dropped_error": 5
+        }
+      },
+      "bug_kinds_from": {
+        "go": "126 pull requests labeled as bug fixes by the maintainers of 16 public projects, sorted by one reader: tasks/go-mistakes.md",
+        "typescript": "633 reports from 16 public projects, arXiv 2601.21186, Table 3, by the closest kind: tasks/typescript.md"
+      }
     }
   },
   "alpha_two_sided": 0.05,
@@ -429,7 +450,7 @@
     ],
     "speed_and_tokens_printed_with": "gap_rate label",
     "credit_in_B": "for the author using Coach; not separable from any second look",
-    "gap_rate_wording": "names the mix, with the break-even inside share on the same line",
+    "gap_rate_wording": "names the mix, with the break-even inside share on the same line; the bug-weighted gap rate of both arms stands directly below it. If the two point opposite ways, there is no verdict, and the report says which method misses less under which weights. If the bug-weighted difference is zero or its plain interval includes zero, the verdict stays and the report says that it holds for the half-and-half mix only",
     "fewest_tasks": 5,
     "most_left_out": 0.1
   },
@@ -472,7 +493,8 @@
     "added_total_tokens": "the label is the same with tokens read from the cache included",
     "place_and_category": "the label is the same when a finding must also name the right kind of problem",
     "matcher_error": "the label is the same after correction for the measured matching errors",
-    "problems_left": "the difference in problems still in the final tree does not point the other way"
+    "problems_left": "the difference in problems still in the final tree does not point the other way",
+    "bug_weighted_gap_rate": "the second measure: every kind of problem has the weight of its share in bug_kinds, divided evenly over its planted problems, and kinds that are not listed have none. Its difference does not point the other way than that of gap_rate. It has no label of its own"
   },
   "hook_tokens": {
     "rule": "session total minus the calls before the hook's first start",

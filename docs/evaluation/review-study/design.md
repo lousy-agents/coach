@@ -55,6 +55,14 @@ The checks are the same in the protocol: for tokens, the total with cached reads
 
 **A gap label always names the mix**, for example "refuted, at equal weights for problems inside and outside Coach's rules". The share of inside problems at which the two methods would miss equally many stands on the same line. The mix is a choice: a hook that finds every inside problem still misses half of all problems here, and at a mix of 80% inside it would miss 20%.
 
+**Two gap rates, and how they are read together.** The primary one gives half of the weight to problems that Coach has rules for and half to the others. That shows both, but real bug labels look different: of 126 labeled Go bug fixes, [one was of a kind that Coach has a rule for](tasks/go-mistakes.md), and 59 were of our five other kinds. The TypeScript list is [similar](tasks/typescript.md#compared-with-a-public-list-of-real-bugs). So a second one, the **bug-weighted gap rate**, gives each kind its share of those lists. It is printed below the primary one and has no label of its own.
+
+- Both point the same way: the primary label stands.
+- They point opposite ways: there is no verdict, and the report says which method misses less under which weights.
+- The second shows no clear difference: the label stands, and the report says that it holds for the half-and-half mix only.
+
+Two limits of the second measure. One reader sorted the Go fixes, and bug labels rarely cover design problems such as complexity or broken layers, which teams fix as clean-up. So it understates what such rules are for, as the primary one overstates it. And it was added after the scan, when it was known that Coach finds nothing of the kinds with most of the weight. A verdict for Coach on missed problems is therefore unlikely.
+
 An experiment supports the hypothesis when speed, tokens and gap rate are all supported, refutes it when any of them is refuted, and is inconclusive otherwise. A speed or token label is always printed in one line with the gap label, for example "faster, and misses more", because a review that does nothing is the fastest of all.
 
 Everything else in the report is descriptive: it has a plain 95% interval and no label.
