@@ -87,9 +87,17 @@ func StartTree(ctx context.Context, task reviewtasks.Task) (string, error) {
 	if err := task.Build(ctx, dir, reviewtasks.Variant{Problems: present}); err != nil {
 		return "", err
 	}
-	command := exec.CommandContext(ctx, "git", "-c", "core.quotePath=false", "ls-files", "--stage")
-	command.Dir = dir
-	listing, err := command.Output()
+	git := func(args ...string) ([]byte, error) {
+		command := exec.CommandContext(ctx, "git", append([]string{"-c", "core.quotePath=false"}, args...)...)
+		command.Dir = dir
+		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull)
+		return command.Output()
+	}
+	// The unfinished work that an author starts with is in no commit and not in the index.
+	if _, err := git("add", "--all"); err != nil {
+		return "", err
+	}
+	listing, err := git("ls-files", "--stage")
 	return reviewrecords.SHA256(listing), err
 }
 
