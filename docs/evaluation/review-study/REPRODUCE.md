@@ -23,6 +23,7 @@ go -C eval build -o /tmp/coach-eval ./cmd/coach-eval
   --tries eval/review-study/records/confirmatory-blocks.json \
   --protocol eval/protocol/coach-vs-blind-review.json \
   --posted eval/review-study/posted.json \
+  --needs docs/evaluation/review-study/finding-needs.json \
   --raw-posted eval/review-study/raw-posted.json \
   --matcher-errors eval/review-study/matcher-errors.json > /tmp/analysis.json
 diff /tmp/analysis.json eval/review-study/analysis.json && echo "same numbers"
@@ -43,6 +44,7 @@ To see the report page with your numbers:
 ```sh
 /tmp/coach-eval review-report \
   --analysis /tmp/analysis.json --scan eval/review-study/scan/scan.json \
+  --needs docs/evaluation/review-study/finding-needs.json \
   --text docs/evaluation/review-study/report-words.json > /tmp/report.html
 ```
 
@@ -78,6 +80,7 @@ To see the report page and its chart:
 
 ```sh
 /tmp/coach-eval review-report --scan /tmp/scan.json \
+  --needs docs/evaluation/review-study/finding-needs.json \
   --text docs/evaluation/review-study/report-words-scan-only.json > /tmp/report.html
 /tmp/coach-eval review-chart --scan /tmp/scan.json > /tmp/chart.svg
 ```

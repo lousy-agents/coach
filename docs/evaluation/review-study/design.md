@@ -128,7 +128,6 @@ Coach was built on its own repository and tuned against it, and the catalog's pr
 - In Go, one task in three comes from a project that the owner does not maintain and that is not in the catalog. Every Go result is shown for the two sources apart. TypeScript has no such check. When their estimates point in opposite directions, the label is inconclusive, and the reason is printed.
 - The catalog leaves out changes made because Coach reported something, and changes to Coach's own rules and fixtures. Shapes are chosen by how common they are, never by what Coach detects.
 - **The Go tasks were replaced after the first scan.** The first eight followed Coach's own history, and the problems of all twelve followed examples from its rule documentation. The owner asked for others. Each new synthetic problem names the commit of an unrelated public project whose bug it is modeled on, and an agent that had not read Coach's rules wrote it. In the four tasks from real commits, the four problems with a rule were planted again in the same way. The first scan stays on record.
-- In the first set, the synthetic Go tasks all followed shapes from Coach's own history, because the catalog's other projects are mostly TypeScript. That is the strongest reason to read the Go result with care, and the summary says so.
 - Whoever writes a task and its reference solution gets the shape and the engineering rules, not Coach's rule documentation. Problems are planted afterwards. The plan was to have code do it in functions drawn by a seed. For lack of time they were written by hand, in functions chosen by hand, by an author who knew the problem classes.
 - Strength was to be drawn by a seed too, and was not. A problem keeps its class and stays in the count whether or not Coach would report it.
 - No one runs Coach on a study task until every trial is finished (two departures are in the protocol's `deviations`), and no task is dropped because of what a reviewer said about it.
@@ -319,7 +318,6 @@ One script regenerates every number and table in the report from the published r
 | --- | --- | --- |
 | Half of the problems are inside Coach's rules, more than is likely in practice | Coach | Inside and outside always shown; the break-even share |
 | Half are outside, where Coach by design reports nothing | Blind review | Stated beside every combined figure |
-| Inside problems match published shapes, so Coach should find nearly all | Coach | The report calls the inside result conformance |
 | Four problems in one change is more than usual | Unknown | A reviewer may stop after a few, or look harder. Tasks with none are included |
 | One turn per session, while the hook costs something every turn | Coach | Cost per turn, and the turns to break even |
 | A win in B may come from the author's second look | Coach | **Not controlled.** There is no `self_review` arm. The report says that a win in B cannot be told apart from the benefit of any second look |
@@ -328,7 +326,7 @@ One script regenerates every number and table in the report from the published r
 | Continued sessions have a warm cache | Coach | The total with cached reads has to agree |
 | Problems named but not fixed count as caught | Coach | Problems left are reported beside the gap rate |
 | The TypeScript problems may be easy for a reviewer | Nobody, but it hides a Coach win | Before the tasks were fixed, an agent that reviewed their quality without the key found 40 of the 44 problems of the first version. This is not study data, and no result cites it. If the study's blind reviewer does as well, little room is left for Coach to do better. No weight, count or label rule was changed for it |
-| Coach's rules cover only some shapes of a problem | In Go Coach, in TypeScript the blind review, on problems called inside | The Go problems were written after shapes from the published rules. The author of the TypeScript problems did not read them, so a planted problem can fall into a documented gap. The comparison report says this beside the Go labels. It still counts as inside, because "inside" is about the kind. The report says which ones do |
+| Coach's rules cover only some shapes of a problem | Blind review, on problems called inside | The authors of the inside problems did not read the rules, so a planted problem can fall into a documented gap. It still counts as inside, because "inside" is about the kind. The report says which ones do |
 | `required_layer` is left out where Coach could never pass | Coach | Reported among the places where Coach loses |
 | Every arm starts with a warm build cache | Coach | Cold scan time printed beside the speed label |
 | Trials side by side may slow a scan by up to 10% | Blind review | Stated beside the speed label |

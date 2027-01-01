@@ -39,18 +39,26 @@ and a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) announ
 
 ## Revision 2, after the scan and before any agent run
 
-The owner saw the first report on 1 January 2027 and asked for two changes: a blind review that uses no more of the model than a reasonably sure answer needs, and Go tasks that do not come from Coach's own code. No agent has run on a task. The new Go tasks are still being built, so this version is not fixed and has no hash yet. The first plan, its hash above and the scan that followed it stay on record. The new hash is announced the same way, before Coach runs on any new task.
+The owner saw the first report on 1 January 2027 and asked for two changes: a blind review that uses no more of the model than a reasonably sure answer needs, and Go tasks that do not come from Coach's own code. No agent has run on a task. The first plan, its hash above and the scan that followed it stay on record. This version of `protocol.draft.json` has the SHA-256
+
+```
+52cf7994809c054e9e177a4937488b73be4ec6246598615055e36cdecc7b3283
+```
+
+It is announced in a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) before Coach runs on any new task. Only the things named above may still change after that, by the same rule.
 
 | Change | Reason | Could it favor Coach? |
 | --- | --- | --- |
 | `budget`, and a `{{steps}}` place in four prompts: each agent is told how many steps it has, and is stopped at 50 turns instead of 80 | The owner asked for it. The first plan told no agent a budget | It can. A shorter blind review may find less, and it also costs less, which is a point against Coach. The sum of the steps for a review and its fixes is the same with Coach. The pilot checks the budget over all arms together, and can only enlarge it |
-| `go-01` to `go-08` are new programs, with problems modeled on real bugs of public Go projects that have nothing to do with Coach. The problems with a rule in `go-09` to `go-11` are planted again. Hashes and counts follow | The first set followed Coach's own code and the examples in its rule documentation, which the owner called biased | No. The first set did. The agent that plants the new problems has not read the rules, and nobody runs Coach on them before the hash is posted |
+| `go-01` to `go-08` are new programs, with problems modeled on real bugs of public Go projects that have nothing to do with Coach. The problems with a rule in `go-09` to `go-11` are planted again. The hashes of tasks, keys and images follow. The counts per kind stay the same | The first set followed Coach's own code and the examples in its rule documentation, which the owner called biased | No. The first set did. The agent that plants the new problems has not read the rules, and nobody runs Coach on them before the hash is posted |
 | `claims.gap_rate.bug_kinds` and the check `bug_weighted_gap_rate`: a second gap rate, in which each kind weighs as much as among real bug fixes. No verdict when the two point opposite ways | Half of the planted problems are of kinds that Coach has rules for, and only 1 of 126 labeled Go bug fixes was. The Go task list showed this after the scan | No, it makes a verdict for Coach on missed problems less likely. In the scan Coach found nothing of the kinds that have most of this weight, so by this measure it can gain little. That was known when the rule was written |
 | `descriptive`: for each experiment, how many planted problems both reviews found, only one or neither, also split by what it takes to find a problem. The labels for that split are in `finding-needs.json` | The owner wants to see where Coach adds something and what to work on. It needs no extra run | No. Neither count has a label or touches one. The TypeScript labels were made after the scan, by an agent that was not told its result and was asked not to look |
 | `sample.settings`: how the size follows when the pilot enlarges the budget | The rule would otherwise use the minutes and tokens of the smaller budget | No |
-| `problem_classes.not_planted` is corrected | It was wrong for the first Go problems, as described below. It has to be true of the tasks that replace them | No |
+| `problem_classes.not_planted` is corrected | It was wrong for the first Go problems, as described below. It is true of the tasks that replace them | No |
+| `deviations`: why the Go tasks were replaced, and what their authors could see | It happened | No |
+| The report no longer says beside each Go label that the Go problems follow Coach's rules | It is not true of the new ones. The report still says that half of the problems are of kinds with a rule, and that the first set was replaced | No |
 
-## The scan
+## The scan of the first set
 
 It ran after that comment. The first try stopped without output, because Node was not on the path. The first complete one, at commit `91bcaba3`, counted signals that Coach marks as `resolved`, which means that the change removed the finding. Four of its 25 findings on correct Go code were of that kind. The command now leaves them out, and the scan ran again. What Coach printed was the same byte for byte, and so was which problems it found.
 
