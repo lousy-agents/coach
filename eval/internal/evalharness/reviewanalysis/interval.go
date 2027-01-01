@@ -39,7 +39,11 @@ func RatioInterval(treatment, comparator []float64, level float64) (Interval, bo
 	}
 	spread := MeanInterval(differences, level, 0)
 	ratio := top / bottom
-	return Interval{Estimate: ratio, Low: ratio * math.Exp(spread.Low), High: ratio * math.Exp(spread.High)}, true
+	interval := Interval{Estimate: ratio, Low: ratio * math.Exp(spread.Low), High: ratio * math.Exp(spread.High)}
+	if math.IsInf(interval.High, 0) {
+		return Interval{}, false
+	}
+	return interval, true
 }
 
 // criticalT is the value that a t-distributed variable exceeds in size with probability 1 - level.

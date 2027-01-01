@@ -47,6 +47,7 @@ var _ = Describe("the interval over tasks", func() {
 	},
 		Entry("a single task", []float64{1}, []float64{2}),
 		Entry("a method that cost nothing in any task", []float64{0, 0, 0}, []float64{1, 2, 3}),
+		Entry("a range without an end", []float64{900, -899, 0, -0.9}, []float64{1, 2, 3, 4}),
 		Entry("a comparator that cost nothing in any task", []float64{1, 2, 3}, []float64{0, 0, 0}),
 	)
 })
