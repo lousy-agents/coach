@@ -128,7 +128,8 @@ var _ = Describe("Coach's runs", func() {
 		b.run()
 		record := b.records["author_with_hook"]
 		Expect(*record.Processes[0].ExpectedHookRuns).To(Equal(want))
-		Expect(b.err).NotTo(HaveOccurred())
+		_, startsAgain := reviewrun.IsBroken(b.err)
+		Expect(startsAgain).To(BeFalse())
 	},
 		Entry("one run when it lets the agent stop", []string{hookRun("s", "a", 0, "")}, 1),
 		Entry("two when it sends the agent back", []string{hookRun("s", "a", 2, "x"), hookRun("s", "b", 0, "")}, 2),

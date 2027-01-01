@@ -1,0 +1,12 @@
+#!/bin/sh
+# watch-findings: once a second, logs the time and the number of lines when the findings list has grown.
+list=/work/out/findings.jsonl
+seen=0
+while sleep 1; do
+  [ -f "$list" ] || continue
+  lines=$(grep -c '' "$list")
+  if [ "$lines" -gt "$seen" ]; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $lines" >>/work/out/line-times.txt
+    seen=$lines
+  fi
+done

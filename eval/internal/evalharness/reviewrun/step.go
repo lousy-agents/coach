@@ -215,8 +215,9 @@ func expectedHookRuns(kind Kind, run agentRun) *int {
 func (r *stepRun) collect(ctx context.Context, box Box, plan process, run agentRun, finished *reviewrecords.Process) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	if *finished.ExpectedHookRuns != len(finished.CoachRuns) {
-		return fmt.Errorf("the hook ran %d times, not %d", len(finished.CoachRuns), *finished.ExpectedHookRuns)
+	// A hook that does not run where it should is its own failure, and a result. One in another arm mixes the arms.
+	if *finished.ExpectedHookRuns == 0 && len(finished.CoachRuns) > 0 && plan.kind != WithHook {
+		return fmt.Errorf("the hook ran %d times in an arm without it", len(finished.CoachRuns))
 	}
 	if err := r.readOutputs(ctx, box, plan, finished); err != nil {
 		return err

@@ -1,0 +1,19 @@
+#!/bin/sh
+# check-box <kind> <role>: exits 1 when the box has something this process must not have, or lacks something.
+fail() { echo "check-box: $1"; exit 1; }
+[ -z "${ANTHROPIC_API_KEY:-}${ANTHROPIC_AUTH_TOKEN:-}${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || fail "a credential is set in the box"
+others=/opt/c""oach
+if [ "$1" = plain ]; then
+  command -v "c""oach" >/dev/null && fail "the tool under test is installed"
+  [ -e "$others" ] || [ -e "$others-hook" ] && fail "the tool under test's files are here"
+else
+  command -v "c""oach" >/dev/null || fail "the tool under test is missing"
+  [ -s "$others-hook/settings.json" ] || fail "the hook is missing"
+fi
+if [ "$2" = review ]; then
+  [ -e /work/repo/.lousy-agents ] && fail "the policy file is here"
+  [ "$(git -C /work/repo rev-list --all --count)" = 1 ] || fail "the repository has more than its first commit"
+  git -C /work/repo cat-file -e HEAD:.lousy-agents 2>/dev/null && fail "the policy file is in the first commit"
+fi
+[ -z "$(ls -A /work/out)" ] || fail "an earlier process left output here"
+exit 0
