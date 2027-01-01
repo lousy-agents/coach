@@ -79,7 +79,7 @@ case $rc in
      if [ -z "$problem" ] && [ "$exempt" = true ]; then
        more=""
        [ "${others:-0}" -gt 0 ] && more=" (+$others more: run coach codesignal --worktree to read them)"
-       problem="the review is incomplete: ${cause:-a route handler was not searched}$more (exit 0: the strict flag did not fail on unread route handlers in this release)"
+       problem="the review is incomplete: ${cause:-a route handler was not searched}$more (exit 0: the strict flag did not fail on unread route handlers in this release; this is a limit of Coach's search, so do not change code only to clear it)"
      fi ;;
   127) problem="coach was not found on PATH (exit 127)" ;;
   1|2) problem="the review did not run (exit $rc)" ;;
