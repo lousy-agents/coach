@@ -1,5 +1,5 @@
 diff --git a/src/services/retry.ts b/src/services/retry.ts
-index 05a4fbb..81bf6b1 100644
+index 092c7fd..b2857eb 100644
 --- a/src/services/retry.ts
 +++ b/src/services/retry.ts
 @@ -18,5 +18,5 @@ export async function withRetry<T>(call: () => Promise<T>, firstPause = 200): Pr

@@ -77,11 +77,12 @@ index 0000000..ec59a9d
 +});
 diff --git a/src/stores/answers.ts b/src/stores/answers.ts
 new file mode 100644
-index 0000000..226461e
+index 0000000..0b05e84
 --- /dev/null
 +++ b/src/stores/answers.ts
-@@ -0,0 +1,35 @@
-+import { readFile, rename, writeFile } from "node:fs/promises";
+@@ -0,0 +1,42 @@
++import { randomUUID } from "node:crypto";
++import { readFile, rename, rm, writeFile } from "node:fs/promises";
 +
 +export type Editions = Readonly<Record<string, string[]>>;
 +
@@ -113,8 +114,14 @@ index 0000000..226461e
 +export async function saveAnswer(path: string, editions: Editions, now = Date.now()): Promise<void> {
 +  const saved: Saved = { at: now, editions };
 +  // A run that is cut off must not leave half an answer, because the next one would fail on it.
-+  await writeFile(`${path}.new`, JSON.stringify(saved));
-+  await rename(`${path}.new`, path);
++  const unfinished = `${path}.${randomUUID()}`;
++  try {
++    await writeFile(unfinished, JSON.stringify(saved));
++    await rename(unfinished, path);
++  } catch (error) {
++    await rm(unfinished, { force: true });
++    throw error;
++  }
 +}
 diff --git a/src/stores/bookIndex.test.ts b/src/stores/bookIndex.test.ts
 new file mode 100644

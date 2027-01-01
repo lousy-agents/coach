@@ -110,9 +110,9 @@ async function checkTask(task, { repeat, jobs }) {
   const failures = [];
   const fail = (check, detail) => failures.push(`check ${check}: ${detail}`);
   if (task.facts.language === "typescript" && Number(process.versions.node.split(".")[0]) < 24) return ["TypeScript tasks need Node 24"];
-  const work = await mkdtemp(join(tmpdir(), "review-task-"));
   const { problems, request_command: requestCommand } = task.key;
   if (problems.some((problem) => problem.clean_patch)) return ["clean_patch is not supported here, so this tree would differ from the one of the loader"];
+  const work = await mkdtemp(join(tmpdir(), "review-task-"));
   const all = problems.map((problem) => join("key", problem.patch));
   const solution = "key/solution.patch";
   let count = 0;

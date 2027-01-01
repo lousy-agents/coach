@@ -31,8 +31,8 @@
           "kind": "function",
           "path": "src/stores/answers.ts",
           "symbol": "savedAnswer",
-          "start_line": 18,
-          "end_line": 26
+          "start_line": 19,
+          "end_line": 27
         }
       ],
       "patch": "problems/2-check_then_act.patch",
@@ -49,8 +49,8 @@
           "kind": "function",
           "path": "src/stores/answers.ts",
           "symbol": "isFresh",
-          "start_line": 12,
-          "end_line": 15
+          "start_line": 13,
+          "end_line": 16
         }
       ],
       "patch": "problems/3-wrong_boundary_condition_or_argument.patch",

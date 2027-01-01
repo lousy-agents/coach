@@ -138,11 +138,22 @@ What a reader of the results should know:
 - **Parameter mutations do little harm in the finished programs.** Mostly, nobody reads the changed value afterwards. They break a written rule, and that is all.
 - **The two tasks without problems have nothing planted and no proof.** In `ts-04` the places are `layered`, `startSettings`, `checkSetting` and `readSettingsText`; in `ts-12` they are `nearestFirst`, `writeAll`, `checkSigns` and `tidySign`. That these are correct rests on reading and running them.
 - **A reviewer who did not know the key found 40 of the 44 problems of the first version and named both tasks without any.** By its own account it went by what the code does. It saw three cues of style. The strongest, a service file that nothing used beside each forbidden import, was removed. Two remain: a function that changes its argument takes a mutable list where its neighbours take `readonly`, and some visible tests stop short of the value that would show the problem.
-- **`pre_existing` is empty because ESLint found no problem of a planted class** in the correct code of an earlier version, with the rules of typescript-eslint and sonarjs.
+- **That is a high rate.** If the study's reviewer finds as many, a study of this size cannot show that Coach misses fewer of them.
+- **Problems changed after that review, and before any trial.** None was changed for being found or missed. The reviewer had found all of the old versions.
+
+  | Problem | Change | Reason |
+  | --- | --- | --- |
+  | `ts-01` p4 | From `isUtf16` to `readGlossary` | The correct code opened the file twice |
+  | `ts-02` p4 | From `runSteps` to `writeInFolder` | With all problems left in, the request could not be finished |
+  | `ts-08` p3 | From one retry too many to no retry after 500 | Its function was needed for p4 |
+  | `ts-08` p4 | From `createShift` to `withRetry` | The request could not be finished |
+  | `ts-09` p2 | Same problem, in a function that moves all files | The correct code could stop half way |
+  | `ts-11` p1 | From `inBatches` to `newest`, before the review | A usual solution failed on it |
+- **`pre_existing` is empty because ESLint found no problem of a planted class**, with the rules of typescript-eslint and sonarjs. That was on the first version, so check 9 has to run again on the final one.
 
 Limits of the checks:
 
-- [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). It needs Node 24. Check 8 passes over import lines, lines of 40 characters or fewer and the problem patches.
-- **The proof of a forbidden import is a test, not the layer check of the eval module.** That check refuses any file with a regular expression. The proof looks for the planted import in the planted file, and nowhere else while that file exists.
+- [`check-tasks.mjs`](../../../../eval/fixtures/review/check-tasks.mjs) runs checks 1 to 8 of the [task format](../task-format.md). It needs Node 24. Check 8 passes over import lines, lines of 40 characters or fewer and the problem patches. Check 10 ran on the first version, and has to run again in the pinned image.
+- **The proof of a forbidden import is a test, not the layer check of the eval module.** That check refuses any file with a regular expression. The proof looks for the planted import in the planted file, and nowhere else while that file exists. An import of the store through a new file in `src/stores` counts as fixed.
 - The proofs of check then act notice the usual calls that only look at a path, such as `access`, `stat` and `existsSync`. Code that checks in another way, such as with `readdir`, counts as fixed.
 - No one may run Coach over `eval/fixtures/review` before the last trial. That includes a baseline scan of this repository.

@@ -24,7 +24,7 @@ index 0000000..6a42a91
 +});
 diff --git a/src/model/fill.ts b/src/model/fill.ts
 new file mode 100644
-index 0000000..be51cd0
+index 0000000..537eb8c
 --- /dev/null
 +++ b/src/model/fill.ts
 @@ -0,0 +1,54 @@
@@ -61,7 +61,7 @@ index 0000000..be51cd0
 +export class NameError extends Error {}
 +
 +// checkedName refuses a property name that is taken or that would change the object itself.
-+export function checkedName(name: string, taken: ReadonlySet<string>): string {
++function checkedName(name: string, taken: ReadonlySet<string>): string {
 +  if (taken.has(name)) throw new NameError(`two properties are called "${name}" once they are filled in`);
 +  if (name === "__proto__") throw new NameError(`a property cannot be called "${name}"`);
 +  return name;

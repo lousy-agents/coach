@@ -6,11 +6,11 @@ export interface Closure {
 
 export const HARBOUR_CODE = /^[A-Z]{2}[A-Z0-9]{3}$/;
 
-const MOMENT = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/;
+const MOMENT = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 // parseMoment refuses a day such as 30 February, which Date would move to March.
 function parseMoment(value: unknown): Date | undefined {
-  const [text = "", day = ""] = MOMENT.exec(String(value)) ?? [];
+  const [text = "", day = ""] = (typeof value === "string" && MOMENT.exec(value)) || [];
   const [moment, midnight] = [new Date(text), new Date(day)];
   if (Number.isNaN(moment.getTime()) || Number.isNaN(midnight.getTime())) return undefined;
   return midnight.toISOString().startsWith(day) ? moment : undefined;

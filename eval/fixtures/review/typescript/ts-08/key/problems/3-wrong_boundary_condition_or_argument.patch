@@ -1,10 +1,10 @@
 diff --git a/src/services/retry.ts b/src/services/retry.ts
-index 05a4fbb..fb58153 100644
+index 092c7fd..85a38cd 100644
 --- a/src/services/retry.ts
 +++ b/src/services/retry.ts
 @@ -8,5 +8,5 @@ export interface Refusal {
  
- export function isPassing({ status = 0 }: Refusal): boolean {
+ function isPassing({ status = 0 }: Refusal): boolean {
 -  return status === 429 || status >= 500;
 +  return status === 429 || status > 500;
  }

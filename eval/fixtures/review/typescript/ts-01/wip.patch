@@ -96,18 +96,17 @@ index 0000000..4a172d1
 +  await assert.rejects(readGlossary(join(directory, "wide.txt")), /wide\.txt is UTF-16/);
 +});
 diff --git a/src/stores/glossaryFile.ts b/src/stores/glossaryFile.ts
-index b39b9b7..184175f 100644
+index b39b9b7..f98d4ef 100644
 --- a/src/stores/glossaryFile.ts
 +++ b/src/stores/glossaryFile.ts
-@@ -1,5 +1,26 @@
+@@ -1,5 +1,24 @@
 -import { readFile } from "node:fs/promises";
 +import { open } from "node:fs/promises";
  
 -export async function readGlossary(path: string): Promise<string> {
 -  return readFile(path, "utf8");
 +export interface ReadableHandle {
-+  read(buffer: Uint8Array, offset: number, length: number, position: number): Promise<{ bytesRead: number }>;
-+  readFile(encoding: "utf8"): Promise<string>;
++  readFile(): Promise<Buffer>;
 +  close(): Promise<void>;
 +}
 +
@@ -117,14 +116,13 @@ index b39b9b7..184175f 100644
 +
 +const isUtf16 = ([first, second]: Uint8Array) => (first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff);
 +
-+// readGlossary looks at the first two bytes before it reads the rest, because glossaries can be large.
++// readGlossary refuses a file that would turn into nonsense as UTF-8.
 +export async function readGlossary(path: string, openForReading: OpenForReading = openFile): Promise<string> {
 +  const file = await openForReading(path);
 +  try {
-+    const mark = new Uint8Array(2);
-+    await file.read(mark, 0, 2, 0);
-+    if (isUtf16(mark)) throw new Error(`${path} is UTF-16, save it as UTF-8`);
-+    return await file.readFile("utf8");
++    const bytes = await file.readFile();
++    if (isUtf16(bytes)) throw new Error(`${path} is UTF-16, save it as UTF-8`);
++    return bytes.toString("utf8");
 +  } finally {
 +    await file.close();
 +  }

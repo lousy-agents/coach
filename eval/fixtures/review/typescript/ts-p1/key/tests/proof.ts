@@ -18,7 +18,7 @@ export async function storeIsAvoided(file: string, store: string): Promise<boole
   const present = (await readdir("src/commands", { recursive: true })).filter((name) => name.endsWith(".ts")).map((name) => join("src/commands", name));
   if (present.length === 0) throw new Error("src/commands holds no source");
   for (const path of present.includes(file) ? [file] : present) {
-    const code = (await readFile(path, "utf8")).replaceAll(/^\s*\/\/.*$/gm, "");
+    const code = (await readFile(path, "utf8")).replaceAll(/^\s*\/\/.*$|\/\*[\s\S]*?\*\//gm, "");
     for (const [, specifier = ""] of code.matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g)) {
       if (new RegExp(`(^|/)stores/${store}(\\.ts)?$`).test(specifier)) return false;
     }
