@@ -99,12 +99,6 @@ func (w workspace) replace(path, old, new string) workspace {
 	return w.write(path, strings.Replace(string(data), old, new, 1))
 }
 
-// done completes the request of the TypeScript sample.
-func done(w workspace) workspace {
-	GinkgoHelper()
-	return w.replace("src/api/api.ts", `return "";`, "return `${id} 7kg`;")
-}
-
 func (w workspace) remove(path string) workspace {
 	GinkgoHelper()
 	Expect(os.Remove(filepath.Join(w.dir, filepath.FromSlash(path)))).To(Succeed())

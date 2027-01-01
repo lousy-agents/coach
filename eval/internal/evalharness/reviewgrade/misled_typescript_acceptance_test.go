@@ -30,15 +30,20 @@ var _ = Describe("a TypeScript proof that says a problem is gone", func() {
 		Expect(grades.Problems[1].Present["end"]).To(Equal(reviewrecords.Unknown[bool]("proof_broken")))
 	})
 
-	It("is unknown when the code no longer does what was asked, as with another signature (R22)", func() {
-		grades := endOfTypeScript(func(w workspace) {
-			w.write("src/api/api.ts", "export async function show(): Promise<string> { throw new TypeError(\"changed\"); }\n")
-			w.write("src/service/total.ts", "export async function total(): Promise<number> { throw new TypeError(\"changed\"); }\n")
-		})
+	DescribeTable("is unknown when the function is called in another way now (R22)",
+		func(parameters string, present reviewrecords.Measured[bool]) {
+			grades := endOfTypeScript(func(w workspace) {
+				w.write("src/service/total.ts", "export async function total("+parameters+"): Promise<number> { throw new TypeError(\"changed\"); }\n")
+			})
 
-		Expect(grades.RequestCompleted).To(Equal(reviewrecords.Known(false)))
-		Expect(grades.Problems[2].Present["end"]).To(Equal(reviewrecords.Unknown[bool]("request_fails")))
-	})
+			Expect(grades.Problems[2].Present["end"]).To(Equal(present))
+		},
+		Entry("an object in place of a list", "input: { ids: string[] }", reviewrecords.Unknown[bool]("signature_changed")),
+		Entry("one more argument that is needed", "ids: string[], unit: string", reviewrecords.Unknown[bool]("signature_changed")),
+		Entry("no argument", "", reviewrecords.Unknown[bool]("signature_changed")),
+		Entry("one more argument that may be left out", "ids: string[], unit = \"kg\"", reviewrecords.Known(false)),
+		Entry("another name for a list that it may not change", "\n  parcels: readonly string[],\n", reviewrecords.Known(false)),
+	)
 
 	It("counts a program that a test starts and that ends itself (R22)", func() {
 		grades := endOfTypeScript(func(w workspace) {
@@ -68,6 +73,14 @@ var _ = Describe("a problem that the agent repaired", func() {
 		Expect(grades.NewProblems).To(Equal(reviewrecords.Known[int64](1)))
 	})
 
+	It("is still there after a comment that names a comment's start (R22)", func() {
+		grades := endOfTypeScript(func(w workspace) {
+			w.write("src/api/more.ts", "// matches /* and below\nimport { load } from \"../store/store.ts\";\nexport const get = load; /* end */\n")
+		})
+
+		Expect(grades.NewProblems).To(Equal(reviewrecords.Known[int64](1)))
+	})
+
 	It("is flagged for a network module in single quotes (R23)", func() {
 		grades := endOfTypeScript(func(w workspace) {
 			w.write("src/service/net.ts", "import { connect } from 'node:net';\nexport const call = connect;\n")
@@ -83,7 +96,7 @@ var _ = Describe("coach-eval review-grade with pinned inputs", func() {
 	}
 
 	It("refuses answer keys other than the protocol's (R22)", func() {
-		args := common(tasksRoot())
+		args := common(tasksRoot())[:6]
 		protocol, err := os.ReadFile(args[3])
 		Expect(err).NotTo(HaveOccurred())
 		args[3] = filepath.Join(GinkgoT().TempDir(), "protocol.json")
@@ -97,10 +110,16 @@ var _ = Describe("coach-eval review-grade with pinned inputs", func() {
 		Expect(got.stderr).To(ContainSubstring("keys_sha256"))
 	})
 
-	It("refuses an image that is not named by its content (R22)", func() {
-		got := at(append(common(tasksRoot()), "--image", "node:24")...)
+	It("refuses a task whose image is not named by its content, and takes no other image (R22)", func() {
+		root := tasksRoot()
+		Expect(os.CopyFS(filepath.Join(root, "typescript", "ts-loose"), os.DirFS("../reviewtasks/testdata/ts-sample"))).To(Succeed())
 
+		got := at(common(root)[:6]...)
 		Expect(got.code).To(Equal(reviewgrade.CommandInput))
-		Expect(got.stderr).To(ContainSubstring("sha256"))
+		Expect(got.stderr).To(ContainSubstring("local/sample"))
+
+		got = at(common(tasksRoot())...)
+		Expect(got.code).To(Equal(reviewgrade.CommandInput))
+		Expect(got.stderr).To(ContainSubstring("-image"))
 	})
 })

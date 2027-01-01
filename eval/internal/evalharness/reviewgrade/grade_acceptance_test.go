@@ -103,10 +103,10 @@ var _ = Describe("the problems left in a tree", func() {
 			w.replace("internal/service/total.go", "parcel, _ := Find(id)", "parcel, err := Find(id)\n\t\tif err != nil {\n\t\t\treturn 0, err\n\t\t}")
 		}, "p3"),
 		Entry("an argument left alone in TypeScript", "ts-sample", func(w workspace) {
-			done(w).replace("src/service/heaviest.ts", "weights.sort(", "[...weights].sort(")
+			w.replace("src/service/heaviest.ts", "weights.sort(", "[...weights].sort(")
 		}, "p2"),
 		Entry("an awaited call in TypeScript", "ts-sample", func(w workspace) {
-			done(w).replace("src/service/notify.ts", "void send", "await send")
+			w.replace("src/service/notify.ts", "void send", "await send")
 		}, "p4"),
 	)
 
