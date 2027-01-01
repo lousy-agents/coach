@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"testing/fstest"
-	"time"
 
 	"github.com/lousy-agents/coach/pkg/noshow"
 	. "github.com/onsi/ginkgo/v2"
@@ -101,11 +100,12 @@ var _ = Describe("What noshow/broken-reference costs and how much it reports", f
 		}
 		tree := agentsTree(links.String(), fstest.MapFS{".gitmodules": file(modules.String())})
 
-		start := time.Now()
-		report := runOnce(noshow.Input{FS: tree})
+		var report noshow.Report
+
+		took := runTime(10*longestCheckGap, func() { report = runOnce(noshow.Input{FS: tree}) })
 
 		Expect(findingsOf(report, brokenReference)).To(HaveLen(1000))
-		Expect(time.Since(start)).To(BeNumerically("<", 10*longestCheckGap), "each target is compared with each folder")
+		Expect(took).To(BeNumerically("<", 10*longestCheckGap), "each target is compared with each folder")
 	})
 
 	It("decides one missing target once, however many references name it", func() {

@@ -1,6 +1,7 @@
 package noshow_test
 
 import (
+	"context"
 	"io/fs"
 	"runtime"
 	"strings"
@@ -20,12 +21,13 @@ var _ = Describe("what bounds noshow.Run with ParallelReads", func() {
 				}
 				return nil
 			}}
-			ctx := newGapContext()
 
-			_, err := noshow.Run(ctx, noshow.Input{FS: tree, ParallelReads: true, Limits: limits})
+			gap := longestGap(func(ctx context.Context) {
+				_, err := noshow.Run(ctx, noshow.Input{FS: tree, ParallelReads: true, Limits: limits})
+				Expect(err).NotTo(HaveOccurred())
+			})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+			Expect(gap).To(BeNumerically("<", longestCheckGap))
 		},
 		Entry("with the default limits", noshow.Limits{}),
 		Entry("when max_ignore_steps ends the walk early", noshow.Limits{MaxIgnoreSteps: 100_000}),

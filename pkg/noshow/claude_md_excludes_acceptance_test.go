@@ -1,6 +1,7 @@
 package noshow_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -207,12 +208,13 @@ var _ = Describe("claudeMdExcludes in the repository's own .claude/settings.json
 		for i := range 25 {
 			tree[fmt.Sprintf("p%02d/CLAUDE.md", i)] = file("Text.\n")
 		}
-		ctx := newGapContext()
 
-		_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+		gap := longestGap(func(ctx context.Context) {
+			_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+			Expect(err).NotTo(HaveOccurred())
+		})
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+		Expect(gap).To(BeNumerically("<", longestCheckGap))
 	})
 
 	DescribeTable("looks at its context often however hard a pattern is to read or to match", Serial, func(pattern string) {
@@ -221,12 +223,12 @@ var _ = Describe("claudeMdExcludes in the repository's own .claude/settings.json
 			tree[fmt.Sprintf("p%03d/%s/CLAUDE.md", i, strings.Repeat("aab", 60))] = file("Text.\n")
 		}
 
-		ctx := newGapContext()
+		gap := longestGap(func(ctx context.Context) {
+			_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+			Expect(err).NotTo(HaveOccurred())
+		})
 
-		_, err := noshow.Run(ctx, noshow.Input{FS: tree})
-
-		Expect(err).NotTo(HaveOccurred())
-		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+		Expect(gap).To(BeNumerically("<", longestCheckGap))
 	},
 		Entry("thousands of ways to match each character", "**/*{"+strings.Repeat(",", 16_000)+"}*z"),
 		Entry("braces around braces, thousands deep", strings.Repeat("{", 8_000)+strings.Repeat("}", 8_000)),

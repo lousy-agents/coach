@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing/fstest"
-	"time"
 
 	"github.com/lousy-agents/coach/pkg/noshow"
 	. "github.com/onsi/ginkgo/v2"
@@ -180,12 +179,13 @@ var _ = Describe("What reading a hostile file for imports costs", func() {
 	DescribeTable("looks at its context at least every longestCheckGap", Serial, func(text func(n int) string) {
 		content := text(1 << 20)[:1<<20-64]
 		tree := importedTree(content)
-		ctx := newGapContext()
 
-		_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+		gap := longestGap(func(ctx context.Context) {
+			_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+			Expect(err).NotTo(HaveOccurred())
+		})
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+		Expect(gap).To(BeNumerically("<", longestCheckGap))
 	},
 		Entry("marks that open emphasis", func(n int) string { return "@a " + strings.Repeat("*a", n/2) }),
 		Entry("marks that open and close emphasis", func(n int) string { return "@a " + strings.Repeat("a*b*", n/4) }),
@@ -207,13 +207,15 @@ var _ = Describe("What reading a hostile file for imports costs", func() {
 		stoppedAt := 0
 
 		for ; ; stoppedAt++ {
-			start := time.Now()
-			_, err := noshow.Run(newCountdownContext(stoppedAt), noshow.Input{FS: tree})
+			var err error
+			took := runTime(10*longestCheckGap, func() {
+				_, err = noshow.Run(newCountdownContext(stoppedAt), noshow.Input{FS: tree})
+			})
 			if err == nil {
 				break
 			}
 			Expect(err).To(MatchError(context.Canceled))
-			Expect(time.Since(start)).To(BeNumerically("<", 10*longestCheckGap))
+			Expect(took).To(BeNumerically("<", 10*longestCheckGap))
 		}
 
 		Expect(stoppedAt).To(BeNumerically(">", 12))

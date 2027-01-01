@@ -53,12 +53,13 @@ var _ = Describe("How often a run over a large hostile .gitignore looks at its c
 	DescribeTable("never goes longer than longestCheckGap between two looks",
 		func(line string) {
 			tree := flatIgnoreTree(line, 100)
-			ctx := newGapContext()
 
-			_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+			gap := longestGap(func(ctx context.Context) {
+				_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+				Expect(err).NotTo(HaveOccurred())
+			})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+			Expect(gap).To(BeNumerically("<", longestCheckGap))
 		},
 		Entry("one long line of plain bytes", strings.Repeat("a", 1<<20-1)),
 		Entry("one long line of ?", strings.Repeat("?", 1<<20-1)),
@@ -74,11 +75,12 @@ var _ = Describe("How often a run looks at its context while one long bracket co
 	It("looks at least every longestCheckGap inside a bracket of two million [:, not only once it closes", Serial, func() {
 		tree := flatIgnoreTree("x["+strings.Repeat("[:", 1<<21-8)+"x]", 100)
 		limits := noshow.Limits{MaxFileBytes: 4 << 20, MaxIgnoreBytes: 8 << 20}
-		ctx := newGapContext()
 
-		_, err := noshow.Run(ctx, noshow.Input{FS: tree, Limits: limits})
+		gap := longestGap(func(ctx context.Context) {
+			_, err := noshow.Run(ctx, noshow.Input{FS: tree, Limits: limits})
+			Expect(err).NotTo(HaveOccurred())
+		})
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+		Expect(gap).To(BeNumerically("<", longestCheckGap))
 	})
 })

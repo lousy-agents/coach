@@ -94,12 +94,15 @@ func hostileTree(block string) fstest.MapFS {
 var _ = Describe("Frontmatter made to cost as much as it can (consensus panel round 22; issue #1463)", Serial, func() {
 	DescribeTable("ends without a panic, says what it could not decide, and looks at its context at least every longestCheckGap",
 		func(block string) {
-			ctx := newGapContext()
+			var report noshow.Report
 
-			report, err := noshow.Run(ctx, noshow.Input{FS: hostileTree(block)})
+			gap := longestGap(func(ctx context.Context) {
+				var err error
+				report, err = noshow.Run(ctx, noshow.Input{FS: hostileTree(block)})
+				Expect(err).NotTo(HaveOccurred())
+			})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+			Expect(gap).To(BeNumerically("<", longestCheckGap))
 			for _, fact := range report.Facts.RulePaths {
 				Expect(len(fact.Values)).To(BeNumerically("<=", 100))
 			}
@@ -118,12 +121,13 @@ var _ = Describe("Frontmatter made to cost as much as it can (consensus panel ro
 	DescribeTable("looks at its context as often while it looks for where a key is written, in a file as long as it may be",
 		func(path, key string, length int) {
 			tree := fstest.MapFS{path: file("---\nx: " + strings.Repeat("? "+key, length/(len(key)+2)-10) + "\n---\n")}
-			ctx := newGapContext()
 
-			_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+			gap := longestGap(func(ctx context.Context) {
+				_, err := noshow.Run(ctx, noshow.Input{FS: tree})
+				Expect(err).NotTo(HaveOccurred())
+			})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+			Expect(gap).To(BeNumerically("<", longestCheckGap))
 		},
 		Entry("paths, in a rule", rulePath, "paths", maxFile), Entry("see, in another file", "AGENTS.md", "see", maxFile),
 		Entry("applyTo, in a Copilot file as long as noshow compares with YAML", instructionPath, "applyTo", maxBlock),
