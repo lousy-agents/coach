@@ -120,7 +120,7 @@ var _ = Describe("a real container", Label("docker"), func() {
 
 	It("grades a TypeScript task as the host does (R22)", func() {
 		task := sampleTask("ts-sample")
-		end := allProblems(task).replace("src/service/notify.ts", "void send", "await send")
+		end := done(allProblems(task)).replace("src/service/notify.ts", "void send", "await send")
 		record := recordOf(task, allProblems(task), end, perfectReview(task)...)
 
 		contained := gradeWith(reviewgrade.Docker{Image: smallImage}, task, record)
