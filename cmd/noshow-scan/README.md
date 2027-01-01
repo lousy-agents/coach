@@ -24,8 +24,8 @@ git ls-files -z --others --ignored --exclude-standard --directory
 ```
 
 Run from a folder that git ignores, or one that holds only ignored files, git prints `./`. The command refuses that
-entry: there is nothing git keeps to scan. git also does not list what a submodule ignores; ask each submodule too and
-put its path before its entries.
+entry: there is nothing git keeps to scan. git also does not list what a submodule ignores,
+so the command checks those files.
 
 Only the listed paths are left out. The command reads no `.gitignore`, exclude file or global excludes file, even when
 the list is empty. Two things follow:
