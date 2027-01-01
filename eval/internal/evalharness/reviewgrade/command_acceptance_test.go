@@ -2,6 +2,7 @@ package reviewgrade_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 
@@ -43,8 +44,23 @@ func tasksRoot() string {
 	return root
 }
 
+// openProtocol has the study's rules without its pinned answer keys, which are not the sample's.
+func openProtocol() string {
+	GinkgoHelper()
+	data, err := os.ReadFile("../../../../docs/evaluation/review-study/protocol.draft.json")
+	Expect(err).NotTo(HaveOccurred())
+	var document map[string]any
+	Expect(json.Unmarshal(data, &document)).To(Succeed())
+	document["seeds"].(map[string]any)["keys_sha256"] = nil
+	data, err = json.MarshalIndent(document, "", "  ")
+	Expect(err).NotTo(HaveOccurred())
+	path := filepath.Join(GinkgoT().TempDir(), "protocol.json")
+	Expect(os.WriteFile(path, data, 0o600)).To(Succeed())
+	return path
+}
+
 func common(tasks string) []string {
-	return []string{"--tasks", tasks, "--protocol", "../../../../docs/evaluation/review-study/protocol.draft.json", "--eval-module", "../../..", "--image", "sample@sha256:" + sampleHash}
+	return []string{"--tasks", tasks, "--protocol", openProtocol(), "--eval-module", "../../..", "--image", "sample@sha256:" + sampleHash}
 }
 
 var _ = Describe("coach-eval review-check", func() {
