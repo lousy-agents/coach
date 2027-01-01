@@ -49,7 +49,7 @@ var _ = Describe("coach-eval review-chart", func() {
 		text := words(studyreport.Chart(analysis))
 
 		for _, want := range []string{
-			"Preliminary", "one run", "Coach’s maker", "Go: 11 of 12 tasks, 40 planted problems", "half of the weight", "Coach as a hook",
+			"Preliminary", "one run", "Coach’s maker", "Go: 11 of 12 tasks, 40 planted problems", "half of the weight", "written after shapes from Coach’s own rules", "Coach as a hook",
 			"55% against 30%", "−5 to +55", "12.0 s against 4.0 min", "0.020× to 0.11×", "5.0k against 50.0k",
 		} {
 			Expect(text).To(ContainSubstring(want))

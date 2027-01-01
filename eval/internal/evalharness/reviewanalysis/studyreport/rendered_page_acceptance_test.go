@@ -109,6 +109,7 @@ var _ = Describe("what a reader sees on the report page", func() {
 
 	It("(R32) says beside the Go verdicts that the Go problems follow Coach's published rules", func() {
 		Expect(text()).To(MatchRegexp(`Go: Coach hook against the blind review[^~]{0,700}written after shapes from Coach’s published rules, which favors Coach`))
+		Expect(text()).To(MatchRegexp(`missed all[^~]{0,20}In Go, the problems that Coach has a rule for were written after shapes from Coach’s published rules`), "the summary at the top")
 	})
 
 	It("(R32) puts the verdict on speed and tokens in one sentence with the one on missed problems", func() {
