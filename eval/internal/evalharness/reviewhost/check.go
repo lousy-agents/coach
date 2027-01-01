@@ -254,6 +254,22 @@ func (h *Host) usedBefore(permission Permission, fresh bool) (spent, error) {
 	return used, nil
 }
 
+// startable says why a run by this draft could not do what the draft promises. A run that is there already may end its
+// labelling after the last start.
+func (h *Host) startable(ready *Ready, draft Protocol) error {
+	_, going, err := readState(h.Home.stateFile())
+	if err != nil {
+		return err
+	}
+	if (ready.fresh || !going) && !h.Now().Before(draft.Clock.LastStart) {
+		return fmt.Errorf("clock.last_start in the draft, %s, has passed. This is for the study's maintainers, not for you", draft.Clock.LastStart.Format(time.RFC3339))
+	}
+	if ready.Permission.Model == "" {
+		return nil
+	}
+	return ready.Permission.covers(draft.Budget)
+}
+
 func (h *Host) draft(ctx context.Context, ready *Ready) (string, error) {
 	data, err := os.ReadFile(filepath.Join(h.Checkout, filepath.FromSlash(draftPath)))
 	if err != nil {
@@ -269,6 +285,9 @@ func (h *Host) draft(ctx context.Context, ready *Ready) (string, error) {
 	}
 	if wrong := pins.mismatches(draft, ready.Permission); len(wrong) > 0 {
 		return "", fmt.Errorf("the draft does not state what this runner uses: %s. This is for the study's maintainers, not for you", strings.Join(wrong, ", "))
+	}
+	if err := h.startable(ready, draft); err != nil {
+		return "", err
 	}
 	used, err := h.usedBefore(ready.Permission, ready.fresh)
 	if err != nil {

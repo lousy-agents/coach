@@ -18,7 +18,7 @@ import (
 const inputInvalid = 2
 
 type options struct {
-	records, protocol, posted, matcherErrors, phase, rawPosted, tries, needs string
+	records, protocol, posted, matcherErrors, phase, rawPosted, tries, needs, status string
 }
 
 // Run prints the analysis of a records directory as JSON. It exits with 2, and prints no number, when the records do
@@ -35,6 +35,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&from.rawPosted, "raw-posted", "", "the same JSON for the comment that states the hash of the raw records")
 	flags.StringVar(&from.tries, "tries", "", "the runner's list of tries, <phase>-blocks.json beside the records")
 	flags.StringVar(&from.needs, "needs", "", "finding-needs.json, what it takes to find each problem")
+	flags.StringVar(&from.status, "status", "", "the runner's status.json, for how the pilot used its budget")
 	if flags.Parse(args) != nil {
 		return inputInvalid
 	}
@@ -81,6 +82,13 @@ func (from options) analyse() (Analysis, error) {
 	if err != nil {
 		return Analysis{}, err
 	}
+	if err := plan.checkNeeds(from.needs); err != nil {
+		return Analysis{}, err
+	}
+	pilot, err := readPilotBudget(from.status)
+	if err != nil {
+		return Analysis{}, err
+	}
 	matcherErrors, labels, err := readMatcherErrors(from.matcherErrors, plan.Arms)
 	if err != nil {
 		return Analysis{}, err
@@ -114,6 +122,7 @@ func (from options) analyse() (Analysis, error) {
 		SchemaVersion: "1", Phase: from.phase, Protocol: reviewrecords.Protocol{ID: plan.ID, SHA256: hash}, Posted: read.Posted, RawPosted: read.RawPosted,
 		Versions: study.Versions, LeftOut: study.Left, Unfinished: study.Unfinished, Flagged: study.Flagged, Regraded: study.Regraded,
 		Records:       Records{Count: study.Records, SHA256: study.RecordsSHA256, RawSHA256: study.RawSHA256, TriesSHA256: read.Tries.SHA256, HeldBack: study.HeldBack},
+		PilotBudget:   pilot,
 		MatcherErrors: matcherErrors, Labels: labels, Languages: analyse(study.Blocks, plan, from.phase, matcherErrors),
 	}, nil
 }
@@ -130,6 +139,24 @@ func readTries(path string) (*recordedblocks.Tries, error) {
 	}
 	tries.SHA256 = reviewrecords.SHA256(data)
 	return tries, nil
+}
+
+// readPilotBudget takes one field of the runner's status, or gives nil without a path.
+func readPilotBudget(path string) (*PilotBudget, error) {
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var status struct {
+		PilotBudget *PilotBudget `json:"pilot_budget"`
+	}
+	if err := json.Unmarshal(data, &status); err != nil || status.PilotBudget == nil {
+		return nil, fmt.Errorf("%s has no pilot_budget: %v", path, err)
+	}
+	return status.PilotBudget, nil
 }
 
 func readProtocol(path string) (protocol, string, error) {

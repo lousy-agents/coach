@@ -39,6 +39,8 @@ func (b blocks) reserve() int64 { return int64(b.runs) * b.tokens }
 type spent struct {
 	trials int
 	tokens int64
+	// records are those of the try, for the count of the pilot's budget.
+	records []Record
 }
 
 func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.Task) (blocks, error) {
@@ -51,26 +53,23 @@ func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.
 		order = reviewrun.BlockOrder(slices.Collect(maps.Keys(byID)), protocol.Seeds.Order)
 	}
 	runs, err := reviewrun.ModelRuns(protocol.Arms)
+	most := min(s.Permission.Caps.TokensPerRun, s.allowed(phase, protocol.Budget).TokensPerRun)
 	b := blocks{
 		phase: phase, order: order, runs: runs, parallel: protocol.ParallelRuns,
-		tokens: s.Permission.Caps.TokensPerRun,
+		tokens: most,
 		run: func(ctx context.Context, block string, attempt int) (spent, error) {
 			var used spent
-			var kept []Record
 			err := s.RunBlock(ctx, s.settings(phase, protocol), reviewrun.Block{Task: byID[block], Attempt: attempt}, s.heard, func(record Record) error {
 				used.trials += len(record.Processes)
-				used.tokens += tokensOf(record, s.Permission.Caps.TokensPerRun)
+				used.tokens += tokensOf(record, most)
 				s.heardAnswer(record)
-				kept = append(kept, record)
+				used.records = append(used.records, record)
 				_, err := s.store(phase).Write(record)
 				if err != nil {
 					err = errors.Join(err, s.keepUnsaved(phase, record))
 				}
 				return err
 			})
-			if phase == phasePilot && err == nil {
-				s.measurePilot(protocol.Budget, kept)
-			}
 			return used, err
 		},
 	}
@@ -182,6 +181,9 @@ func (s *session) ended(b blocks, block string, number int, used spent, err erro
 	if last.Outcome != outcomeStopped {
 		s.heardTrouble(block, err)
 	}
+	if b.phase == phasePilot && err == nil {
+		s.measurePilot(used.records)
+	}
 	if err != nil {
 		last.Trials = min(last.Trials, used.trials+1)
 		s.checkOnline = true
@@ -210,15 +212,12 @@ func outcomeOf(err error) (outcome, step string) {
 }
 
 func (s *session) settings(phase string, protocol Protocol) reviewrun.Settings {
-	caps, allowed := s.Permission.Caps, protocol.Budget.allowance
-	if phase == phaseConfirmatory && s.larger() {
-		allowed = protocol.Budget.Larger
-	}
+	caps, allowed := s.Permission.Caps, s.allowed(phase, protocol.Budget)
 	return reviewrun.Settings{
 		RunID: s.state.RunID, Phase: phase, Protocol: reviewrecords.Protocol{ID: protocol.ProtocolID, SHA256: protocol.SHA256},
 		Versions: s.Versions, Arms: protocol.Arms, Seed: protocol.Seeds.Order, Marker: protocol.Publication.MarkerString,
 		Prompts: s.Prompts, Steps: allowed.Steps, Token: s.Token, Now: s.Now,
-		Caps: reviewrun.Caps{Tokens: caps.TokensPerRun, Turns: min(caps.TurnsPerRun, allowed.TurnsPerRun), Timeout: time.Duration(caps.TimeoutSeconds) * time.Second},
+		Caps: reviewrun.Caps{Tokens: min(caps.TokensPerRun, allowed.TokensPerRun), Turns: min(caps.TurnsPerRun, allowed.TurnsPerRun), Timeout: time.Duration(caps.TimeoutSeconds) * time.Second},
 	}
 }
 

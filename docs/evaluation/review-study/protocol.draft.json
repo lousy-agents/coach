@@ -248,6 +248,7 @@
     "records_sha256": null
   },
   "pins": {
+    "finding_needs_sha256": "eb8a7c87ad6dc9baedd87dae378d0deac5316c72161088383306ed8e9ee32bfd",
     "coach": {
       "binary_sha256": {
         "amd64": "4f264e776c6bbd33f73c10a8c04fc798c9efd22f39f427bc601c4f8b53594260",
@@ -525,6 +526,7 @@
       "review_and_act": 32
     },
     "turns_per_run": 50,
+    "tokens_per_run": 5000000,
     "near_stop": 40,
     "most_at_stated": 0.3,
     "larger": {
@@ -534,7 +536,8 @@
         "act": 18,
         "review_and_act": 48
       },
-      "turns_per_run": 80
+      "turns_per_run": 80,
+      "tokens_per_run": 10000000
     },
     "rule": "Each agent is told the steps of its role. review_and_act has the sum of review and act. turns_per_run stops any process, and so do the token and time caps of the permission. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them went over near_stop turns or was stopped at turns_per_run, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
   }

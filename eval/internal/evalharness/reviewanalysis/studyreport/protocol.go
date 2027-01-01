@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis/recordedblocks"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 )
 
 type protocol struct {
@@ -128,6 +130,21 @@ func (p protocol) languages() []string {
 		languages[each.Language] = true
 	}
 	return slices.Sorted(maps.Keys(languages))
+}
+
+// checkNeeds refuses labels other than those that the protocol names. They were made before the runs they sort.
+func (p protocol) checkNeeds(path string) error {
+	var pins struct {
+		Needs string `json:"finding_needs_sha256"`
+	}
+	if path == "" || json.Unmarshal(p.Pins, &pins) != nil || pins.Needs == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err == nil && reviewrecords.SHA256(data) != pins.Needs {
+		err = fmt.Errorf("--needs: %s is not the file of the protocol's finding_needs_sha256", path)
+	}
+	return err
 }
 
 // pins reads what the protocol fixes, and refuses one with a value that was never filled in.

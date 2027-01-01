@@ -111,14 +111,15 @@ func (p Permission) holds(draft Protocol, tasks map[string]map[string]string, us
 	if need, left := blocks*runs+labelCalls, p.Caps.Trials-used.trials; left < need {
 		return fmt.Errorf("decision 15.15 leaves %d trials, and the plan needs %d", left, need)
 	}
-	if need, left := int64(2*runs)*p.Caps.TokensPerRun+labelCalls*labelTokens, p.Caps.TokensTotal-used.tokens; left < need {
+	if need, left := int64(2*runs)*min(p.Caps.TokensPerRun, draft.Budget.TokensPerRun)+labelCalls*labelTokens, p.Caps.TokensTotal-used.tokens; left < need {
 		return fmt.Errorf("decision 15.15 leaves %d tokens in all, and a block and the labels can need %d", left, need)
 	}
 	return nil
 }
 
 // seededOrder is the order in which the blocks of all confirmatory tasks run: each language has its own, and they take
-// turns, so that an early end leaves whole blocks of both. A shorter sample keeps it.
+// turns, so that an early end leaves whole blocks of both. A shorter sample keeps it. The tasks without problems come
+// last in a language, because they say nothing about missed problems, and a small sample needs all it can get of those.
 func (p Protocol) seededOrder(tasks []reviewtasks.Task) []string {
 	queues := [][]string{p.seededTasks(tasks, "go"), p.seededTasks(tasks, "typescript")}
 	var order []string
@@ -133,13 +134,13 @@ func (p Protocol) seededOrder(tasks []reviewtasks.Task) []string {
 }
 
 func (p Protocol) seededTasks(tasks []reviewtasks.Task, language string) []string {
-	var ids []string
+	ids := map[bool][]string{}
 	for _, task := range tasks {
 		if task.Phase == phaseConfirmatory && task.Language == language {
-			ids = append(ids, task.ID)
+			ids[task.HasProblems] = append(ids[task.HasProblems], task.ID)
 		}
 	}
-	return reviewrun.BlockOrder(ids, p.Seeds.Order)
+	return append(reviewrun.BlockOrder(ids[true], p.Seeds.Order), reviewrun.BlockOrder(ids[false], p.Seeds.Order)...)
 }
 
 // cutFromTheEnd says whether the named tasks of a language are the first ones of its seeded order.

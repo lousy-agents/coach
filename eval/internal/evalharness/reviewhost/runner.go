@@ -155,6 +155,9 @@ func (s *session) run(ctx context.Context) error {
 	if s.PilotOnly {
 		return s.publishSurely(ctx, status{State: "pilot_done"})
 	}
+	if err := s.pilotFinished(ctx, pilot); err != nil {
+		return err
+	}
 	if err := s.publishSurely(ctx, status{State: "pilot_done"}); err != nil && ctx.Err() == nil {
 		s.say("%v. It is tried again while the runner waits", err)
 	}
@@ -194,6 +197,19 @@ func (s *session) run(ctx context.Context) error {
 	}
 	s.say("Done. The records are pushed")
 	return nil
+}
+
+// pilotFinished ends the run when a pilot block failed for good. Half a pilot can say neither which budget the runs
+// need nor how many of them fit.
+func (s *session) pilotFinished(ctx context.Context, pilot blocks) error {
+	s.mu.Lock()
+	_, failed := s.state.count(pilot.phase, pilot.order)
+	s.mu.Unlock()
+	if failed == 0 {
+		return nil
+	}
+	end := &stopped{code: "pilot_unfinished", text: "a pilot block never finished, so no confirmatory run may start"}
+	return errors.Join(end, s.publishSurely(ctx, status{State: "stopped", Reasons: []string{end.code}}))
 }
 
 func (s *session) say(format string, args ...any) {

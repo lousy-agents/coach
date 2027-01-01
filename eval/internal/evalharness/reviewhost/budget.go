@@ -38,6 +38,9 @@ func (a allowance) check() error {
 	if a.TurnsPerRun <= 0 {
 		return errors.New("the protocol's budget has no turns_per_run")
 	}
+	if a.TokensPerRun <= 0 {
+		return errors.New("the protocol's budget has no tokens_per_run")
+	}
 	for _, role := range reviewrun.Roles {
 		if a.Steps[role] <= 0 {
 			return fmt.Errorf("the protocol's budget has no steps for %s", role)
@@ -54,37 +57,66 @@ type budgetUse struct {
 	Larger    bool `json:"larger"`
 }
 
-func (u *budgetUse) add(budget Budget, step string, process reviewrecords.Process) {
-	turns, known := process.Turns.Value()
-	if !known {
-		turns = int64(len(process.Calls))
+// replies is how many steps a process took, in the sense of the prompts and of the CLI's hard stop. The CLI's num_turns
+// is another number: it goes up with every tool result, and one reply can ask for several.
+func replies(process reviewrecords.Process) int {
+	count := 0
+	for _, call := range process.Calls {
+		if call.Agent == "main" {
+			count++
+		}
 	}
+	return count
+}
+
+func (u *budgetUse) add(budget Budget, step string, process reviewrecords.Process) {
+	steps := replies(process)
 	stated := budget.Steps[process.Role]
 	if step == "author_with_hook" {
 		// The fix pass that the hook starts belongs to the same process, and nothing tells the agent its budget.
 		stated += budget.Steps["act"]
 	}
 	u.Processes++
-	if turns >= int64(stated) {
+	if steps >= stated {
 		u.AtStated++
 	}
-	if turns > int64(budget.NearStop) || process.Exit.Reason == "turn_cap" {
+	if steps > budget.NearStop || process.Exit.Reason == "turn_cap" {
 		u.NearStop++
 	}
 	u.Larger = u.NearStop > 0 || float64(u.AtStated) > budget.MostAtStated*float64(u.Processes)
 }
 
-// measurePilot counts a finished block. In one that a fault broke, a process may have ended too early to say anything.
-func (s *session) measurePilot(budget Budget, records []Record) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// allowed is what every process of a phase gets.
+func (s *session) allowed(phase string, budget Budget) allowance {
+	return budget.pick(phase == phaseConfirmatory && s.larger())
+}
+
+func (b Budget) pick(larger bool) allowance {
+	if larger {
+		return b.Larger
+	}
+	return b.allowance
+}
+
+// covers says whether the owner's caps for one process are enough for the larger budget too. Otherwise the pilot could
+// ask for a budget that the runs would then not get.
+func (p Permission) covers(budget Budget) error {
+	if p.Caps.TokensPerRun < budget.Larger.TokensPerRun {
+		return fmt.Errorf("decision 15.15 allows %d tokens_per_run, and the larger budget can need %d", p.Caps.TokensPerRun, budget.Larger.TokensPerRun)
+	}
+	if p.Caps.TurnsPerRun < budget.Larger.TurnsPerRun {
+		return fmt.Errorf("decision 15.15 allows %d turns_per_run, and the larger budget can need %d", p.Caps.TurnsPerRun, budget.Larger.TurnsPerRun)
+	}
+	return nil
+}
+
+// measurePilot needs s.mu. It counts a finished block, in the same save that notes the end of it. In a block that a
+// fault broke, a process may have ended too early to say anything.
+func (s *session) measurePilot(records []Record) {
 	for _, record := range records {
 		for _, process := range record.Processes {
-			s.state.PilotBudget.add(budget, record.Step, process)
+			s.state.PilotBudget.add(s.Draft.Budget, record.Step, process)
 		}
-	}
-	if err := s.save(); err != nil {
-		s.say("The state could not be saved: %v", err)
 	}
 }
 

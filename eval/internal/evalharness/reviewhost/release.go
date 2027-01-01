@@ -55,9 +55,9 @@ func (s *session) worthWaiting() error {
 	block := s.state.longest(phasePilot)
 	runs, _ := reviewrun.ModelRuns(s.Draft.Arms)
 	trials, tokens := s.spent()
-	caps := s.Permission.Caps
+	caps, most := s.Permission.Caps, min(s.Permission.Caps.TokensPerRun, s.Draft.Budget.pick(s.state.PilotBudget.Larger).TokensPerRun)
 	if !now.Before(s.Draft.Clock.LastStart) || s.Permission.expiry().Sub(now) < max(leastTimeToRun, block) || s.hoursLeft(now) <= block ||
-		trials+runs+labelCalls > caps.Trials || tokens+int64(runs)*caps.TokensPerRun+labelCalls*labelTokens > caps.TokensTotal {
+		trials+runs+labelCalls > caps.Trials || tokens+int64(runs)*most+labelCalls*labelTokens > caps.TokensTotal {
 		return &stopped{code: "no_frozen_protocol", text: "no frozen protocol came while the permission still left enough time, trials and tokens for a block"}
 	}
 	return nil
