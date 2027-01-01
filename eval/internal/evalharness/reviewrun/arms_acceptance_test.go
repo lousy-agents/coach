@@ -140,7 +140,7 @@ var _ = Describe("The arms of a block", func() {
 			Expect(common).To(Equal(first))
 		}
 		Expect(first).To(ContainElements("--model", model, "--effort", "high", "--max-turns", "80"))
-		Expect(first).To(ContainElements("--disallowedTools", "Bash(git commit:*),Bash(git * commit:*),Bash(git * commit)"), "a commit would hide the change from Coach alone")
+		Expect(first).To(ContainElements("--disallowedTools", "Bash(git commit:*),Bash(git * commit),Bash(git * commit *)"), "a commit would hide the change from Coach alone")
 		tools := first[slices.Index(first, "--tools")+1]
 		Expect(strings.Split(tools, ",")).To(ConsistOf("Bash", "Edit", "Glob", "Grep", "Read", "Write"))
 	})
