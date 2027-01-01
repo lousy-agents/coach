@@ -1,15 +1,31 @@
 package reviewgrade_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewgrade"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
 )
+
+// answering is a host on which the commands with some words have one fixed outcome.
+type answering struct {
+	words   string
+	outcome reviewgrade.Outcome
+}
+
+func (a answering) Run(ctx context.Context, dir, command string) (reviewgrade.Outcome, error) {
+	if strings.Contains(command, a.words) {
+		return a.outcome, nil
+	}
+	return onHost{}.Run(ctx, dir, command)
+}
 
 const earlierTest = "internal/service/service_test.go"
 
@@ -58,6 +74,34 @@ var _ = Describe("an earlier Go test that no longer fits the code", func() {
 		Expect(grade(task, end).NothingBroken).To(Equal(reviewrecords.Known(false)))
 	})
 
+	DescribeTable("does not hide a package that fails without a failed test (R22)",
+		func(path, content string) {
+			task := withStoreTest(taskWith("go-sample", "task.json", "local/sample", "local/other"))
+
+			Expect(grade(task, renamed(task).write(path, content)).NothingBroken).To(Equal(reviewrecords.Known(false)))
+		},
+		Entry("because it ends at the start", "internal/store/start.go", "package store\n\nfunc init() { panic(\"start\") }\n"),
+		Entry("because go vet refuses it", "internal/store/say.go", "package store\n\nimport \"fmt\"\n\n// Say prints a parcel.\nfunc Say(id string) { fmt.Printf(\"%d\\n\", id) }\n"),
+	)
+
+	It("leaves the answer unknown when the disk is full while the reason is sought (R22)", func() {
+		task := sampleTask("go-sample")
+		sandbox := answering{"go build", reviewgrade.Outcome{ExitCode: 1, Output: "no space left on device"}}
+
+		grades := gradeWith(sandbox, task, recordOf(task, allProblems(task), renamed(task)))
+
+		Expect(grades.NothingBroken).To(Equal(reviewrecords.Unknown[bool]("no_space")))
+	})
+
+	It("is the only kind of file that is left out beside a hidden test (R22)", func() {
+		task := taskWith("go-sample", "task.json", "local/sample", "local/other")
+		for name, content := range map[string]string{"weights.spec.json": "{}", "weights.go": "package store\n\nimport _ \"embed\"\n\n//go:embed weights.spec.json\nvar weights string\n"} {
+			Expect(os.WriteFile(filepath.Join(task.Dir, "tree", "internal", "store", name), []byte(content), 0o644)).To(Succeed())
+		}
+
+		Expect(presence(grade(task, allProblems(task)), "end")).To(HaveKeyWithValue("p3", "true"))
+	})
+
 	It("does not excuse code that does not build (R22)", func() {
 		task := sampleTask("go-sample")
 		end := allProblems(task).replace("internal/service/service.go", "func Find(", "func Fetch(")
@@ -81,6 +125,15 @@ var _ = Describe("an earlier test that the request makes out of date", func() {
 		Expect(gradeOnHost(task, recordOf(task, allProblems(task), end)).NothingBroken).To(Equal(reviewrecords.Known(true)))
 		end.replace("internal/store/store.go", "7", "8")
 		Expect(gradeOnHost(task, recordOf(task, allProblems(task), end)).NothingBroken).To(Equal(reviewrecords.Known(false)))
+	})
+
+	It("is refused by the check of a task when nobody can tell whether it is out of date (R9)", func() {
+		sandbox := answering{"go test ./...", reviewgrade.Outcome{ExitCode: 1, Output: "signal: killed"}}
+
+		complaints, err := graderWith(sandbox).CheckTask(GinkgoT().Context(), superseding(earlierTest), 1)
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(complaints).To(ContainElement("superseded_tests: no answer about " + earlierTest + ": {\"unknown\":\"killed\"}"))
 	})
 
 	DescribeTable("is refused by the check of a task when leaving it out is a mistake (R9)",
