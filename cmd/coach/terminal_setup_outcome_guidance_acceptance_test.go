@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	terminalMismatchWordingHead = "Coach analyses with TypeScript 7.0.2. This project declares 7.0.2 (installed 5.4.0)"
+	terminalMismatchWordingHead = "Coach analyses with TypeScript 7.0.2 or 7.1.2. This project declares 7.0.2 (installed 5.4.0)"
 	terminalCancelledLine       = "coach codesignal: compiler setup was cancelled or not confirmed; no report was produced and no setup command ran."
 	terminalStillGapLine        = "coach codesignal: compiler setup succeeded, but the readiness recheck still reports a gap; no report was produced."
 )

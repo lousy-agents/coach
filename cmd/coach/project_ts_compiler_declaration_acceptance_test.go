@@ -100,9 +100,9 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 
 				Expect(doc.Checks.Compiler.State).To(Equal("fail"))
 				Expect(doc.Checks.Compiler.Code).To(Equal("typescript_version_mismatch"), "got code=%s", doc.Checks.Compiler.Code)
-				Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.0.2"))
+				Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.1.2"))
 				Expect(doc.Checks.Compiler.FoundVersion).To(Equal("5.4.0"))
-				Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2"}))
+				Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2", "7.1.2"}))
 
 				Expect(text).To(ContainSubstring("found_version=5.4.0"))
 			})

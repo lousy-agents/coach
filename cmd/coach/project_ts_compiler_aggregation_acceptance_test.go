@@ -83,10 +83,10 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 				Expect(doc.Checks.Compiler.Code).To(Equal("typescript_version_mismatch"))
 				Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.0.2"))
 				Expect(doc.Checks.Compiler.FoundVersion).To(Equal("5.9.3"), "the installed compiler governs, never the declaration")
-				Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2"}))
+				Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2", "7.1.2"}))
 
 				Expect(text).To(ContainSubstring("compiler: fail (typescript_version_mismatch)"))
-				Expect(text).To(ContainSubstring("supported_versions=7.0.2"))
+				Expect(text).To(ContainSubstring("supported_versions=7.0.2,7.1.2"))
 			})
 		})
 
@@ -286,8 +286,8 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 
 			Expect(doc.Checks.Compiler.Code).To(Equal("typescript_version_mismatch"), "an unsupported candidate at a mise origin is still an unsupported candidate, got code=%s", doc.Checks.Compiler.Code)
 			Expect(doc.Checks.Compiler.FoundVersion).To(Equal("9.9.9"))
-			Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.0.2"))
-			Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2"}))
+			Expect(doc.Checks.Compiler.ExpectedVersion).To(Equal("7.1.2"))
+			Expect(doc.Checks.Compiler.SupportedVersions).To(Equal([]string{"7.0.2", "7.1.2"}))
 			Expect(text).To(ContainSubstring("found_version=9.9.9"))
 		})
 	})

@@ -124,7 +124,7 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			Expect(exitCode).To(Equal(2), "stdout: %s stderr: %s", stdout, stderr)
 			Expect(stdout).To(BeEmpty(), "never producing a report means nothing is written to stdout")
 			Expect(strings.TrimSpace(string(stderr))).To(Equal("typescript_version_mismatch (.@5.4.0): run coach codesignal --baseline --check-project --project-language typescript --project-config project.json\n"+
-				"coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript 5.4.0 (installed 5.4.0), which cannot supply 7.0.2, "+noMiseRouteTail), "a version mismatch with no mise is told the numbered route, which names the installed version")
+				"coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript 5.4.0 (installed 5.4.0), which cannot supply 7.0.2 or 7.1.2, "+noMiseRouteTail), "a version mismatch with no mise is told the numbered route, which names the installed version")
 			Expect(string(stderr)).NotTo(ContainSubstring("coach:"))
 			Expect(string(stderr)).NotTo(ContainSubstring("--prepare-compiler"), "O2 withholds the appended --prepare-compiler command when nothing is genuinely offered, got %q", stderr)
 			Expect(string(stderr)).NotTo(ContainSubstring(repo), "the refusal must never print a filesystem path, got %q", stderr)
