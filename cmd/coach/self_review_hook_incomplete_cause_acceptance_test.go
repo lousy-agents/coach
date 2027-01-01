@@ -228,6 +228,30 @@ func hookStrictExemptReport(exempt bool) string {
 	return string(raw)
 }
 
+func hookStrictExemptReportWithCauses(causes ...string) string {
+	var report map[string]any
+	Expect(json.Unmarshal([]byte(hookStrictExemptReport(true)), &report)).To(Succeed())
+	report["incomplete_causes"] = causes
+	raw, err := json.MarshalIndent(report, "", "  ")
+	Expect(err).NotTo(HaveOccurred())
+	return string(raw)
+}
+
+// hookReportQuoting is a clean report with one finding, not introduced, whose evidence is text taken from a repository file.
+func hookReportQuoting(evidence string) string {
+	var report map[string]any
+	Expect(json.Unmarshal([]byte(hookStrictExemptReport(false)), &report)).To(Succeed())
+	report["signals"] = []any{map[string]any{"rule_id": "state.hidden_input_mutation", "lifecycle": "existing", "evidence": evidence}}
+	raw, err := json.MarshalIndent(report, "", "  ")
+	Expect(err).NotTo(HaveOccurred())
+	return string(raw)
+}
+
+func hookStrictExemptReasonFor(cause string) string {
+	return "coach self-review is not clean: the review is incomplete: " + cause +
+		" (exit 0: the strict flag did not fail on unread route handlers in this release; this is a limit of Coach's search, so do not change code only to clear it). Tell the user."
+}
+
 // Exit 0 from --fail-on-incomplete-coverage no longer means every input was read: the strict flag lets unread route handlers
 // through in this release (#1265), and the report marks it with bypass_strict_exempt. The hook reads the mark and does not
 // call that review clean.
@@ -238,8 +262,25 @@ var _ = Describe("the documented self-review hook does not call a review clean w
 				It("names the cause and says the strict flag did not fail on it, though coach exited 0", func() {
 					got := hookReason(runDocsHookWithExit(hookStrictExemptReport(true), withJQ, mode, 0), mode)
 
-					Expect(got).To(Equal("coach self-review is not clean: the review is incomplete: " + hookUnreadHandlerCause +
-						" (exit 0: the strict flag did not fail on unread route handlers in this release). Tell the user."))
+					Expect(got).To(Equal(hookStrictExemptReasonFor(hookUnreadHandlerCause)))
+				})
+
+				It("counts the other causes of a review that exited 0", func() {
+					report := hookStrictExemptReportWithCauses(hookUnreadHandlerCause, hookBudgetCause)
+
+					got := hookReason(runDocsHookWithExit(report, withJQ, mode, 0), mode)
+
+					Expect(got).To(Equal(hookStrictExemptReasonFor(hookUnreadHandlerCause + " (+1 more: run coach codesignal --worktree to read them)")))
+				})
+
+				It("does not read the mark from evidence that quotes it (the control)", func() {
+					report := hookReportQuoting(`"bypass_strict_exempt":true`)
+
+					outcome := runDocsHookWithExit(report, withJQ, mode, 0)
+
+					Expect(outcome.exitCode).To(Equal(0), "stderr: %s", outcome.stderr)
+					Expect(outcome.stdout).To(BeEmpty())
+					Expect(outcome.stderr).To(BeEmpty())
 				})
 
 				It("passes silently when coach exited 0 and nothing is marked exempt (the control)", func() {
