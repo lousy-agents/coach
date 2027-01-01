@@ -206,6 +206,10 @@ jobs:
       - name: js-ci
         run: mise run js-ci
 
+      # The lockfiles are what coach installs on a user's machine, so each one's registry signatures are checked here.
+      - name: pins-signatures
+        run: mise run pins-signatures
+
   # Parallel with js-verify: both need Node, neither waits on the other.
   projectmodel-sidecar:
     runs-on: ubuntu-latest
