@@ -54,5 +54,33 @@ They come from [expr-lang/expr](https://github.com/expr-lang/expr) (MIT; its lic
 - The functions that hold a problem were chosen by hand and not drawn by a seed. The problems were written by hand after the shapes of `eval/internal/evalgen/planted`.
 - The numbers per class differ from `problem_classes` in the protocol draft. The real commits hold no check_then_act and no unreleased_resource.
 - The rules of `go-05` say nothing about `internal/domain`. With that layer named, an independent detector reported calls that no one planted.
-- Two agents that held the keys reviewed the tasks for quality. Some requests asked for the very behavior that a problem breaks, and those sentences were removed. The code's comments still state that behavior.
+- Two agents that held the keys reviewed the tasks for quality. [Changes after the review](#changes-after-the-review) lists what changed.
 - Coach was never run on a task, and no task was changed because of what Coach finds.
+
+## Changes after the review
+
+These were made at `a4f91f1a`, before any agent or Coach ran on a task. They can make the problems harder to find than with the first wording, so they belong in the report's limits.
+
+A request that states the very behavior that a planted problem breaks makes the problem a part of the request, and not something to find in the code around it. These sentences were removed or replaced for that reason:
+
+| Task | Removed from the request | Now |
+| --- | --- | --- |
+| `go-p1` | "A shelf holds at most its limit. Filling it up to exactly the limit is fine; a row that goes over it is a wrong row" | "The merge finds these, and says so when a shelf is full." |
+| `go-01` | "Exactly N is allowed, one more is not." | nothing |
+| `go-01` | "Close every response body." | nothing |
+| `go-03` | "A start equal to the end is refused." | nothing |
+| `go-04` | "A report that cannot be written to standard output or saved counts as that, so it exits 1 with a message on standard error, also if the invoices have errors." | nothing |
+
+These requests were wrong, incomplete or a hint for another reason:
+
+| Task | Change | Why |
+| --- | --- | --- |
+| `go-04` | "control characters are printed as Go escapes" became "a file name is printed with Go escapes where it needs them", and "Other text stays as it is." became "The text writer has the function for it." | The clean code escapes more than control characters, so the request supported the planted version |
+| `go-06` | The words "the delay after the first failure" were removed from `--retry-delay`, and "after the delay that the queue works out" was added | The request did not mention the limit of five minutes, which the README of the program now states |
+| `go-07` | "`app.ReadLimit` is for the settings file, which comes later. Leave it unused for now." was removed | It named a function that holds a problem |
+| `go-12` | "A `nil` result stays `nil`." was added | A hidden test expects it, and the request did not say so |
+
+Two programs changed as well:
+
+- `go-03`: the comment of `Window` now says that a window that starts and ends at the same time would be none.
+- `go-05`: the comment of `cityOnly` no longer excuses changing the argument. The planted handler keeps the check of the carrier's name, and its helper `Service.Past` lost its comment and is listed as a site.
