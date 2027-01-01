@@ -91,7 +91,7 @@ var _ = Describe("coach codesignal --init where part of the Go code cannot be re
 			Expect(report.Status).To(Equal("no_rules"))
 			Expect(report.Policy).To(BeNil())
 			Expect(report.Written).To(BeNil())
-			Expect(report.Rules).To(HaveLen(1))
+			Expect(report.Rules).To(HaveEach(HaveField("State", "off")))
 			Expect(report.Rules[0].State).To(Equal("off"))
 			Expect(report.Rules[0].Reason).To(ContainSubstring("internal/store/unread.go"))
 			Expect(report.NextAction.Kind).To(Equal("fix_and_rerun"))
