@@ -90,9 +90,8 @@ var _ = Describe("How often a run looks at its context while noshow/broken-refer
 
 		took := runTime(10*longestCheckGap, func() {
 			report = runOnce(noshow.Input{FS: failingPrefixFS{linkReadingFS: tree, prefix: "locked-"}})
-		})
+		}, func() { Expect(report.Notices).To(HaveLen(40_000)) })
 
-		Expect(report.Notices).To(HaveLen(40_000))
 		Expect(took).To(BeNumerically("<", 10*longestCheckGap), "each target is compared with each notice")
 	})
 

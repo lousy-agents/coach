@@ -210,11 +210,10 @@ var _ = Describe("What reading a hostile file for imports costs", func() {
 			var err error
 			took := runTime(10*longestCheckGap, func() {
 				_, err = noshow.Run(newCountdownContext(stoppedAt), noshow.Input{FS: tree})
-			})
+			}, func() { Expect(err).To(Or(BeNil(), MatchError(context.Canceled))) })
 			if err == nil {
 				break
 			}
-			Expect(err).To(MatchError(context.Canceled))
 			Expect(took).To(BeNumerically("<", 10*longestCheckGap))
 		}
 
