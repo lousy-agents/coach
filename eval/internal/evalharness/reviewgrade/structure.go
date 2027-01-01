@@ -56,11 +56,12 @@ func withPolicy(policyFile, root string, check func(string, evaldetect.Policy) (
 	return resultOf(check(root, policy))
 }
 
-// skippedLayers finds nothing in a tree whose policy names no layer that calls have to take, or has no layer below that
-// one. A task like that proves a skipped layer with a hidden test, and signature refuses one that relies on this check.
+// skippedLayers finds nothing in a tree whose policy names no layer that calls have to take, or has that layer import no
+// other. A task of the second kind proves a skipped layer with a hidden test, and signature refuses one that relies on
+// this check.
 func skippedLayers(policyFile, root string) toolResult {
 	policy, required, err := orderedPolicy(policyFile)
-	if err != nil || !required || !policy.OrdersRequiredLayer() {
+	if err != nil || !required || policy.RequiredLayerStandsAlone() {
 		return toolResult{err: err}
 	}
 	report, err := evaldetect.GoLayerBypass(root, policy)

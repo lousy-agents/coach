@@ -1,11 +1,14 @@
 package evaldetect
 
-// OrdersRequiredLayer says whether the forbidden pairs put a layer above the required one and a layer below it, which
-// is what GoLayerBypass needs to search. They don't where the data layer implements what the required layer declares,
-// because then the required layer may not import it either.
-func (p Policy) OrdersRequiredLayer() bool {
-	upstream, downstream := p.bypassLayers()
-	return p.requiredLayer != "" && len(upstream) > 0 && len(downstream) > 0
+// RequiredLayerStandsAlone says whether the policy forbids its required layer to import any other layer. Then the data
+// layer implements what the required layer declares, no layer is below it, and GoLayerBypass has nothing to search.
+func (p Policy) RequiredLayerStandsAlone() bool {
+	for _, layer := range p.layers {
+		if layer.Name != p.requiredLayer && !p.forbidden[[2]string{p.requiredLayer, layer.Name}] {
+			return false
+		}
+	}
+	return p.requiredLayer != ""
 }
 
 // bypassLayers splits the policy's layers around the required layer R: a

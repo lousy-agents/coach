@@ -32,7 +32,7 @@ func GoLayerBypass(root string, policy Policy) (BypassReport, error) {
 	if policy.requiredLayer == "" {
 		return BypassReport{Reason: "the policy names no required_layer"}, nil
 	}
-	if !policy.OrdersRequiredLayer() {
+	if upstream, downstream := policy.bypassLayers(); len(upstream) == 0 || len(downstream) == 0 {
 		return BypassReport{Reason: "the policy's forbidden_imports give no layer above or below the required layer"}, nil
 	}
 	program, err := loadGoProgram(root)
