@@ -148,7 +148,7 @@ var _ = Describe("a scan that noshow-scan cannot make", func() {
 
 		It("exits 1 when the root may not be listed", func() {
 			if os.Geteuid() == 0 {
-				Skip("the superuser may list any folder")
+				Skip("the superuser may list any folder; `mise run acceptance-ci-env` runs this as non-root")
 			}
 			locked := filepath.Join(root, "locked")
 			Expect(os.Mkdir(locked, 0o000)).To(Succeed())
