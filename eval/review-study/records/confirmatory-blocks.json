@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "confirmatory",
-  "records_sha256": "3fa146edf125f14b799274c5e1922887140f524326a1d469765878318272416a",
+  "records_sha256": "efbfcc76eecdb2cf47411d6857f0211493859fd44613ab9396b03e2d192da7f9",
   "files": [
     {
       "name": "go-02.author.1.1.json",
@@ -75,6 +75,30 @@
     {
       "name": "go-06.none.1.1.json",
       "sha256": "b7d4681763d9ef86a6620cebaca6d7d13d56a42bfa478eb1bef9fdc3a4bb7427"
+    },
+    {
+      "name": "go-07.author.1.1.json",
+      "sha256": "ab590631b1ca69070d0577cffb2823faf23c71bdf6377ad532365fb046cdbdb6"
+    },
+    {
+      "name": "go-07.author_with_hook.1.1.json",
+      "sha256": "ababfb1bb3825467f25e1d95973be8bb0dc648cbf741899e9cfdb8aac2bb6063"
+    },
+    {
+      "name": "go-07.blind.study_prompt.1.1.json",
+      "sha256": "d32b68122ec577a40df4dd10d8d45eef97181e7cadf509c3785da6cc21bd546e"
+    },
+    {
+      "name": "go-07.coach_hook.1.1.json",
+      "sha256": "0f9657b6333d19c51003825f063ca7784633701924e55adfdd4d0dba88070d58"
+    },
+    {
+      "name": "go-07.coach_tool.1.1.json",
+      "sha256": "54d830fa1abf0b936cfa4bde96ed83d4ba11158417244ce936d4756faf5ded2b"
+    },
+    {
+      "name": "go-07.none.1.1.json",
+      "sha256": "82917b641d360f02d877e3a1b660fcf46ab782ccec8b8e25bc8a473f1a690eba"
     },
     {
       "name": "go-09.author.1.1.json",
@@ -221,6 +245,22 @@
       "sha256": "d956c33d2c6408c7c596ce5822b977c8ceaf7eb17cf4a3e62954764811b3039b"
     },
     {
+      "name": "ts-08.author.1.1.json",
+      "sha256": "32991f07b48935ab294f9de944f2b3b147d5f02add0a44a804b7a298274c72e9"
+    },
+    {
+      "name": "ts-08.author_with_hook.1.1.json",
+      "sha256": "54c86d03202d1bbc3a4932e24f5182575d762f9e2a332f9b19715f630a553b1d"
+    },
+    {
+      "name": "ts-08.blind.study_prompt.1.1.json",
+      "sha256": "c306e911301a5d9de7359fbb58af464a4283ff8e0de6dc5a8b3719a13db7fdf0"
+    },
+    {
+      "name": "ts-08.none.1.1.json",
+      "sha256": "c8f959106d2024cef91aa1723b26a2c00a5cb18515d0de2af7dbf6be4aa80533"
+    },
+    {
       "name": "ts-09.author.1.1.json",
       "sha256": "bc78cc1d82ad577289e32bbe59b347f9d53887ce1c90a517b3f1608b811ae070"
     },
@@ -342,15 +382,15 @@
     },
     {
       "block_id": "go-07",
-      "status": "unfinished",
+      "status": "finished",
       "attempts": [
         {
           "started_at": "2027-01-01T23:29:20.680228Z",
-          "ended_at": null,
-          "outcome": "",
+          "ended_at": "2027-01-01T23:34:02.695975Z",
+          "outcome": "finished",
           "step": "",
           "trials": 5,
-          "tokens": 25000000
+          "tokens": 655683
         }
       ]
     },
@@ -435,6 +475,20 @@
           "step": "",
           "trials": 5,
           "tokens": 476798
+        }
+      ]
+    },
+    {
+      "block_id": "ts-08",
+      "status": "unfinished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T23:30:01.344062Z",
+          "ended_at": null,
+          "outcome": "",
+          "step": "",
+          "trials": 5,
+          "tokens": 25000000
         }
       ]
     },
