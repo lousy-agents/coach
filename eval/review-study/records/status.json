@@ -4,20 +4,20 @@
   "state": "pilot",
   "reasons": null,
   "blocks": 2,
-  "finished": 1,
+  "finished": 2,
   "failed": 0,
-  "updated_at": "2027-01-01T22:36:52.184196Z",
+  "updated_at": "2027-01-01T22:40:15.855589Z",
   "study_commit": "974e4a31048c5a6118263bb409b7edef2f384707",
   "protocol": null,
   "pilot_budget": {
-    "processes": 4,
+    "processes": 9,
     "at_stated": 0,
     "near_stop": 0,
     "larger": false
   },
   "used_under_permission": {
     "trials": 10,
-    "tokens": 25358191,
-    "run_hours": 0.047250493044167285
+    "tokens": 1170697,
+    "run_hours": 0.10382446319444405
   }
 }
