@@ -97,9 +97,9 @@ func (c *computer) draft(change func(map[string]any)) string {
 	document := map[string]any{
 		"status": "draft", "protocol_id": "p", "arms": []any{"none", "blind"}, "parallel_runs": 2,
 		"pilot": map[string]any{"records_sha256": nil}, "publication": map[string]any{"marker_string": "invented-marker"},
-		"sample": map[string]any{"tasks_per_language": 1},
-		"clock":  map[string]any{"last_start": "2027-01-01T18:00:00Z", "stop_open_runs": "2027-01-01T18:30:00Z"},
-		"seeds":  map[string]any{"order": "seed", "tasks_sha256": c.pins.Tasks, "keys_sha256": c.pins.Keys},
+		"sample": map[string]any{"tasks_per_language": 1}, "budget": budget(),
+		"clock": map[string]any{"last_start": "2027-01-01T18:00:00Z", "stop_open_runs": "2027-01-01T18:30:00Z"},
+		"seeds": map[string]any{"order": "seed", "tasks_sha256": c.pins.Tasks, "keys_sha256": c.pins.Keys},
 		"pins": map[string]any{
 			"coach":              map[string]any{"version": c.pins.CoachVersion, "commit": c.pins.CoachCommit, "binary_sha256": c.pins.CoachBinary},
 			"hook_script_sha256": c.pins.HookScript, "typescript": c.pins.TypeScript, "cli_version": c.pins.CLIVersion,
