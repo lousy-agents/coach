@@ -1,6 +1,7 @@
 package reviewscan
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/lousy-agents/coach/eval/internal/evalgrade/findingmatch"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
 )
 
@@ -51,7 +53,7 @@ func readProtocol(path string, draft bool) (protocol, error) {
 }
 
 // chosen gives the confirmatory tasks to scan: those of a frozen protocol, unchanged, or all of them for a draft.
-func (p protocol) chosen(all []reviewtasks.Task) ([]reviewtasks.Task, error) {
+func (p protocol) chosen(ctx context.Context, all []reviewtasks.Task) ([]reviewtasks.Task, error) {
 	var tasks []reviewtasks.Task
 	if p.Status != "frozen" {
 		for _, task := range all {
@@ -70,7 +72,7 @@ func (p protocol) chosen(all []reviewtasks.Task) ([]reviewtasks.Task, error) {
 	}
 	for _, language := range slices.Sorted(maps.Keys(p.Seeds.TasksSHA256)) {
 		for _, id := range slices.Sorted(maps.Keys(p.Seeds.TasksSHA256[language])) {
-			task, err := unchanged(all, language, id, p.Seeds.TasksSHA256[language][id])
+			task, err := unchanged(ctx, all, language, id, p.Seeds.TasksSHA256[language][id])
 			if err != nil {
 				return nil, err
 			}
@@ -80,41 +82,34 @@ func (p protocol) chosen(all []reviewtasks.Task) ([]reviewtasks.Task, error) {
 	return tasks, nil
 }
 
-func unchanged(all []reviewtasks.Task, language, id string, pin *string) (reviewtasks.Task, error) {
+func unchanged(ctx context.Context, all []reviewtasks.Task, language, id string, pin *string) (reviewtasks.Task, error) {
 	at := slices.IndexFunc(all, func(task reviewtasks.Task) bool { return task.ID == id && task.Language == language })
 	if at < 0 {
 		return reviewtasks.Task{}, fmt.Errorf("%s: this task of the frozen protocol is missing", id)
 	}
-	hashes, err := reviewtasks.HashSet(all[at : at+1])
+	tree, err := reviewrun.StartTree(ctx, all[at])
 	if err != nil {
 		return reviewtasks.Task{}, err
 	}
-	if pin == nil || *pin != hashes.Tasks {
+	if pin == nil || *pin != tree {
 		return reviewtasks.Task{}, fmt.Errorf("%s: this task is not the one in the frozen protocol", id)
 	}
 	return all[at], nil
 }
 
-// pinned gives the binary's hash. It compares the hash only with pins that are filled in, because a draft has none.
+// pinned gives the hash of the binary, which has to be one that the protocol states.
 func (p protocol) pinned(coach string) (string, error) {
 	data, err := os.ReadFile(coach)
 	if err != nil {
 		return "", err
 	}
-	hash, open := reviewrecords.SHA256(data), true
+	hash := reviewrecords.SHA256(data)
 	for _, pin := range p.Pins.Coach.BinarySHA256 {
-		if pin == nil {
-			continue
-		}
-		if *pin == hash {
+		if pin != nil && *pin == hash {
 			return hash, nil
 		}
-		open = false
 	}
-	if !open {
-		return "", fmt.Errorf("%s is not the binary that the protocol pins", coach)
-	}
-	return hash, nil
+	return "", fmt.Errorf("%s is not the binary that the protocol pins", coach)
 }
 
 func (p protocol) compiler(nodeModules string, tasks []reviewtasks.Task) error {

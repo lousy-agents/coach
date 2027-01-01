@@ -62,7 +62,7 @@ func scanAll(root, coach, protocolPath, nodeModules string, draft bool) (Scan, e
 	if len(all) == 0 {
 		return Scan{}, fmt.Errorf("%s has no tasks", root)
 	}
-	tasks, err := plan.chosen(all)
+	tasks, err := plan.chosen(context.Background(), all)
 	if err != nil {
 		return Scan{}, err
 	}
