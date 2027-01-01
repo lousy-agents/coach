@@ -99,6 +99,16 @@ var _ = Describe("reading the raw records into arms", func() {
 		Expect(problems[1].AtEnd).To(HaveValue(BeTrue()))
 	})
 
+	It("(R31) keeps the reason when nobody knows whether a problem is still there", func() {
+		block := blockOf("go-001")
+		block["blind"].grades.Problems[1].Present["end"] = reviewrecords.Unknown[bool]("signature_changed")
+		problems := arm(block, "blind").Problems
+
+		Expect(problems[1].AtEnd).To(BeNil())
+		Expect(problems[1].EndUnknown).To(Equal("signature_changed"))
+		Expect(problems[0].EndUnknown).To(BeEmpty())
+	})
+
 	It("(R31) leaves unknown tokens unknown, and still counts the time and the gaps", func() {
 		block := blockOf("go-001")
 		block["blind"].record.Processes[1].Usage[0].SessionTotal.Output = reviewrecords.Unknown[int64]("killed")

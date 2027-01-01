@@ -29,6 +29,18 @@ var _ = Describe("the summary of one arm", func() {
 		Expect(reviewanalysis.Summarize(blocks, coach).StillThere).To(Equal(reviewanalysis.Rate{Count: 0, Of: 24}))
 	})
 
+	It("(R32) counts, by reason, the problems of which nobody knows whether they are still there", func() {
+		blocks := study(3, 2, 10, 100)
+		editArm(blocks, coach, func(task int, result *reviewanalysis.Result) {
+			if task < 3 {
+				result.Problems[0].AtEnd, result.Problems[0].EndUnknown = nil, "proof_broken"
+			}
+		})
+		summary := reviewanalysis.Summarize(blocks, coach)
+		Expect(summary.UnknownAtEnd).To(Equal(map[string]int{"proof_broken": 3}))
+		Expect(summary.LeftAtEnd).To(Equal(reviewanalysis.Rate{Count: 12, Of: 45}))
+	})
+
 	It("(R32) keeps an unmeasured flag out of both counts", func() {
 		blocks := study(3, 2, 10, 100)
 		editArm(blocks, coach, func(task int, result *reviewanalysis.Result) {

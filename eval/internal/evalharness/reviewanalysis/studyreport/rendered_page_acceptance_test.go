@@ -182,6 +182,11 @@ var _ = Describe("what a reader sees on the report page", func() {
 		Expect(text()).To(MatchRegexp(`Go\|+Coach hook\|+the hook did not run\|+1 of 12`))
 	})
 
+	It("(R32) says for how many problems nobody knows whether they are still there, and why", func() {
+		analysis.Languages["go"].Arms["all"][1].UnknownAtEnd = map[string]int{"signature_changed": 2}
+		Expect(text()).To(MatchRegexp(`Go\|+Coach hook\|+the function takes other inputs now, so its test cannot run\|+2`))
+	})
+
 	It("(R32) counts older problems and unconfirmed findings apart", func() {
 		analysis.Languages["go"].Arms["all"][0].Findings = reviewanalysis.Findings{PreExisting: 7, Unconfirmed: 19}
 		Expect(text()).To(MatchRegexp(`7\|+19\|`))
