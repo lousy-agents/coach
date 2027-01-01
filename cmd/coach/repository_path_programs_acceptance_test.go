@@ -252,4 +252,39 @@ var _ = Describe("the programs coach starts when PATH reaches into the scanned r
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(recorded)).NotTo(ContainSubstring(repo))
 	})
+
+	It("keeps the person's tools when their home directory is a repository the scanned one lies in", func() {
+		home := GinkgoT().TempDir()
+		runGitInRepo(repo, "init", "--quiet", home)
+		inner := filepath.Join(home, "project")
+		runGitInRepo(repo, "clone", "--quiet", ".", inner)
+		tools := filepath.Join(home, "sdk", "bin")
+		recordingGit(tools, ran)
+
+		stderr, exitCode := scanFrom(inner, searchPath(tools, host()), []string{"HOME=" + home}, "--baseline")
+
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(ran).To(BeAnExistingFile())
+	})
+
+	DescribeTable("removes a variable that names a file of the repository",
+		func(name string, value func(repo, link string) string, removed bool) {
+			link := filepath.Join(GinkgoT().TempDir(), "link")
+			Expect(os.Symlink(repo, link)).To(Succeed())
+			outside := GinkgoT().TempDir()
+			writeExecutable(filepath.Join(outside, "git"), "printf '%s\\n' \"set=${"+name+"+yes}\" >> '"+ran+"'\nexec '"+onPath("git")+"' \"$@\"")
+
+			stderr, exitCode := scanFrom(repo, searchPath(outside, host()), []string{name + "=" + value(repo, link)}, "--baseline")
+
+			Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+			recorded, err := os.ReadFile(ran)
+			Expect(err).NotTo(HaveOccurred())
+			first, _, _ := strings.Cut(string(recorded), "\n")
+			Expect(first == "set=").To(Equal(removed), "the first git saw %q", first)
+		},
+		Entry("through a link", "CC", func(_, link string) string { return link + "/tools/cc" }, true),
+		Entry("after a flag", "CGO_CFLAGS", func(repo, _ string) string { return "-O2 -B" + repo + "/tools" }, true),
+		Entry("as a cache program", "GOCACHEPROG", func(repo, _ string) string { return repo + "/tools/cacheprog" }, true),
+		Entry("but keeps one beside it with the same prefix", "GOENV", func(repo, _ string) string { return repo + "-tools/goenv" }, false),
+	)
 })
