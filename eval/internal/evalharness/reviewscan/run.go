@@ -45,6 +45,8 @@ func (s scanner) run(ctx context.Context, dir, home string) (report, error) {
 	var stdout, stderr bytes.Buffer
 	command.Dir, command.Stdout, command.Stderr = dir, &stdout, &stderr
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "GOTOOLCHAIN=local", "GOPROXY=off"}
+	// Without this, a process that coach left behind could hold its output open past the limit.
+	command.WaitDelay = 5 * time.Second
 	started := time.Now()
 	if err := command.Run(); err != nil {
 		return report{}, fmt.Errorf("coach: %w: %s", err, strings.TrimSpace(stderr.String()))

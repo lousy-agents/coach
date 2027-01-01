@@ -3,6 +3,7 @@ package recordedblocks
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // Tries is the runner's own list of every try at every block. Only it can tell a fault from a try that the runner
@@ -34,6 +35,9 @@ const (
 	mostTries = 6
 )
 
+// outcomes are the runner's words for how a try ended. It leaves the word out when it was killed itself.
+var outcomes = []string{finishedTry, stoppedTry, "harness_error", "usage_limit", "login_refused", ""}
+
 func (t *Tries) check(rawSHA256 string) error {
 	if t == nil {
 		return errors.New("the runner's list of tries was not given")
@@ -44,6 +48,9 @@ func (t *Tries) check(rawSHA256 string) error {
 	for _, block := range t.Blocks {
 		counted := 0
 		for _, try := range block.Attempts {
+			if !slices.Contains(outcomes, try.Outcome) {
+				return fmt.Errorf("%s: a try ended with %q, which the runner does not know", block.BlockID, try.Outcome)
+			}
 			if try.Outcome != stoppedTry {
 				counted++
 			}

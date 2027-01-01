@@ -2,6 +2,7 @@ package recordedblocks
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -94,6 +95,9 @@ func Load(dir string, plan Plan) (Study, error) {
 	if err := plan.Tries.check(read.rawSHA256); err != nil {
 		return Study{}, err
 	}
+	if plan.Phase == confirmatory && plan.RawPosted.TriesSHA256 != plan.Tries.SHA256 {
+		return Study{}, errors.New("this is not the list of tries whose hash was posted")
+	}
 	study := Study{HeldBack: read.held, Regraded: read.regraded, RecordsSHA256: read.sha256, RawSHA256: read.rawSHA256}
 	attempts, err := study.group(read.records, plan)
 	if err != nil {
@@ -102,6 +106,7 @@ func Load(dir string, plan Plan) (Study, error) {
 	if study.Left, err = plan.Tries.unfinished(attempts); err != nil {
 		return Study{}, err
 	}
+	study.Flagged = flagged(attempts)
 	finished := map[string]bool{}
 	for _, each := range sorted(attempts) {
 		if left := each.unusable(needed, read.held); left != nil {
@@ -141,9 +146,6 @@ func (s *Study) group(records map[string]*recorded, plan Plan) (map[string]*atte
 		}
 		s.Records++
 		s.Versions = record.Versions
-		if record.grades != nil && len(record.grades.IntegrityFlags) > 0 {
-			s.Flagged = append(s.Flagged, Flagged{Record: name, Flags: record.grades.IntegrityFlags})
-		}
 		key := attemptKey(record.BlockID, record.Attempt)
 		if attempts[key] == nil {
 			attempts[key] = &attempt{block: record.BlockID, number: record.Attempt, steps: map[string]*recorded{}}
@@ -157,6 +159,19 @@ func (s *Study) group(records map[string]*recorded, plan Plan) (map[string]*atte
 		return nil, fmt.Errorf("the directory has no %s records", plan.Phase)
 	}
 	return attempts, nil
+}
+
+func flagged(attempts map[string]*attempt) []Flagged {
+	var found []Flagged
+	for _, each := range attempts {
+		for _, record := range each.steps {
+			if record.grades != nil && len(record.grades.IntegrityFlags) > 0 {
+				found = append(found, Flagged{Record: record.grades.Record, Flags: record.grades.IntegrityFlags})
+			}
+		}
+	}
+	slices.SortFunc(found, func(a, b Flagged) int { return cmp.Compare(a.Record, b.Record) })
+	return found
 }
 
 func sorted(attempts map[string]*attempt) []*attempt {

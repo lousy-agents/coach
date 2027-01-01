@@ -34,10 +34,11 @@ type Labels struct {
 }
 
 type Records struct {
-	Count     int      `json:"count"`
-	SHA256    string   `json:"sha256"`
-	RawSHA256 string   `json:"raw_sha256"`
-	HeldBack  []string `json:"held_back"`
+	Count       int      `json:"count"`
+	SHA256      string   `json:"sha256"`
+	RawSHA256   string   `json:"raw_sha256"`
+	TriesSHA256 string   `json:"tries_sha256"`
+	HeldBack    []string `json:"held_back"`
 }
 
 // Language holds one language's results. AddedToBlind compares the arms that end with a blind review with the blind

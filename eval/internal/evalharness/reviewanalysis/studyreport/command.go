@@ -109,7 +109,7 @@ func (from options) analyse() (Analysis, error) {
 	return Analysis{
 		SchemaVersion: "1", Phase: from.phase, Protocol: reviewrecords.Protocol{ID: plan.ID, SHA256: hash}, Posted: read.Posted, RawPosted: read.RawPosted,
 		Versions: study.Versions, LeftOut: study.Left, Unfinished: study.Unfinished, Flagged: study.Flagged, Regraded: study.Regraded,
-		Records:       Records{Count: study.Records, SHA256: study.RecordsSHA256, RawSHA256: study.RawSHA256, HeldBack: study.HeldBack},
+		Records:       Records{Count: study.Records, SHA256: study.RecordsSHA256, RawSHA256: study.RawSHA256, TriesSHA256: read.Tries.SHA256, HeldBack: study.HeldBack},
 		MatcherErrors: matcherErrors, Labels: labels, Languages: analyse(study.Blocks, plan, from.phase, matcherErrors),
 	}, nil
 }
@@ -124,6 +124,7 @@ func readTries(path string) (*recordedblocks.Tries, error) {
 	if err := json.Unmarshal(data, tries); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	tries.SHA256 = reviewrecords.SHA256(data)
 	return tries, nil
 }
 

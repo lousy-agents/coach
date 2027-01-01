@@ -15,10 +15,11 @@ import (
 
 // Scan is what coach reports by itself on every confirmatory task.
 type Scan struct {
-	SchemaVersion string              `json:"schema_version"`
-	Coach         Coach               `json:"coach"`
-	TypeScript    string              `json:"typescript"`
-	Languages     map[string]Language `json:"languages"`
+	SchemaVersion  string              `json:"schema_version"`
+	ProtocolStatus string              `json:"protocol_status"`
+	Coach          Coach               `json:"coach"`
+	TypeScript     string              `json:"typescript"`
+	Languages      map[string]Language `json:"languages"`
 }
 
 type Coach struct {
@@ -51,7 +52,8 @@ type Problem struct {
 	Rules    []string `json:"rules"`
 }
 
-// Clean is the same program with every problem written correctly. Flags leaves out what independent tools find there.
+// Clean is the same program with every problem written correctly. Excused has the findings at a place where an
+// independent tool found something before anything was planted, whatever kind of problem either names.
 type Clean struct {
 	Flags   []Flag `json:"flags"`
 	Excused []Flag `json:"excused"`
@@ -80,7 +82,7 @@ func (s scanner) scan(ctx context.Context, task reviewtasks.Task) (Task, error) 
 	if err != nil {
 		return Task{}, err
 	}
-	result := Task{Task: task.ID, Origin: task.Source, Problems: []Problem{}, Clean: Clean{Flags: []Flag{}}}
+	result := Task{Task: task.ID, Origin: task.Source, Problems: []Problem{}, Clean: Clean{}}
 	var planted []string
 	for _, problem := range key.Problems {
 		planted = append(planted, problem.ID)
@@ -98,16 +100,21 @@ func (s scanner) scan(ctx context.Context, task reviewtasks.Task) (Task, error) 
 	if result.Problems, err = s.named(key, first.json); err != nil {
 		return Task{}, err
 	}
-	correct, err := s.reportOn(ctx, task, reviewtasks.Variant{}, filepath.Join(work, "clean"), home)
+	clean := filepath.Join(work, "clean")
+	correct, err := s.reportOn(ctx, task, reviewtasks.Variant{}, clean, home)
 	if err != nil {
 		return Task{}, err
 	}
-	result.Clean.Flags, err = s.flagged(key, correct.json)
+	located, err := carried(key, filepath.Join(work, "planted"), clean)
+	if err != nil {
+		return Task{}, err
+	}
+	result.Clean, err = s.flagged(key, located, correct.json)
 	return result, err
 }
 
 func (s scanner) named(key evalmanifest.ReviewKey, report []byte) ([]Problem, error) {
-	_, rules, marks, err := s.marks(key, report)
+	_, rules, marks, err := s.marks(key, findingmatch.Unchanged, report)
 	if err != nil {
 		return nil, err
 	}
@@ -128,22 +135,25 @@ func (s scanner) named(key evalmanifest.ReviewKey, report []byte) ([]Problem, er
 	return problems, nil
 }
 
-func (s scanner) flagged(key evalmanifest.ReviewKey, report []byte) ([]Flag, error) {
-	findings, rules, marks, err := s.marks(key, report)
+func (s scanner) flagged(key evalmanifest.ReviewKey, located findingmatch.Located, report []byte) (Clean, error) {
+	clean := Clean{Flags: []Flag{}, Excused: []Flag{}}
+	findings, rules, marks, err := s.marks(key, located, report)
 	if err != nil {
-		return nil, err
+		return clean, err
 	}
-	flags := []Flag{}
 	for i, finding := range findings {
-		if marks[i].Kind != findingmatch.PreExisting {
-			flags = append(flags, Flag{Rule: rules[i], Path: finding.File, Line: finding.Line, Message: finding.Sentence})
+		flag := Flag{Rule: rules[i], Path: finding.File, Line: finding.Line, Message: finding.Sentence}
+		if marks[i].Kind == findingmatch.PreExisting {
+			clean.Excused = append(clean.Excused, flag)
+		} else {
+			clean.Flags = append(clean.Flags, flag)
 		}
 	}
-	return flags, nil
+	return clean, nil
 }
 
 // marks sorts the findings of a report. The rules come beside them, because a finding has only its category.
-func (s scanner) marks(key evalmanifest.ReviewKey, report []byte) ([]findingmatch.Finding, []string, []findingmatch.Mark, error) {
+func (s scanner) marks(key evalmanifest.ReviewKey, located findingmatch.Located, report []byte) ([]findingmatch.Finding, []string, []findingmatch.Mark, error) {
 	findings, err := findingmatch.ParseCoachSignals(s.rules, report)
 	if err != nil {
 		return nil, nil, nil, err
@@ -163,5 +173,5 @@ func (s scanner) marks(key evalmanifest.ReviewKey, report []byte) ([]findingmatc
 	for i, signal := range parsed.Signals {
 		rules[i] = signal.RuleID
 	}
-	return findings, rules, findingmatch.Match(s.rules, key, findingmatch.Unchanged, findings), nil
+	return findings, rules, findingmatch.Match(s.rules, key, located, findings), nil
 }
