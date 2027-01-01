@@ -76,7 +76,7 @@ var _ = Describe("what a reader sees on the report page", func() {
 			words[part] = []string{part}
 		}
 		var stdout, stderr bytes.Buffer
-		scan := `{"coach":{},"languages":{"go":{"tasks":[{"task":"go-01","cold_ms":2000,"warm_ms":300,"clean":{"flags":[]},"problems":[
+		scan := `{"protocol_status":"draft","coach":{},"languages":{"go":{"tasks":[{"task":"go-01","cold_ms":2000,"warm_ms":300,"clean":{"flags":[]},"problems":[
 			{"id":"p1","class":"parameter_mutation","inside":true,"reported":true},{"id":"p2","class":"parameter_mutation","inside":true,"reported":true},
 			{"id":"p3","class":"parameter_mutation","inside":true,"reported":false}]}]}}}`
 		Expect(studyreport.RunPage([]string{"--analysis", write("a.json", analysis), "--scan", write("s.json", json.RawMessage(scan)), "--text", write("t.json", words)}, &stdout, &stderr)).To(Equal(0), stderr.String())
@@ -101,6 +101,10 @@ var _ = Describe("what a reader sees on the report page", func() {
 		Expect(shown).To(MatchRegexp(`Coach has a rule for\|+10%\|+30%`))
 		Expect(shown).To(MatchRegexp(`Coach has no rule for\|+100%\|+10%`))
 		Expect(shown).To(MatchRegexp(`still in the code at the end\|+70%\|+65%`))
+	})
+
+	It("(R32) says when the scan ran before the plan was final", func() {
+		Expect(text()).To(ContainSubstring("The study’s plan was not final when this scan ran."))
 	})
 
 	It("(R32) puts the verdict on speed and tokens in one sentence with the one on missed problems", func() {

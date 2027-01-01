@@ -2,6 +2,7 @@ package reviewscan_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewscan"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
 )
@@ -26,7 +29,7 @@ signal complexity.cognitive_complexity other.go "always there" 0
 printf ']}'
 `
 
-const protocol = `{"status":"frozen","pins":{"coach":{"version":"v0.18.0","commit":"c","binary_sha256":{"amd64":null,"arm64":null}},"typescript":"7.0.2"},
+const protocol = `{"status":"frozen","pins":{"coach":{"version":"v0.18.0","commit":"c","binary_sha256":{"amd64":null,"arm64":"COACH"}},"typescript":"7.0.2"},
 "matching":{"coach_rule_to_category":{"state.hidden_input_mutation":"state","every other rule":"other"},"accepted_categories":{"parameter_mutation":["state"]}},"seeds":{"keys_sha256":"KEYS","tasks_sha256":{"go":{"go-01":"TASK"}}}}`
 
 const patchHead = "--- a/app.go\n+++ b/app.go\n@@ -1,4 +1,4 @@\n package app\n \n func run() {\n"
@@ -48,9 +51,9 @@ var _ = Describe("coach-eval review-scan", func() {
 		Expect(err).NotTo(HaveOccurred())
 		all, err := reviewtasks.HashSet(tasks)
 		Expect(err).NotTo(HaveOccurred())
-		first, err := reviewtasks.HashSet(tasks[:1])
+		first, err := reviewrun.StartTree(context.Background(), tasks[0])
 		Expect(err).NotTo(HaveOccurred())
-		args[5] = write("protocol.json", strings.NewReplacer("KEYS", all.Keys, "TASK", first.Tasks).Replace(protocol))
+		args[5] = write("protocol.json", strings.NewReplacer("KEYS", all.Keys, "TASK", first, "COACH", reviewrecords.SHA256([]byte(standIn))).Replace(protocol))
 	}
 	BeforeEach(func() {
 		dir = GinkgoT().TempDir()
@@ -141,16 +144,22 @@ var _ = Describe("coach-eval review-scan", func() {
 		Expect(stderr).To(ContainSubstring(message))
 	},
 		Entry("when coach fails or its coverage is incomplete", func(args []string) []string {
-			args[3] = write("broken", "#!/bin/sh\necho no compiler >&2; exit 3\n")
+			const broken = "#!/bin/sh\necho no compiler >&2; exit 3\n"
+			args[3] = write("broken", broken)
+			freeze(strings.Replace(protocol, "COACH", reviewrecords.SHA256([]byte(broken)), 1))
 			return args
 		}, "no compiler"),
 		Entry("when the binary is not the pinned one", func(args []string) []string {
 			args[5] = write("pinned.json", `{"status":"frozen","pins":{"coach":{"version":"v0.18.0","binary_sha256":{"amd64":"a","arm64":"b"}}}}`)
 			return args
 		}, "pin"),
+		Entry("when a draft pins no binary", func(args []string) []string {
+			freeze(strings.NewReplacer("frozen", "draft", `"COACH"`, "null").Replace(protocol))
+			return append(args, "--draft")
+		}, "pin"),
 		Entry("without tasks", func(args []string) []string { args[1] = dir; return args }, "no tasks"),
 		Entry("when a task is not the frozen one", func(args []string) []string {
-			write("tasks/go/go-01/request.md", "Do something else.")
+			write("tasks/go/go-01/tree/more.go", "package app\n")
 			return args
 		}, "go-01"),
 		Entry("when an answer key is not the frozen one", func(args []string) []string {
