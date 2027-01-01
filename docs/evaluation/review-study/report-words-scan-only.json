@@ -2,7 +2,7 @@
   "headline": "Preliminary: in 24 small test programs, Coach found 28 of 38 problems of a kind it has rules for, and none of 38 others",
   "answer": [
     "Whether Coach is faster, cheaper or misses less than a review by a second AI agent is untested. No agent has run yet, so these results show Coach alone, on 24 small programs in which we planted 76 problems. Coach’s maker ran this study.",
-    "The Go problems were written after shapes from Coach’s own published rules, so 17 of 18 mostly shows that the rules do what they say. The author of the TypeScript problems had not read how the rules work. There Coach found 11 of 20, and none of the seven where a file is checked and then used."
+    "The Go figure, 17 of 18, comes from tasks modeled on Coach itself: eight of the twelve programs follow Coach’s own code base, and the problems follow the examples in its rule documentation. So it mostly shows that the rules do what they say. We are choosing new Go tasks that do not come from Coach to replace it. The author of the TypeScript problems had not read how the rules work. There Coach found 11 of 20, and none of the seven where a file is checked and then used."
   ],
   "scope": [
     "Coach is a free, open-source command-line tool that checks a code change against fixed rules. It uses no AI model. It can run as a hook, which starts it each time a coding agent stops, or as a tool that the agent or a person starts. This page shows what Coach reports by itself on small programs with known problems, and how long that takes.",

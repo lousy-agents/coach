@@ -39,13 +39,13 @@ and a comment on [#1603](https://github.com/lousy-agents/coach/pull/1603) announ
 
 ## Revision 2, after the scan and before any agent run
 
-The owner saw the first report on 1 January 2027 and asked for two changes: a blind review that uses no more of the model than a reasonably sure answer needs, and Go tasks that do not come from Coach's own code. No agent has run on a task. The first plan, its hash above and the scan that followed it stay on record. The new hash is announced the same way, before Coach runs on any new task.
+The owner saw the first report on 1 January 2027 and asked for two changes: a blind review that uses no more of the model than a reasonably sure answer needs, and Go tasks that do not come from Coach's own code. No agent has run on a task. The new tasks are not chosen yet, so this version is not fixed and has no hash. The first plan, its hash above and the scan that followed it stay on record. The new hash is announced the same way, before Coach runs on any new task.
 
 | Change | Reason | Could it favor Coach? |
 | --- | --- | --- |
 | `budget`, and a `{{steps}}` place in four prompts: each agent is told how many steps it has, and is stopped at 50 turns instead of 80 | The owner asked for it. The first plan told no agent a budget | It can. A shorter blind review may find less, and it also costs less, which is a point against Coach. The sum of the steps for a review and its fixes is the same with Coach. The pilot checks the budget over all arms together, and can only enlarge it |
 | `sample.settings`: how the size follows when the pilot enlarges the budget | The rule would otherwise use the minutes and tokens of the smaller budget | No |
-| `problem_classes.not_planted` is corrected | It was wrong for the first Go problems, as described below. It is true of the new ones | No |
+| `problem_classes.not_planted` is corrected | It was wrong for the first Go problems, as described below. It has to be true of the tasks that replace them | No |
 
 ## The scan
 
