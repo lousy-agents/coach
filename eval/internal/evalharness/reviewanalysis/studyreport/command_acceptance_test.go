@@ -57,7 +57,9 @@ var _ = Describe("coach-eval review-analysis", func() {
 	var dir string
 	var args []string
 
-	BeforeEach(func() {
+	// prepare writes what a run with the given protocol left, and the arguments for it.
+	prepare := func(protocol string) {
+		GinkgoHelper()
 		dir = GinkgoT().TempDir()
 		write := func(name, content string) string {
 			path := filepath.Join(dir, name)
@@ -74,7 +76,9 @@ var _ = Describe("coach-eval review-analysis", func() {
 			"--raw-posted", write("raw.json", `{"url":"https://example.test/2","created_at":"2027-01-01T20:00:00Z","updated_at":"2027-01-01T20:00:00Z","sha256":"`+rawHash(records)+`","tries_sha256":"`+reviewrecords.SHA256([]byte(tried(rawHash(records))))+`"}`),
 			"--tries", write("confirmatory-blocks.json", tried(rawHash(records))),
 		}
-	})
+	}
+
+	BeforeEach(func() { prepare(protocol) })
 
 	run := func(args ...string) (studyreport.Analysis, string) {
 		GinkgoHelper()
@@ -107,6 +111,13 @@ var _ = Describe("coach-eval review-analysis", func() {
 		Expect(studyreport.Run(args[:len(args)-2], &stdout, &stderr)).To(Equal(2))
 		Expect(stderr.String()).To(ContainSubstring("--tries"))
 		Expect(stdout.String()).To(BeEmpty())
+	})
+
+	It("(R53) takes over how the pilot used its budget, from the runner's status", func() {
+		path := filepath.Join(dir, "status.json")
+		Expect(os.WriteFile(path, []byte(`{"state":"done","pilot_budget":{"processes":10,"at_stated":4,"near_stop":1,"larger":true}}`), 0o600)).To(Succeed())
+		analysis, _ := run(append(args, "--status", path)...)
+		Expect(analysis.PilotBudget).To(Equal(&studyreport.PilotBudget{Processes: 10, AtStated: 4, NearStop: 1, Larger: true}))
 	})
 
 	It("(R31) lists what was left out and what was kept back", func() {
@@ -142,6 +153,32 @@ var _ = Describe("coach-eval review-analysis", func() {
 			}
 			Expect(total).To(Equal(experiment.Found))
 			Expect(total).NotTo(Equal(reviewanalysis.Overlap{}))
+		})
+
+		It("(R56) are the ones that the protocol names by their hash", func() {
+			path := labels("time_or_design")
+			data, err := os.ReadFile(path)
+			Expect(err).NotTo(HaveOccurred())
+			pinned := func(hash string) string {
+				return strings.Replace(protocol, `"pins": {`, `"pins": {"finding_needs_sha256": "`+hash+`",`, 1)
+			}
+			prepare(pinned(reviewrecords.SHA256(data)))
+			run(append(args, "--needs", path)...)
+
+			prepare(pinned(hashA))
+			var stdout, stderr bytes.Buffer
+			Expect(studyreport.Run(append(args, "--needs", path), &stdout, &stderr)).To(Equal(2))
+			Expect(stderr.String()).To(ContainSubstring("finding_needs_sha256"))
+			Expect(stdout.String()).To(BeEmpty())
+		})
+
+		It("(R56) are pinned in the study's own draft", func() {
+			folder := filepath.Join("..", "..", "..", "..", "..", "docs", "evaluation", "review-study")
+			data, err := os.ReadFile(filepath.Join(folder, "finding-needs.json"))
+			Expect(err).NotTo(HaveOccurred())
+			draft, err := os.ReadFile(filepath.Join(folder, "protocol.draft.json"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(draft)).To(ContainSubstring(`"finding_needs_sha256": "` + reviewrecords.SHA256(data) + `"`))
 		})
 
 		DescribeTable("(R56) refuses a problem without a known label", func(p2, says string) {

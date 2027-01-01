@@ -116,6 +116,52 @@ var _ = Describe("what a reader sees on the report page", func() {
 		Expect(shown).To(ContainSubstring("These counts describe the runs and carry no verdict."))
 	})
 
+	DescribeTable("(R54) says what the second set of weights does to the verdict on missed problems",
+		func(label reviewanalysis.Label, half, weighted, low, high float64, says string) {
+			changed := analysis.Languages["go"].Experiments["A1"]
+			changed.GapRate.Label, changed.GapRate.Corrected.Estimate = label, half
+			changed.BugWeightedGapRate.Tasks, changed.BugWeightedGapRate.HasInterval = 10, true
+			changed.BugWeightedGapRate.Corrected.Estimate = weighted
+			changed.BugWeightedGapRate.Plain.Low, changed.BugWeightedGapRate.Plain.High = low, high
+			analysis.Languages["go"].Experiments["A1"] = changed
+			shown := text()
+			all := []string{
+				"With half of the weight on each, Coach misses less. Weighted like real bug fixes, the blind review misses less. So there is no verdict.",
+				"With half of the weight on each, the blind review misses less. Weighted like real bug fixes, Coach misses less. So there is no verdict.",
+				"This verdict holds for the half-and-half mix only.",
+			}
+			for _, sentence := range all {
+				if sentence == says {
+					Expect(shown).To(ContainSubstring(sentence))
+				} else {
+					Expect(shown).NotTo(ContainSubstring(sentence))
+				}
+			}
+		},
+		Entry("opposite ways", reviewanalysis.ChecksDisagree, -0.3, 0.2, 0.1, 0.3, "With half of the weight on each, Coach misses less. Weighted like real bug fixes, the blind review misses less. So there is no verdict."),
+		Entry("opposite ways, however wide the range", reviewanalysis.ChecksDisagree, 0.3, -0.2, -0.5, 0.1, "With half of the weight on each, the blind review misses less. Weighted like real bug fixes, Coach misses less. So there is no verdict."),
+		Entry("the same way, clearly", reviewanalysis.Supported, -0.3, -0.2, -0.3, -0.1, ""),
+		Entry("the same way, and the range includes no difference", reviewanalysis.Supported, -0.3, -0.2, -0.5, 0.1, "This verdict holds for the half-and-half mix only."),
+		Entry("no difference", reviewanalysis.Refuted, 0.3, 0.0, 0.0, 0.0, "This verdict holds for the half-and-half mix only."),
+		Entry("no verdict to begin with", reviewanalysis.TooClose, -0.1, -0.1, -0.5, 0.3, ""),
+	)
+
+	It("(R54) has a row with the weights of real bug fixes", func() {
+		changed := analysis.Languages["go"].Experiments["A1"]
+		changed.BugWeightedGapRate = changed.GapRate
+		changed.BugWeightedGapRate.Treatment, changed.BugWeightedGapRate.Comparator = 0.97, 0.31
+		analysis.Languages["go"].Experiments["A1"] = changed
+		Expect(text()).To(MatchRegexp(`The same, weighted like real bug fixes\|+97%\|+31%`))
+	})
+
+	It("(R53) gives the pilot's pooled counts and the budget that the runs had", func() {
+		Expect(text()).NotTo(ContainSubstring("agent processes of the pilot"))
+		analysis.PilotBudget = &studyreport.PilotBudget{Processes: 10, AtStated: 4, NearStop: 1, Larger: true}
+		Expect(text()).To(ContainSubstring("Of the 10 agent processes of the pilot, 4 used at least the steps they were told and 1 came near the stop. So every run here had 1.5 times the steps."))
+		analysis.PilotBudget = &studyreport.PilotBudget{Processes: 10, AtStated: 1}
+		Expect(text()).To(ContainSubstring("So every run here had the steps that were planned."))
+	})
+
 	It("(R32) says when the scan ran while the plan was a draft", func() {
 		Expect(text()).To(ContainSubstring("The study’s plan was still marked as a draft when this scan ran."))
 	})

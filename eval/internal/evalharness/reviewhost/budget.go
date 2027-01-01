@@ -12,6 +12,8 @@ import (
 type allowance struct {
 	Steps       map[string]int `json:"steps"`
 	TurnsPerRun int            `json:"turns_per_run"`
+	// TokensPerRun counts all tokens, also those read from the cache.
+	TokensPerRun int64 `json:"tokens_per_run"`
 }
 
 // Budget is the protocol's allowance, and the larger one that the confirmatory runs get when the pilot shows that the

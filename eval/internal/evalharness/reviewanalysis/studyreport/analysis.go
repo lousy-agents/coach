@@ -24,7 +24,17 @@ type Analysis struct {
 	Regraded      []string                               `json:"regraded"`
 	MatcherErrors map[string]reviewanalysis.MatcherError `json:"matcher_errors"`
 	Labels        *Labels                                `json:"labels"`
-	Languages     map[string]Language                    `json:"languages"`
+	// PilotBudget is nil when the runner's status was not given.
+	PilotBudget *PilotBudget        `json:"pilot_budget,omitempty"`
+	Languages   map[string]Language `json:"languages"`
+}
+
+// PilotBudget is how the pilot's agent processes, all arms together, used the budget, and whether that made it larger.
+type PilotBudget struct {
+	Processes int  `json:"processes"`
+	AtStated  int  `json:"at_stated"`
+	NearStop  int  `json:"near_stop"`
+	Larger    bool `json:"larger"`
 }
 
 // Labels says how many findings two agents sorted by hand to measure the matcher's errors, and on how many they differ.

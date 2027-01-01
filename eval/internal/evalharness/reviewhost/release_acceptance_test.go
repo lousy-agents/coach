@@ -69,6 +69,12 @@ var _ = Describe("The release of the confirmatory runs", func() {
 		}
 	}
 
+	It("leaves the tasks without problems out first, because they say nothing about missed problems (R58)", func() {
+		Expect([]string{last("go"), last("ts")}).To(Equal([]string{"go-03", "ts-03"}))
+		status := refusedThenStopped(func() { s.freeze(func(p map[string]any) { without(p, "go", "go-01") }) })
+		Expect(status).To(ContainSubstring("not the end of the seeded order"))
+	})
+
 	It("takes fewer tasks of one language, cut from the end of the seeded order, and keeps that order (R33)", func() {
 		s.freezeOnce(func(p map[string]any) { without(p, "go", last("go")) })
 		Expect(s.runner.Start(context.Background())).To(Succeed())

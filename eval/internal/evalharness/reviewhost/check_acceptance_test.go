@@ -216,6 +216,21 @@ var _ = Describe("The check before the owner leaves", func() {
 		Entry("totals that cannot hold the whole plan", func(c *computer) {
 			c.checkout.commit("small", map[string]string{permissionFile: permissionRecord(func(p map[string]any) { p["caps"].(map[string]any)["trials"] = 15 })})
 		}, "trials"),
+		Entry("a permission with fewer tokens for a process than the larger budget (R57)", func(c *computer) {
+			c.checkout.commit("less", map[string]string{permissionFile: permissionRecord(func(p map[string]any) {
+				p["caps"].(map[string]any)["tokens_per_run"] = 9_999_999
+			})})
+		}, "tokens_per_run"),
+		Entry("a permission with fewer turns than the larger budget (R57)", func(c *computer) {
+			c.checkout.commit("less", map[string]string{permissionFile: permissionRecord(func(p map[string]any) {
+				p["caps"].(map[string]any)["turns_per_run"] = 79
+			})})
+		}, "turns_per_run"),
+		Entry("a protocol whose last start has passed (R57)", func(c *computer) {
+			c.checkout.commit("late", map[string]string{draftFile: c.draft(func(p map[string]any) {
+				p["clock"] = map[string]any{"last_start": noon.Format(time.RFC3339), "stop_open_runs": "2027-01-01T18:30:00Z"}
+			})})
+		}, "clock.last_start"),
 		Entry("no open final pull request", func(c *computer) { c.pulls = `[]` }, "pull request"),
 		Entry("a wrong clock", func(c *computer) {
 			c.host.ClockSkew = func(context.Context) (time.Duration, error) { return 5 * time.Minute, nil }
@@ -308,6 +323,16 @@ var _ = Describe("The start command", func() {
 		Expect(c.host.Start(context.Background(), true)).To(Equal(2))
 		Expect(begun).To(BeZero())
 		Expect(c.host.Start(context.Background(), false)).To(Equal(0), "a run that is released does not need it")
+	})
+
+	It("lets a run that is there end its labelling after the last start, and no fresh one begin (R57)", func() {
+		c := newComputer()
+		c.writeState()
+		c.host.Now = func() time.Time { return noon.Add(6*time.Hour + time.Minute) }
+		c.host.Begin = func(context.Context, reviewhost.Ready) error { return nil }
+		Expect(c.host.Start(context.Background(), false)).To(Equal(0))
+		Expect(c.host.Start(context.Background(), true)).To(Equal(2))
+		Expect(c.said).To(gbytes.Say("FAIL  Protocol draft .*clock.last_start"))
 	})
 
 	It("with --fresh is refused when the earlier run left too few trials, and a plain start goes on (R24)", func() {

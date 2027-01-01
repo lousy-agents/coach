@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -15,10 +18,10 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
 )
 
-// used is one agent process of a pilot block: the step it belongs to, its role, its turns and how it ended.
+// used is one agent process of a pilot block: the step it belongs to, its role, its replies and how it ended.
 type used struct {
 	step, role string
-	turns      int64
+	replies    int
 	exit       string
 }
 
@@ -35,13 +38,27 @@ func byStep(pilot []used) [][]used {
 	return steps
 }
 
+// replied gives a process so many replies of its main agent, and as many of a helper agent. The CLI's own count of turns
+// is another one, because it counts every tool result, and a reply can ask for several.
+func replied(process reviewrecords.Process, replies int) reviewrecords.Process {
+	process.Calls = []reviewrecords.Call{}
+	for range replies {
+		for _, agent := range []string{"main", "helper"} {
+			process.Calls = append(process.Calls, reviewrecords.Call{At: process.StartedAt, Model: "claude-opus-5-6", Agent: agent, Tokens: process.Usage[0].SessionTotal})
+		}
+	}
+	process.Turns = reviewrecords.Known(int64(3*replies + 1))
+	return process
+}
+
 // usedRecord is the record of a step whose processes used what is given.
 func usedRecord(record reviewrecords.Record, repeat int, processes []used) reviewrecords.Record {
 	template, gap := record.Processes[0], reviewrecords.Known[int64](1)
 	record.Step, record.Repeat, record.Processes = processes[0].step, repeat, nil
 	for _, process := range processes {
 		next := template
-		next.Role, next.Turns, next.Exit.Reason = process.role, reviewrecords.Known(process.turns), process.exit
+		next.Role, next.Exit.Reason = process.role, process.exit
+		next = replied(next, process.replies)
 		if process.role == "act" || process.role == "review_and_act" {
 			next.PromptCacheGapMS = &gap
 		}
@@ -108,30 +125,34 @@ var _ = Describe("The budget of an agent process", func() {
 	})
 
 	It("never goes over the permission (R53)", func() {
-		s.runner.Permission.Caps.TurnsPerRun = 45
+		s.runner.Permission.Caps.TurnsPerRun, s.runner.Permission.Caps.TokensPerRun = 45, 4_000_000
 		night(used{"author", "author", 10, "completed"})
 		Expect(given["confirmatory"].Caps.Turns).To(Equal(45))
+		Expect(given["confirmatory"].Caps.Tokens).To(Equal(int64(4_000_000)))
 	})
 
 	DescribeTable("grows for every role at once when the pilot shows that it was short (R53)", func(grows bool, pilot ...used) {
+		s.runner.Permission.Caps.TokensPerRun = 10_000_000
 		night(pilot...)
-		want, turns := first, 50
+		want, turns, tokens := first, 50, int64(5_000_000)
 		if grows {
-			want, turns = larger, 80
+			want, turns, tokens = larger, 80, 10_000_000
 		}
 		Expect(given["pilot"].Steps).To(Equal(first))
 		Expect(given["confirmatory"].Steps).To(Equal(want))
 		Expect(given["confirmatory"].Caps.Turns).To(Equal(turns))
+		Expect(given["pilot"].Caps.Tokens).To(Equal(int64(5_000_000)))
+		Expect(given["confirmatory"].Caps.Tokens).To(Equal(tokens))
 		Expect(report()["larger"]).To(Equal(grows))
 	},
 		Entry("one process reached the hard stop", true, used{"blind", "review", 5, "completed"}, used{"blind", "act", 5, "turn_cap"}),
-		Entry("one process went past 40 turns", true,
+		Entry("one process went past 40 replies", true,
 			used{"coach_tool", "review_and_act", 41, "completed"}, used{"author", "author", 1, "completed"}, used{"author", "author", 1, "completed"}),
-		Entry("one process used exactly 40 turns", false,
+		Entry("one process used exactly 40 replies", false,
 			used{"coach_tool", "review_and_act", 40, "completed"}, used{"author", "author", 1, "completed"}, used{"author", "author", 1, "completed"}),
 		Entry("more than three in ten ended at their stated budget", true,
 			used{"blind", "review", 20, "completed"}, used{"blind", "act", 5, "completed"}),
-		Entry("one turn less than stated", false,
+		Entry("one reply less than stated", false,
 			used{"blind", "review", 19, "completed"}, used{"blind", "act", 5, "completed"}),
 		Entry("fewer than three in ten ended at their stated budget", false,
 			used{"blind", "review", 20, "completed"}, used{"blind", "act", 5, "completed"}, used{"author", "author", 5, "completed"}),
@@ -153,7 +174,7 @@ var _ = Describe("The budget of an agent process", func() {
 		s.runner.RunBlock = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits), keep reviewhost.Keep) error {
 			record := authorRecord(settings, block, s.now())
 			if tries++; tries == 1 {
-				record.Processes[0].Turns = reviewrecords.Known[int64](45)
+				record.Processes[0] = replied(record.Processes[0], 45)
 				return errors.Join(keep(record), &reviewrun.Broken{Step: "author", Reason: "harness_error", Cause: errors.New("outage")})
 			}
 			return keep(record)
@@ -162,12 +183,66 @@ var _ = Describe("The budget of an agent process", func() {
 		Expect(report()).To(Equal(map[string]any{"processes": 2.0, "at_stated": 0.0, "near_stop": 0.0, "larger": false}))
 	})
 
+	It("counts a block at the moment that it notes the block as finished, so that no end of the runner counts it twice (R53)", func() {
+		s.runner.PilotOnly = true
+		var mu sync.Mutex
+		var apart []string
+		looks := 0
+		s.runner.Now = func() time.Time {
+			data, err := os.ReadFile(filepath.Join(s.home, "state", "state.json"))
+			mu.Lock()
+			defer mu.Unlock()
+			if err == nil {
+				var saved struct {
+					Blocks map[string]map[string][]struct {
+						Outcome string `json:"outcome"`
+					} `json:"blocks"`
+					Budget struct {
+						Processes int `json:"processes"`
+					} `json:"pilot_budget"`
+				}
+				if err := json.Unmarshal(data, &saved); err != nil {
+					apart = append(apart, err.Error())
+				}
+				finished := 0
+				for _, tries := range saved.Blocks["pilot"] {
+					if tries[len(tries)-1].Outcome == "finished" {
+						finished++
+					}
+				}
+				// Each block has one process.
+				if saved.Budget.Processes != finished {
+					apart = append(apart, fmt.Sprintf("%d processes of %d finished blocks", saved.Budget.Processes, finished))
+				}
+				looks++
+			}
+			return s.now()
+		}
+		Expect(s.runner.Start(context.Background())).To(Succeed())
+		Expect(apart).To(BeEmpty())
+		Expect(looks).To(BeNumerically(">", 4))
+	})
+
+	It("is unknown after a pilot block that never finished, so no confirmatory run starts (R53)", func() {
+		s.runner.RunBlock = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits), keep reviewhost.Keep) error {
+			given[settings.Phase] = settings
+			if block.Task.ID == "ts-p1" {
+				return &reviewrun.Broken{Step: "author", Reason: "harness_error", Cause: errors.New("outage")}
+			}
+			return keep(authorRecord(settings, block, s.now()))
+		}
+		s.freezeOnce(nil)
+		Expect(s.runner.Start(context.Background())).To(MatchError(ContainSubstring("pilot")))
+		Expect(given).NotTo(HaveKey("confirmatory"))
+		Expect(s.published("status.json")).To(ContainSubstring("pilot_unfinished"))
+	})
+
 	It("is kept when the runner starts again after the pilot (R53)", func() {
 		s.runner.PilotOnly = true
 		s.runner.RunBlock = func(_ context.Context, settings reviewrun.Settings, block reviewrun.Block, _ func(reviewrun.Limits), keep reviewhost.Keep) error {
 			given[settings.Phase] = settings
 			record := authorRecord(settings, block, s.now())
-			record.Processes[0].Turns = reviewrecords.Known[int64](45)
+			record.Processes[0] = replied(record.Processes[0], 45)
 			return keep(record)
 		}
 		Expect(s.runner.Start(context.Background())).To(Succeed())
@@ -186,6 +261,8 @@ var _ = Describe("The budget of an agent process", func() {
 		Entry("the larger hard stop", func(b map[string]any) { b["larger"].(map[string]any)["turns_per_run"] = 0 }),
 		Entry("a role's steps", func(b map[string]any) { delete(b["steps"].(map[string]any), "act") }),
 		Entry("a role's larger steps", func(b map[string]any) { delete(b["larger"].(map[string]any)["steps"].(map[string]any), "act") }),
+		Entry("the tokens of a process", func(b map[string]any) { delete(b, "tokens_per_run") }),
+		Entry("the larger number of tokens", func(b map[string]any) { delete(b["larger"].(map[string]any), "tokens_per_run") }),
 		Entry("the turns that count as near the stop", func(b map[string]any) { delete(b, "near_stop") }),
 		Entry("the share that may end at the stated budget", func(b map[string]any) { delete(b, "most_at_stated") }),
 	)
@@ -197,7 +274,11 @@ var _ = Describe("The budget of an agent process", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(draft.Budget.Steps).To(Equal(first))
 		Expect(draft.Budget.TurnsPerRun).To(Equal(50))
+		Expect(draft.Budget.TokensPerRun).To(Equal(int64(5_000_000)))
+		Expect(draft.Budget.NearStop).To(Equal(40))
+		Expect(draft.Budget.MostAtStated).To(Equal(0.3))
 		Expect(draft.Budget.Larger.Steps).To(Equal(larger))
 		Expect(draft.Budget.Larger.TurnsPerRun).To(Equal(80))
+		Expect(draft.Budget.Larger.TokensPerRun).To(Equal(int64(10_000_000)))
 	})
 })

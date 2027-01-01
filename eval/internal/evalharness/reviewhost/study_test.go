@@ -56,9 +56,9 @@ type study struct {
 // budget is the protocol's, as the study's own draft has it.
 func budget() map[string]any {
 	return map[string]any{
-		"steps": map[string]any{"author": 25, "review": 20, "act": 12, "review_and_act": 32}, "turns_per_run": 50,
+		"steps": map[string]any{"author": 25, "review": 20, "act": 12, "review_and_act": 32}, "turns_per_run": 50, "tokens_per_run": 5_000_000,
 		"near_stop": 40, "most_at_stated": 0.3,
-		"larger": map[string]any{"steps": map[string]any{"author": 38, "review": 30, "act": 18, "review_and_act": 48}, "turns_per_run": 80},
+		"larger": map[string]any{"steps": map[string]any{"author": 38, "review": 30, "act": 18, "review_and_act": 48}, "turns_per_run": 80, "tokens_per_run": 10_000_000},
 	}
 }
 
@@ -100,6 +100,7 @@ func newStudy() *study {
 	Expect(err).NotTo(HaveOccurred())
 	var permission reviewhost.Permission
 	Expect(json.Unmarshal([]byte(permissionRecord(nil)), &permission)).To(Succeed())
+	permission.Caps.TokensPerRun = 5_000_000
 	hash := strings.Repeat("0", 64)
 	s.runner = &reviewhost.Runner{
 		Home: reviewhost.Home(s.home), Commit: start, Permission: permission, Draft: draft, Tasks: tasks, Capacity: 4,
@@ -261,10 +262,11 @@ func (s *study) freezeOnce(change func(map[string]any)) {
 	}
 }
 
-// seededOrder is the order that the protocol's seed gives: each language in its own, Go and TypeScript in turn.
+// seededOrder is the order that the protocol's seed gives: each language in its own, with the task without problems
+// last, and Go and TypeScript in turn.
 func seededOrder() []string {
-	golang := reviewrun.BlockOrder([]string{"go-01", "go-02", "go-03"}, "seed")
-	typescript := reviewrun.BlockOrder([]string{"ts-01", "ts-02", "ts-03"}, "seed")
+	golang := append(reviewrun.BlockOrder([]string{"go-01", "go-02"}, "seed"), "go-03")
+	typescript := append(reviewrun.BlockOrder([]string{"ts-01", "ts-02"}, "seed"), "ts-03")
 	var order []string
 	for i := range golang {
 		order = append(order, golang[i], typescript[i])
