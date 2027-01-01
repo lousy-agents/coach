@@ -11,8 +11,9 @@ function refuse(code, message) {
 	throw Object.assign(new Error(`${name}: ${message}`), { code });
 }
 
-// Node's require also searches NODE_PATH and folders in the home directory. module.paths holds neither, so only the
-// install that this file is part of is searched. Yarn Plug'n'Play has no such folders, and its require is strict.
+// Node's require also searches NODE_PATH and folders in the home directory. module.paths holds neither, only the
+// node_modules folders from this file's own up to the root of the disk, so a platform package hoisted above this one is
+// found. Yarn Plug'n'Play has no such folders, and its require is strict.
 function installedManifest(dependency) {
 	if (!process.versions.pnp) {
 		return module.paths.map((folder) => join(folder, dependency, "package.json")).find((file) => existsSync(file));
