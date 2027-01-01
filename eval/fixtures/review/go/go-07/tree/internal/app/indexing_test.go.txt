@@ -1,0 +1,54 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"testing"
+
+	"example.com/readingroom/internal/domain"
+)
+
+type shelf map[string]string
+
+func (s shelf) List(context.Context) ([]string, error) {
+	return slices.Collect(maps.Keys(s)), nil
+}
+
+func (s shelf) Read(name string) (domain.Document, error) {
+	text, ok := s[name]
+	if !ok {
+		return domain.Document{}, errors.New("not on the shelf")
+	}
+	return domain.Document{Path: name, Text: text}, nil
+}
+
+type drawer struct{ index *domain.Index }
+
+func (d *drawer) Save(index *domain.Index) error {
+	d.index = index
+	return nil
+}
+
+func (d *drawer) Load() (*domain.Index, error) { return d.index, nil }
+
+func TestRunIndexesEverything(t *testing.T) {
+	var kept drawer
+	indexer := Indexer{Source: shelf{"a.txt": "ferry", "b.txt": "ferry harbour"}, Catalog: &kept}
+	summary, err := indexer.Run(t.Context(), nil)
+	if err != nil || summary.Indexed != 2 || summary.Words != 2 {
+		t.Fatalf("summary = %+v, err = %v", summary, err)
+	}
+	hits, err := Search(&kept, "harbour")
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("hits = %v, err = %v", hits, err)
+	}
+}
+
+func TestRunRefusesAnEmptyName(t *testing.T) {
+	indexer := Indexer{Source: shelf{}, Catalog: &drawer{}}
+	if _, err := indexer.Run(t.Context(), []string{""}); err == nil {
+		t.Fatal("no error")
+	}
+}

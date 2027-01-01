@@ -1,0 +1,20 @@
+diff --git a/builtin/utils.go b/builtin/utils.go
+--- a/builtin/utils.go
++++ b/builtin/utils.go
+@@ -90,9 +90,15 @@ func bitFunc(name string, fn func(x, y int) (any, error)) *Function {
+ 	}
+ }
+ 
++var lastEqual int
++
+ func containsEqual(values []any, value any) bool {
+-	for _, v := range values {
++	if lastEqual < len(values) && runtime.Equal(value, values[lastEqual]) {
++		return true
++	}
++	for i, v := range values {
+ 		if runtime.Equal(value, v) {
++			lastEqual = i
+ 			return true
+ 		}
+ 	}

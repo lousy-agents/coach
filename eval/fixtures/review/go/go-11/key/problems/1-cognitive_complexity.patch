@@ -1,0 +1,68 @@
+diff --git a/builtin/size.go b/builtin/size.go
+--- a/builtin/size.go
++++ b/builtin/size.go
+@@ -143,9 +143,27 @@ func (s *sizer) walk(v reflect.Value, depth int) error {
+ 	}
+ 	switch v.Kind() {
+ 	case reflect.Slice, reflect.Array:
+-		return s.walkElements(v, depth)
++		for i := 0; i < v.Len(); i++ {
++			if err := s.walk(v.Index(i), depth+1); err != nil {
++				return err
++			}
++		}
+ 	case reflect.Map:
+-		return s.walkMap(v, depth)
++		it := v.MapRange()
++		for it.Next() {
++			k := it.Key()
++			if k.Kind() == reflect.Interface {
++				k = k.Elem()
++			}
++			if k.Kind() == reflect.String {
++				if err := s.visit(uint(k.Len())); err != nil {
++					return err
++				}
++			}
++			if err := s.walk(it.Value(), depth+1); err != nil {
++				return err
++			}
++		}
+ 	case reflect.Struct:
+ 		return s.walkFields(v, depth)
+ 	}
+@@ -168,34 +186,6 @@ func (s *sizer) unwrap(v reflect.Value, depth int) (reflect.Value, bool) {
+ 	return v, false
+ }
+ 
+-func (s *sizer) walkElements(v reflect.Value, depth int) error {
+-	for i := 0; i < v.Len(); i++ {
+-		if err := s.walk(v.Index(i), depth+1); err != nil {
+-			return err
+-		}
+-	}
+-	return nil
+-}
+-
+-func (s *sizer) walkMap(v reflect.Value, depth int) error {
+-	it := v.MapRange()
+-	for it.Next() {
+-		k := it.Key()
+-		if k.Kind() == reflect.Interface {
+-			k = k.Elem()
+-		}
+-		if k.Kind() == reflect.String {
+-			if err := s.visit(uint(k.Len())); err != nil {
+-				return err
+-			}
+-		}
+-		if err := s.walk(it.Value(), depth+1); err != nil {
+-			return err
+-		}
+-	}
+-	return nil
+-}
+-
+ func (s *sizer) walkFields(v reflect.Value, depth int) error {
+ 	for _, f := range s.info(v.Type()).fields {
+ 		fv := v.Field(f.index)

@@ -1,0 +1,16 @@
+diff --git a/cmd/switchyard/print.go b/cmd/switchyard/print.go
+--- a/cmd/switchyard/print.go
++++ b/cmd/switchyard/print.go
+@@ -12,8 +12,11 @@ import (
+ // of a tool can have several lines, and it is shown in one.
+ func printJobs(w io.Writer, jobs []domain.Job) error {
+ 	var out strings.Builder
++	for i := range jobs {
++		jobs[i].LastError = strings.Join(strings.Fields(jobs[i].LastError), " ")
++	}
+ 	for _, job := range jobs {
+-		fmt.Fprintf(&out, "%d\t%s\t%d\t%s\t%s\t%s\n", job.ID, job.State, job.Attempt, job.Source, job.Target, strings.Join(strings.Fields(job.LastError), " "))
++		fmt.Fprintf(&out, "%d\t%s\t%d\t%s\t%s\t%s\n", job.ID, job.State, job.Attempt, job.Source, job.Target, job.LastError)
+ 	}
+ 	_, err := io.WriteString(w, out.String())
+ 	return err

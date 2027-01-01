@@ -1,0 +1,65 @@
+diff --git a/vm/runtime/runtime.go b/vm/runtime/runtime.go
+--- a/vm/runtime/runtime.go
++++ b/vm/runtime/runtime.go
+@@ -116,36 +116,34 @@ func structFieldIndex(t reflect.Type, name string) ([]int, bool) {
+ //     which are visited depth first in declaration order;
+ //   - the first field found for a name wins.
+ func collectStructFields(t reflect.Type) map[string][]int {
+-	table := fieldTable{fields: make(map[string][]int), visited: make(map[reflect.Type]bool)}
+-	table.collect(t, nil)
+-	return table.fields
+-}
+-
+-type fieldTable struct {
+-	fields  map[string][]int
+-	visited map[reflect.Type]bool
+-}
+-
+-func (c fieldTable) collect(t reflect.Type, index []int) {
+-	// A type visited before can't add new names: they are all taken.
+-	if c.visited[t] {
+-		return
+-	}
+-	c.visited[t] = true
+-	for i := 0; i < t.NumField(); i++ {
+-		name, ok := exprName(t.Field(i))
+-		if _, taken := c.fields[name]; ok && !taken {
+-			c.fields[name] = append(index[:len(index):len(index)], i)
++	fields := make(map[string][]int)
++	visited := make(map[reflect.Type]bool)
++	var collect func(t reflect.Type, index []int)
++	collect = func(t reflect.Type, index []int) {
++		// A type visited before can't add new names: they are all taken.
++		if visited[t] {
++			return
++		}
++		visited[t] = true
++		for i := 0; i < t.NumField(); i++ {
++			if name, ok := exprName(t.Field(i)); ok {
++				if _, taken := fields[name]; !taken {
++					fields[name] = append(index[:len(index):len(index)], i)
++				}
++			}
+ 		}
+-	}
+-	// Unexported embedded structs are visited too: their exported
+-	// fields are promoted.
+-	for i := 0; i < t.NumField(); i++ {
+-		f := t.Field(i)
+-		if ft := deref.Type(f.Type); f.Anonymous && ft.Kind() == reflect.Struct {
+-			c.collect(ft, append(index[:len(index):len(index)], i))
++		// Unexported embedded structs are visited too: their exported
++		// fields are promoted.
++		for i := 0; i < t.NumField(); i++ {
++			if f := t.Field(i); f.Anonymous {
++				if ft := deref.Type(f.Type); ft.Kind() == reflect.Struct {
++					collect(ft, append(index[:len(index):len(index)], i))
++				}
++			}
+ 		}
+ 	}
++	collect(t, nil)
++	return fields
+ }
+ 
+ // exprName returns the name that f has in an expression, or false if it has none.

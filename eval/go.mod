@@ -2,6 +2,9 @@ module github.com/lousy-agents/coach/eval
 
 go 1.26.0
 
+// The review tasks hold Go programs of their own.
+ignore ./fixtures
+
 require (
 	github.com/onsi/ginkgo/v2 v2.41.1
 	github.com/onsi/gomega v1.47.7

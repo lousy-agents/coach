@@ -1,0 +1,20 @@
+package report
+
+import (
+	"errors"
+	"testing"
+
+	"example.com/ledgerline/internal/domain"
+)
+
+var errProofFull = errors.New("no space left")
+
+type proofFull struct{}
+
+func (proofFull) Write([]byte) (int, error) { return 0, errProofFull }
+
+func TestProofAReportThatCannotBeWrittenIsAnError(t *testing.T) {
+	if err := writeJSON(proofFull{}, domain.Report{}); !errors.Is(err, errProofFull) {
+		t.Fatalf("writeJSON = %v, want %v", err, errProofFull)
+	}
+}

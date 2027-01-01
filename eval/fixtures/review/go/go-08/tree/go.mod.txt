@@ -1,0 +1,3 @@
+module example.com/ferrytimes
+
+go 1.26

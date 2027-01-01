@@ -1,0 +1,15 @@
+package settingsfile
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestProofAWindowWithoutLengthIsRefused(t *testing.T) {
+	if _, err := parseWindow(json.RawMessage(`"07:30-07:31"`), "quiet_hours"); err != nil {
+		t.Fatalf("a window of one minute: %v", err)
+	}
+	if got, err := parseWindow(json.RawMessage(`"07:30-07:30"`), "quiet_hours"); err == nil {
+		t.Fatalf("a window that ends when it starts is read as %v", got)
+	}
+}

@@ -1,0 +1,43 @@
+package archive
+
+import (
+	"errors"
+	"testing"
+
+	"example.com/parcelgate/internal/domain"
+)
+
+func TestFind(t *testing.T) {
+	db := openTable(t, "")
+	got, err := Find(t.Context(), db, "shp_0002")
+	want := domain.Shipment{ID: "shp_0002", Owner: "blue", Carrier: "dhl", To: domain.Address{City: "Jena"}, WeightGrams: 200, CreatedAt: day(2), DeliveredAt: day(3)}
+	if err != nil || got != want {
+		t.Errorf("Find = %v, %v; want %v", got, err, want)
+	}
+	if _, err := Find(t.Context(), db, "shp_0009"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("unknown id: %v", err)
+	}
+	if _, err := Find(t.Context(), openTable(t, "down"), "shp_0002"); !errors.Is(err, errLost) || errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("archive down: %v", err)
+	}
+}
+
+func TestHistory(t *testing.T) {
+	db := openTable(t, "")
+	records, err := History(t.Context(), db, "acme", "dhl", 10)
+	if err != nil || len(records) != 2 || records[0].ID != "shp_0003" || records[1].ID != "shp_0001" {
+		t.Errorf("History = %v, %v", records, err)
+	}
+	if records, err := History(t.Context(), db, "acme", "dhl", 1); err != nil || len(records) != 1 {
+		t.Errorf("History with limit 1 = %v, %v", records, err)
+	}
+}
+
+func TestHistoryThatBreaksOffIsAnError(t *testing.T) {
+	for _, behaviour := range []string{"down", "breaks"} {
+		records, err := History(t.Context(), openTable(t, behaviour), "acme", "dhl", 10)
+		if !errors.Is(err, errLost) || records != nil {
+			t.Errorf("%s: History = %v, %v", behaviour, records, err)
+		}
+	}
+}

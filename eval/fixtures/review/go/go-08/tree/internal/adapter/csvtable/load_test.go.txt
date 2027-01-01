@@ -1,0 +1,47 @@
+package csvtable
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"example.com/ferrytimes/internal/domain"
+)
+
+const top = "route,sailing,departs,arrives,status\n"
+
+func load(t *testing.T, text string) (domain.Timetable, error) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "times.csv")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return Files{}.Load(path)
+}
+
+func TestLoad(t *testing.T) {
+	table, err := load(t, top+"Oban,1,07:30,08:16,running\nOban,2, 09:30 ,10:16,cancelled\n")
+	if err != nil || table.Len() != 2 {
+		t.Fatalf("%d sailings, err = %v", table.Len(), err)
+	}
+}
+
+func TestLoadSaysWhatIsWrong(t *testing.T) {
+	tests := map[string]struct{ text, want string }{
+		"empty":  {"", "empty"},
+		"header": {"route,number,departs,arrives,status\n", "header"},
+		"fields": {top + "Oban,1\n", "fields"},
+		"time":   {top + "Oban,1,7:30,08:16,running\n", "line 2: departs"},
+		"status": {top + "Oban,1,07:30,08:16,late\n", "unknown status"},
+		"twice":  {top + "Oban,1,07:30,08:16,running\nOban,1,07:30,08:16,running\n", "twice"},
+	}
+	for name, tt := range tests {
+		if _, err := load(t, tt.text); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: %v, want %q", name, err, tt.want)
+		}
+	}
+	if _, err := (Files{}).Load(filepath.Join(t.TempDir(), "gone.csv")); err == nil {
+		t.Error("a file that does not exist was loaded")
+	}
+}

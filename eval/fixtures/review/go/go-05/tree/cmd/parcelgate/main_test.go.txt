@@ -1,0 +1,84 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func file(t *testing.T, name, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestServeWithoutArchive(t *testing.T) {
+	opts := options{
+		addr:   "127.0.0.1:0",
+		tokens: file(t, "tokens.json", `{"a-token": "acme"}`),
+		open:   file(t, "open.json", `{"acme": [{"id": "shp_0001", "carrier": "dhl"}]}`),
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	reader, writer := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(ctx, opts, writer, slog.New(slog.DiscardHandler))
+		writer.Close()
+	}()
+
+	line := make([]byte, 200)
+	n, err := reader.Read(line)
+	if err != nil {
+		t.Fatalf("no address: %v, %v", err, <-done)
+	}
+	base := strings.TrimSpace(strings.TrimPrefix(string(line[:n]), "listening on "))
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/shipments/shp_0001", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Authorization", "Bearer a-token")
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil || resp.StatusCode != http.StatusOK || !strings.Contains(string(body), `"carrier":"dhl"`) {
+		t.Errorf("%d %s (%v)", resp.StatusCode, body, err)
+	}
+	http.DefaultClient.CloseIdleConnections()
+	stop()
+	if err := <-done; err != nil {
+		t.Errorf("serve ended with %v", err)
+	}
+}
+
+func TestRunRefusesToStart(t *testing.T) {
+	tokens := file(t, "tokens.json", `{"a-token": "acme"}`)
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{nil, 2},
+		{[]string{"-port", "1"}, 2},
+		{[]string{"-tokens", tokens + ".gone"}, 1},
+		{[]string{"-tokens", file(t, "bad.json", `["acme"]`)}, 1},
+		{[]string{"-tokens", tokens, "-open", file(t, "open.json", `{"acme": [{"id": "1"}]}`)}, 1},
+		{[]string{"-tokens", tokens, "-archive-driver", "nosuch"}, 1},
+	} {
+		var out, errOut bytes.Buffer
+		if got := run(tc.args, &out, &errOut); got != tc.want || errOut.Len() == 0 {
+			t.Errorf("run(%q) = %d with stderr %q, want %d", tc.args, got, &errOut, tc.want)
+		}
+	}
+}

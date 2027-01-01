@@ -1,0 +1,2172 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [
+    {
+      "path": "aggregate_arguments_test.go",
+      "symbol": "TestCollectionBuiltinArgumentsEvaluationOrder",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 49,
+      "end_line": 105
+    },
+    {
+      "path": "ast/dump.go",
+      "symbol": "dump",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 13,
+      "end_line": 53
+    },
+    {
+      "path": "ast/print.go",
+      "symbol": "BinaryNode.String",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 124,
+      "end_line": 164
+    },
+    {
+      "path": "ast/visitor.go",
+      "symbol": "Walk",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 9,
+      "end_line": 79
+    },
+    {
+      "path": "builtin/builtin_test.go",
+      "symbol": "TestBuiltin_UniqNumbers",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 69,
+      "end_line": 113
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "Abs",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 60,
+      "end_line": 116
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "minMax",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 240,
+      "end_line": 350
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "mean",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 352,
+      "end_line": 447
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "median",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 449,
+      "end_line": 528
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "get",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 550,
+      "end_line": 612
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.runVisitors",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 106,
+      "end_line": 136
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.check",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 138,
+      "end_line": 177
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.binaryNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 367,
+      "end_line": 556
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.memberNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 562,
+      "end_line": 659
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.callNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 699,
+      "end_line": 754
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.builtinNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 756,
+      "end_line": 1007
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.checkBuiltinGet",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1020,
+      "end_line": 1055
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.checkFunction",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1057,
+      "end_line": 1113
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.checkArguments",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1115,
+      "end_line": 1238
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.conditionalNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1348,
+      "end_line": 1378
+    },
+    {
+      "path": "checker/checker_bench_test.go",
+      "symbol": "BenchmarkChecker",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 15,
+      "end_line": 98
+    },
+    {
+      "path": "checker/info.go",
+      "symbol": "MethodIndex",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 30,
+      "end_line": 49
+    },
+    {
+      "path": "checker/info.go",
+      "symbol": "TypedFuncIndex",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 51,
+      "end_line": 102
+    },
+    {
+      "path": "checker/nature/nature.go",
+      "symbol": "Nature.All",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 433,
+      "end_line": 474
+    },
+    {
+      "path": "checker/nature/utils.go",
+      "symbol": "structData.structField",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 44,
+      "end_line": 121
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.IntegerNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 336,
+      "end_line": 394
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.MemberNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 686,
+      "end_line": 763
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.CallNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 788,
+      "end_line": 848
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.BuiltinNode",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 850,
+      "end_line": 1217
+    },
+    {
+      "path": "conf/env.go",
+      "symbol": "EnvWithCache",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 19,
+      "end_line": 84
+    },
+    {
+      "path": "docgen/docgen.go",
+      "symbol": "Context.use",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 122,
+      "end_line": 253
+    },
+    {
+      "path": "docgen/markdown.go",
+      "symbol": "fields",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 81,
+      "end_line": 118
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.chainB",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 151,
+      "end_line": 190
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.findLongestMatch",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 224,
+      "end_line": 295
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.GetMatchingBlocks",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 308,
+      "end_line": 359
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteUnifiedDiff",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 562,
+      "end_line": 635
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteContextDiff",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 677,
+      "end_line": 760
+    },
+    {
+      "path": "internal/ring/ring_test.go",
+      "symbol": "testRingOp",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 96,
+      "end_line": 140
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 81,
+      "end_line": 157
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpSlice",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 161,
+      "end_line": 245
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 251,
+      "end_line": 449
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 105,
+      "end_line": 195
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 201,
+      "end_line": 367
+    },
+    {
+      "path": "internal/spew/spew_test.go",
+      "symbol": "TestSpew",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 210,
+      "end_line": 320
+    },
+    {
+      "path": "internal/testify/assert/assertion_compare.go",
+      "symbol": "compare",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 42,
+      "end_line": 379
+    },
+    {
+      "path": "internal/testify/assert/assertions.go",
+      "symbol": "CallerInfo",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 102,
+      "end_line": 159
+    },
+    {
+      "path": "internal/testify/assert/helpers_test.go",
+      "symbol": "TestCompare",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 415,
+      "end_line": 476
+    },
+    {
+      "path": "optimizer/const_expr.go",
+      "symbol": "constExpr.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 20,
+      "end_line": 85
+    },
+    {
+      "path": "optimizer/fold.go",
+      "symbol": "fold.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 15,
+      "end_line": 311
+    },
+    {
+      "path": "optimizer/in_array.go",
+      "symbol": "inArray.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 68
+    },
+    {
+      "path": "optimizer/in_range.go",
+      "symbol": "inRange.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 43
+    },
+    {
+      "path": "optimizer/optimizer.go",
+      "symbol": "Optimize",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 49
+    },
+    {
+      "path": "optimizer/predicate_combination.go",
+      "symbol": "predicateCombination.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 21,
+      "end_line": 47
+    },
+    {
+      "path": "optimizer/predicate_combination.go",
+      "symbol": "comparer.same",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 96,
+      "end_line": 189
+    },
+    {
+      "path": "optimizer/sum_range.go",
+      "symbol": "sumRange.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 9,
+      "end_line": 68
+    },
+    {
+      "path": "parser/lexer/lexer.go",
+      "symbol": "Lexer.scanEscape",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 203,
+      "end_line": 252
+    },
+    {
+      "path": "parser/lexer/utils.go",
+      "symbol": "unescapeChar",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 110,
+      "end_line": 252
+    },
+    {
+      "path": "parser/lexer/utils.go",
+      "symbol": "unescapeByteChar",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 261,
+      "end_line": 337
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseExpressionNested",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 242,
+      "end_line": 339
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parsePrimary",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 412,
+      "end_line": 463
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseSecondary",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 465,
+      "end_line": 569
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseCall",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 587,
+      "end_line": 671
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseMapExpression",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 750,
+      "end_line": 801
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parsePostfixExpression",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 803,
+      "end_line": 946
+    },
+    {
+      "path": "patcher/with_context.go",
+      "symbol": "WithContext.Visit",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 20,
+      "end_line": 68
+    },
+    {
+      "path": "vm/program.go",
+      "symbol": "Program.DisassembleWriter",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 93,
+      "end_line": 403
+    },
+    {
+      "path": "vm/runtime/helpers/main.go",
+      "symbol": "cases",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 58,
+      "end_line": 91
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Equal",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 11,
+      "end_line": 700
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Less",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 702,
+      "end_line": 1045
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "More",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1047,
+      "end_line": 1390
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "LessOrEqual",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1392,
+      "end_line": 1735
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "MoreOrEqual",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1737,
+      "end_line": 2080
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Add",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 2082,
+      "end_line": 2427
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Subtract",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 2429,
+      "end_line": 2769
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Multiply",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 2771,
+      "end_line": 3152
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Divide",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 3154,
+      "end_line": 3482
+    },
+    {
+      "path": "vm/runtime/helpers[generated].go",
+      "symbol": "Modulo",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 3484,
+      "end_line": 3718
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "Fetch",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 18,
+      "end_line": 80
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "collectStructFields",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 118,
+      "end_line": 156
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "FetchFromEmbeddedInterfaces",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 221,
+      "end_line": 248
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "Slice",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 268,
+      "end_line": 311
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "In",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 313,
+      "end_line": 366
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "ToKind",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 538,
+      "end_line": 595
+    },
+    {
+      "path": "vm/vm.go",
+      "symbol": "VM.Run",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 55,
+      "end_line": 706
+    },
+    {
+      "path": "vm/vm_test.go",
+      "symbol": "TestRun_Helpers",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 117,
+      "end_line": 171
+    },
+    {
+      "path": "vm/vm_test.go",
+      "symbol": "TestVM_Limits",
+      "rule_id": "complexity.cognitive_complexity",
+      "start_line": 1387,
+      "end_line": 1453
+    },
+    {
+      "path": "ast/dump.go",
+      "symbol": "dump",
+      "rule_id": "govet",
+      "start_line": 43,
+      "end_line": 43
+    },
+    {
+      "path": "builtin/builtin.go",
+      "symbol": "Builtins",
+      "rule_id": "staticcheck/S1008",
+      "start_line": 662,
+      "end_line": 662
+    },
+    {
+      "path": "builtin/builtin.go",
+      "symbol": "Builtins",
+      "rule_id": "errorlint",
+      "start_line": 1214,
+      "end_line": 1214
+    },
+    {
+      "path": "builtin/lib.go",
+      "symbol": "Int",
+      "rule_id": "gosec/G115",
+      "start_line": 183,
+      "end_line": 183
+    },
+    {
+      "path": "builtin/utils.go",
+      "symbol": "types",
+      "rule_id": "govet",
+      "start_line": 34,
+      "end_line": 34
+    },
+    {
+      "path": "builtin/utils.go",
+      "symbol": "toInt",
+      "rule_id": "gosec/G115",
+      "start_line": 66,
+      "end_line": 66
+    },
+    {
+      "path": "builtin/utils.go",
+      "symbol": "bitFunc",
+      "rule_id": "errorlint",
+      "start_line": 81,
+      "end_line": 81
+    },
+    {
+      "path": "builtin/utils.go",
+      "symbol": "bitFunc",
+      "rule_id": "errorlint",
+      "start_line": 85,
+      "end_line": 85
+    },
+    {
+      "path": "builtin/utils.go",
+      "symbol": "intKeys",
+      "rule_id": "gosec/G115",
+      "start_line": 184,
+      "end_line": 184
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 11,
+      "end_line": 11
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.ident",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 320,
+      "end_line": 320
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.ident",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 328,
+      "end_line": 328
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.callNode",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 725,
+      "end_line": 725
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.callNode",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 726,
+      "end_line": 726
+    },
+    {
+      "path": "checker/checker.go",
+      "symbol": "Checker.checkArguments",
+      "rule_id": "govet",
+      "start_line": 1207,
+      "end_line": 1207
+    },
+    {
+      "path": "checker/info.go",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 7,
+      "end_line": 7
+    },
+    {
+      "path": "checker/nature/nature.go",
+      "symbol": "Nature.Elem",
+      "rule_id": "govet",
+      "start_line": 247,
+      "end_line": 247
+    },
+    {
+      "path": "checker/nature/nature.go",
+      "symbol": "Nature.getMethodset",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 280,
+      "end_line": 280
+    },
+    {
+      "path": "checker/nature/nature.go",
+      "symbol": "Nature.getMethodset",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 281,
+      "end_line": 281
+    },
+    {
+      "path": "checker/nature/nature.go",
+      "symbol": "Nature.getMethodset",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 285,
+      "end_line": 285
+    },
+    {
+      "path": "checker/nature/nature.go",
+      "symbol": "Nature.IsPointer",
+      "rule_id": "govet",
+      "start_line": 527,
+      "end_line": 527
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 13,
+      "end_line": 13
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "github.com/expr-lang/expr/vm",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 17,
+      "end_line": 17
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.IntegerNode",
+      "rule_id": "gosec/G115",
+      "start_line": 385,
+      "end_line": 385
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.BuiltinNode",
+      "rule_id": "govet",
+      "start_line": 1187,
+      "end_line": 1187
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.derefInNeeded",
+      "rule_id": "govet",
+      "start_line": 1403,
+      "end_line": 1403
+    },
+    {
+      "path": "compiler/compiler.go",
+      "symbol": "compiler.derefParam",
+      "rule_id": "govet",
+      "start_line": 1415,
+      "end_line": 1415
+    },
+    {
+      "path": "conf/env.go",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 7,
+      "end_line": 7
+    },
+    {
+      "path": "conf/env.go",
+      "symbol": "EnvWithCache",
+      "rule_id": "govet",
+      "start_line": 39,
+      "end_line": 39
+    },
+    {
+      "path": "expr.go",
+      "symbol": "Function",
+      "rule_id": "govet",
+      "start_line": 160,
+      "end_line": 160
+    },
+    {
+      "path": "file/error.go",
+      "symbol": "Error.Bind",
+      "rule_id": "errcheck",
+      "start_line": 56,
+      "end_line": 56
+    },
+    {
+      "path": "internal/deref/deref.go",
+      "symbol": "Interface",
+      "rule_id": "govet",
+      "start_line": 15,
+      "end_line": 15
+    },
+    {
+      "path": "internal/deref/deref.go",
+      "symbol": "Type",
+      "rule_id": "govet",
+      "start_line": 33,
+      "end_line": 33
+    },
+    {
+      "path": "internal/deref/deref.go",
+      "symbol": "Value",
+      "rule_id": "govet",
+      "start_line": 40,
+      "end_line": 40
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.chainB",
+      "rule_id": "staticcheck/S1005",
+      "start_line": 164,
+      "end_line": 164
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.chainB",
+      "rule_id": "staticcheck/S1005",
+      "start_line": 169,
+      "end_line": 169
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.chainB",
+      "rule_id": "staticcheck/S1005",
+      "start_line": 184,
+      "end_line": 184
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "SequenceMatcher.GetGroupedOpCodes",
+      "rule_id": "staticcheck/QF1001",
+      "start_line": 451,
+      "end_line": 451
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteUnifiedDiff",
+      "rule_id": "errcheck",
+      "start_line": 564,
+      "end_line": 564
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteUnifiedDiff",
+      "rule_id": "staticcheck/QF1012",
+      "start_line": 566,
+      "end_line": 566
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "GetUnifiedDiffString",
+      "rule_id": "staticcheck/S1030",
+      "start_line": 641,
+      "end_line": 641
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteContextDiff",
+      "rule_id": "errcheck",
+      "start_line": 679,
+      "end_line": 679
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "WriteContextDiff",
+      "rule_id": "staticcheck/QF1012",
+      "start_line": 682,
+      "end_line": 682
+    },
+    {
+      "path": "internal/difflib/difflib.go",
+      "symbol": "GetContextDiffString",
+      "rule_id": "staticcheck/S1030",
+      "start_line": 766,
+      "end_line": 766
+    },
+    {
+      "path": "internal/spew/bypass.go",
+      "symbol": "flagField",
+      "rule_id": "gosec/G103",
+      "start_line": 82,
+      "end_line": 82
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "catchPanic",
+      "rule_id": "errcheck",
+      "start_line": 74,
+      "end_line": 74
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "catchPanic",
+      "rule_id": "errcheck",
+      "start_line": 75,
+      "end_line": 75
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "catchPanic",
+      "rule_id": "errcheck",
+      "start_line": 76,
+      "end_line": 76
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 118,
+      "end_line": 118
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 119,
+      "end_line": 119
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 120,
+      "end_line": 120
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 121,
+      "end_line": 121
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 125,
+      "end_line": 125
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 131,
+      "end_line": 131
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 132,
+      "end_line": 132
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 133,
+      "end_line": 133
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 134,
+      "end_line": 134
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "handleMethods",
+      "rule_id": "errcheck",
+      "start_line": 137,
+      "end_line": 137
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printBool",
+      "rule_id": "errcheck",
+      "start_line": 146,
+      "end_line": 146
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printBool",
+      "rule_id": "errcheck",
+      "start_line": 148,
+      "end_line": 148
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printInt",
+      "rule_id": "errcheck",
+      "start_line": 154,
+      "end_line": 154
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printUint",
+      "rule_id": "errcheck",
+      "start_line": 159,
+      "end_line": 159
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printFloat",
+      "rule_id": "errcheck",
+      "start_line": 165,
+      "end_line": 165
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printComplex",
+      "rule_id": "errcheck",
+      "start_line": 172,
+      "end_line": 172
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printComplex",
+      "rule_id": "errcheck",
+      "start_line": 173,
+      "end_line": 173
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printComplex",
+      "rule_id": "errcheck",
+      "start_line": 176,
+      "end_line": 176
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printComplex",
+      "rule_id": "errcheck",
+      "start_line": 178,
+      "end_line": 178
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printComplex",
+      "rule_id": "errcheck",
+      "start_line": 179,
+      "end_line": 179
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printComplex",
+      "rule_id": "errcheck",
+      "start_line": 180,
+      "end_line": 180
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printHexPtr",
+      "rule_id": "errcheck",
+      "start_line": 189,
+      "end_line": 189
+    },
+    {
+      "path": "internal/spew/common.go",
+      "symbol": "printHexPtr",
+      "rule_id": "errcheck",
+      "start_line": 214,
+      "end_line": 214
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.indent",
+      "rule_id": "errcheck",
+      "start_line": 67,
+      "end_line": 67
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "govet",
+      "start_line": 100,
+      "end_line": 100
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 126,
+      "end_line": 126
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 127,
+      "end_line": 127
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 128,
+      "end_line": 128
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 129,
+      "end_line": 129
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 133,
+      "end_line": 133
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 136,
+      "end_line": 136
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 140,
+      "end_line": 140
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 144,
+      "end_line": 144
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 147,
+      "end_line": 147
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 150,
+      "end_line": 150
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpPtr",
+      "rule_id": "errcheck",
+      "start_line": 156,
+      "end_line": 156
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpSlice",
+      "rule_id": "gosec/G115",
+      "start_line": 220,
+      "end_line": 220
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpSlice",
+      "rule_id": "staticcheck/QF1004",
+      "start_line": 230,
+      "end_line": 230
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpSlice",
+      "rule_id": "errcheck",
+      "start_line": 232,
+      "end_line": 232
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpSlice",
+      "rule_id": "errcheck",
+      "start_line": 240,
+      "end_line": 240
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dumpSlice",
+      "rule_id": "errcheck",
+      "start_line": 242,
+      "end_line": 242
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 255,
+      "end_line": 255
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "govet",
+      "start_line": 260,
+      "end_line": 260
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 269,
+      "end_line": 269
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 270,
+      "end_line": 270
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 271,
+      "end_line": 271
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 272,
+      "end_line": 272
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 286,
+      "end_line": 286
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 288,
+      "end_line": 288
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 293,
+      "end_line": 293
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 295,
+      "end_line": 295
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 298,
+      "end_line": 298
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 299,
+      "end_line": 299
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 340,
+      "end_line": 340
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 346,
+      "end_line": 346
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 350,
+      "end_line": 350
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 356,
+      "end_line": 356
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 359,
+      "end_line": 359
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 365,
+      "end_line": 365
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "govet",
+      "start_line": 368,
+      "end_line": 368
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 375,
+      "end_line": 375
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 379,
+      "end_line": 379
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 383,
+      "end_line": 383
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 392,
+      "end_line": 392
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 396,
+      "end_line": 396
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 398,
+      "end_line": 398
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 404,
+      "end_line": 404
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 407,
+      "end_line": 407
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 411,
+      "end_line": 411
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 418,
+      "end_line": 418
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 419,
+      "end_line": 419
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 423,
+      "end_line": 423
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 425,
+      "end_line": 425
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 431,
+      "end_line": 431
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 444,
+      "end_line": 444
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "dumpState.dump",
+      "rule_id": "errcheck",
+      "start_line": 446,
+      "end_line": 446
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "fdump",
+      "rule_id": "errcheck",
+      "start_line": 456,
+      "end_line": 456
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "fdump",
+      "rule_id": "errcheck",
+      "start_line": 457,
+      "end_line": 457
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "fdump",
+      "rule_id": "errcheck",
+      "start_line": 458,
+      "end_line": 458
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "fdump",
+      "rule_id": "errcheck",
+      "start_line": 459,
+      "end_line": 459
+    },
+    {
+      "path": "internal/spew/dump.go",
+      "symbol": "fdump",
+      "rule_id": "errcheck",
+      "start_line": 466,
+      "end_line": 466
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 109,
+      "end_line": 109
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "govet",
+      "start_line": 131,
+      "end_line": 131
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 158,
+      "end_line": 158
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 159,
+      "end_line": 159
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 160,
+      "end_line": 160
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 161,
+      "end_line": 161
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 166,
+      "end_line": 166
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 167,
+      "end_line": 167
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 168,
+      "end_line": 168
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 173,
+      "end_line": 173
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 176,
+      "end_line": 176
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 180,
+      "end_line": 180
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 186,
+      "end_line": 186
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.formatPtr",
+      "rule_id": "errcheck",
+      "start_line": 189,
+      "end_line": 189
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 205,
+      "end_line": 205
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "govet",
+      "start_line": 210,
+      "end_line": 210
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 217,
+      "end_line": 217
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 218,
+      "end_line": 218
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 219,
+      "end_line": 219
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 261,
+      "end_line": 261
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 267,
+      "end_line": 267
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 270,
+      "end_line": 270
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 275,
+      "end_line": 275
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 282,
+      "end_line": 282
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 285,
+      "end_line": 285
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 291,
+      "end_line": 291
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "govet",
+      "start_line": 294,
+      "end_line": 294
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 301,
+      "end_line": 301
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 305,
+      "end_line": 305
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 308,
+      "end_line": 308
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 316,
+      "end_line": 316
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 320,
+      "end_line": 320
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 326,
+      "end_line": 326
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 330,
+      "end_line": 330
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 333,
+      "end_line": 333
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 338,
+      "end_line": 338
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 342,
+      "end_line": 342
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 343,
+      "end_line": 343
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 349,
+      "end_line": 349
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 362,
+      "end_line": 362
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.format",
+      "rule_id": "errcheck",
+      "start_line": 364,
+      "end_line": 364
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.Format",
+      "rule_id": "errcheck",
+      "start_line": 377,
+      "end_line": 377
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.Format",
+      "rule_id": "errcheck",
+      "start_line": 383,
+      "end_line": 383
+    },
+    {
+      "path": "internal/spew/format.go",
+      "symbol": "formatState.Format",
+      "rule_id": "errcheck",
+      "start_line": 385,
+      "end_line": 385
+    },
+    {
+      "path": "internal/testify/assert/assertions.go",
+      "symbol": "isNil",
+      "rule_id": "govet",
+      "start_line": 416,
+      "end_line": 416
+    },
+    {
+      "path": "internal/testify/assert/assertions.go",
+      "symbol": "typeAndKind",
+      "rule_id": "govet",
+      "start_line": 707,
+      "end_line": 707
+    },
+    {
+      "path": "optimizer/const_expr.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 8,
+      "end_line": 8
+    },
+    {
+      "path": "optimizer/const_expr.go",
+      "symbol": "literal",
+      "rule_id": "gosec/G115",
+      "start_line": 123,
+      "end_line": 123
+    },
+    {
+      "path": "optimizer/const_expr.go",
+      "symbol": "literal",
+      "rule_id": "gosec/G115",
+      "start_line": 126,
+      "end_line": 126
+    },
+    {
+      "path": "optimizer/count_any.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/count_threshold.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/filter_first.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/filter_last.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/filter_len.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/filter_map.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/fold.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 6,
+      "end_line": 6
+    },
+    {
+      "path": "optimizer/in_array.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 6,
+      "end_line": 6
+    },
+    {
+      "path": "optimizer/in_range.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 6,
+      "end_line": 6
+    },
+    {
+      "path": "optimizer/optimizer.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 7,
+      "end_line": 7
+    },
+    {
+      "path": "optimizer/predicate_combination.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 7,
+      "end_line": 7
+    },
+    {
+      "path": "optimizer/predicate_combination.go",
+      "symbol": "comparer.same",
+      "rule_id": "govet",
+      "start_line": 109,
+      "end_line": 109
+    },
+    {
+      "path": "optimizer/predicate_combination.go",
+      "symbol": "comparer.same",
+      "rule_id": "govet",
+      "start_line": 123,
+      "end_line": 123
+    },
+    {
+      "path": "optimizer/sum_array.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/sum_map.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "optimizer/sum_range.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 4,
+      "end_line": 4
+    },
+    {
+      "path": "parser/lexer/lexer.go",
+      "symbol": "Lex",
+      "rule_id": "errorlint",
+      "start_line": 25,
+      "end_line": 25
+    },
+    {
+      "path": "parser/lexer/utils.go",
+      "symbol": "unescape",
+      "rule_id": "gosec/G115",
+      "start_line": 48,
+      "end_line": 48
+    },
+    {
+      "path": "parser/lexer/utils.go",
+      "symbol": "unescapeBytes",
+      "rule_id": "gosec/G115",
+      "start_line": 91,
+      "end_line": 91
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "github.com/expr-lang/expr/ast",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 11,
+      "end_line": 11
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "github.com/expr-lang/expr/parser/lexer",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 15,
+      "end_line": 15
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseSecondary",
+      "rule_id": "staticcheck/QF1004",
+      "start_line": 505,
+      "end_line": 505
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parsePostfixExpression",
+      "rule_id": "staticcheck/QF1003",
+      "start_line": 808,
+      "end_line": 808
+    },
+    {
+      "path": "parser/parser.go",
+      "symbol": "Parser.parseComparison",
+      "rule_id": "staticcheck/QF1001",
+      "start_line": 974,
+      "end_line": 974
+    },
+    {
+      "path": "types/types.go",
+      "symbol": "github.com/expr-lang/expr/checker/nature",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 8,
+      "end_line": 8
+    },
+    {
+      "path": "vm/func_types/main.go",
+      "symbol": "time",
+      "rule_id": "staticcheck/ST1001",
+      "start_line": 10,
+      "end_line": 10
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "readField",
+      "rule_id": "govet",
+      "start_line": 162,
+      "end_line": 162
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "fieldByIndex",
+      "rule_id": "govet",
+      "start_line": 203,
+      "end_line": 203
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "Slice",
+      "rule_id": "govet",
+      "start_line": 303,
+      "end_line": 303
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "In",
+      "rule_id": "govet",
+      "start_line": 357,
+      "end_line": 357
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "ToInt",
+      "rule_id": "gosec/G115",
+      "start_line": 450,
+      "end_line": 450
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "ToInt64",
+      "rule_id": "gosec/G115",
+      "start_line": 473,
+      "end_line": 473
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "ToInt64",
+      "rule_id": "gosec/G115",
+      "start_line": 481,
+      "end_line": 481
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "ToKind",
+      "rule_id": "gosec/G115",
+      "start_line": 560,
+      "end_line": 560
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "ToKind",
+      "rule_id": "gosec/G115",
+      "start_line": 574,
+      "end_line": 574
+    },
+    {
+      "path": "vm/runtime/runtime.go",
+      "symbol": "IsNil",
+      "rule_id": "govet",
+      "start_line": 615,
+      "end_line": 615
+    },
+    {
+      "path": "vm/vm.go",
+      "symbol": "Debug",
+      "rule_id": "staticcheck/S1019",
+      "start_line": 34,
+      "end_line": 34
+    },
+    {
+      "path": "vm/vm.go",
+      "symbol": "Debug",
+      "rule_id": "staticcheck/S1019",
+      "start_line": 35,
+      "end_line": 35
+    },
+    {
+      "path": "internal/spew/bypass.go",
+      "symbol": "ptrSize",
+      "rule_id": "unused",
+      "start_line": 37,
+      "end_line": 37
+    },
+    {
+      "path": "vm/vm.go",
+      "symbol": "VM.scope",
+      "rule_id": "unused",
+      "start_line": 735,
+      "end_line": 735
+    }
+  ],
+  "problems": [
+    {
+      "id": "p1",
+      "class": "cognitive_complexity",
+      "group": "inside",
+      "language": "go",
+      "proof": "gocognit",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "builtin/size.go",
+          "symbol": "sizer.walk",
+          "start_line": 120,
+          "end_line": 171
+        }
+      ],
+      "patch": "problems/1-cognitive_complexity.patch"
+    },
+    {
+      "id": "p2",
+      "class": "dropped_error",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p2.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "builtin/size.go",
+          "symbol": "sizer.walkFields",
+          "start_line": 189,
+          "end_line": 198
+        }
+      ],
+      "patch": "problems/2-dropped_error.patch",
+      "proof_command": "sh tests/proof.sh p2 builtin"
+    }
+  ]
+}

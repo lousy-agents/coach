@@ -1,0 +1,417 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -7,9 +7,16 @@ runs and written to a state file after every change.
+     switchyard list     --state jobs.json
+     switchyard run-once --state jobs.json --tool magick
+ 
++    switchyard work     --state jobs.json --tool magick --workers 4
++
+ The tool is any program that can be called as `tool <source> <target>`.
+ `run-once` tries every waiting job one time; a job that fails stays waiting.
+ 
++`work` converts jobs until it gets an interrupt or, with `--until-empty`, until
++every job is done or dead. A claim lasts for `--lease`; after that another worker
++can take the job. A failed job is tried again until `--max-attempts`. On an
++interrupt the jobs in hand go back to waiting.
++
+ A failed job waits before its next attempt: the retry delay, doubled for every
+ further failure, and never more than five minutes.
+ 
+diff --git a/cmd/switchyard/main.go b/cmd/switchyard/main.go
+--- a/cmd/switchyard/main.go
++++ b/cmd/switchyard/main.go
+@@ -27,6 +27,9 @@ const usage = `usage: switchyard <command> [flags]
+   list     --state FILE                 show the jobs, oldest first
+   run-once --state FILE --tool PROGRAM  try every waiting job one time
+   reset    --state FILE                 throw the queue away
++  work     --state FILE --tool PROGRAM  convert jobs until interrupted
++           [--until-empty] [--workers N] [--lease D] [--poll D]
++           [--max-attempts N] [--retry-delay D]
+ `
+ 
+ // errUsage marks a command line that cannot be followed.
+@@ -42,6 +45,9 @@ func run(args []string, stdout, stderr io.Writer) int {
+ 		"list":     runList,
+ 		"run-once": runOnce,
+ 		"reset":    runReset,
++		"work": func(args []string, stdout io.Writer) error {
++			return runWork(args, stdout, stderr)
++		},
+ 	}
+ 	if len(args) == 0 || commands[args[0]] == nil {
+ 		fmt.Fprint(stderr, usage)
+diff --git a/cmd/switchyard/main_test.go b/cmd/switchyard/main_test.go
+--- a/cmd/switchyard/main_test.go
++++ b/cmd/switchyard/main_test.go
+@@ -37,9 +37,28 @@ func TestAddRunList(t *testing.T) {
+ 	}
+ }
+ 
++func TestWorkUntilEmpty(t *testing.T) {
++	dir := t.TempDir()
++	state, photo, tool := filepath.Join(dir, "jobs.json"), filepath.Join(dir, "a.png"), filepath.Join(dir, "tool")
++	if err := os.WriteFile(photo, []byte("pixels"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(tool, []byte("#!/bin/sh\ncp \"$1\" \"$2\"\n"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	call(t, 0, "add", "--state", state, photo, photo+".webp")
++	call(t, 0, "add", "--state", state, photo+".gone", photo+".gif")
++	got := call(t, 0, "work", "--state", state, "--tool", tool, "--until-empty",
++		"--workers", "2", "--poll", "5ms", "--retry-delay", "5ms", "--max-attempts", "2")
++	if got != "waiting 0, claimed 0, done 1, dead 1\n" {
++		t.Fatalf("work = %q", got)
++	}
++}
++
+ func TestWrongCommandLines(t *testing.T) {
+ 	for _, args := range [][]string{
+ 		{}, {"dance"}, {"add"}, {"add", "--state", "x", "one.png"}, {"list", "--colour"}, {"run-once", "x"},
++		{"work", "--state", "x", "--lease", "0s"}, {"work", "--state", "x", "--workers", "0"},
+ 	} {
+ 		call(t, 2, args...)
+ 	}
+diff --git a/cmd/switchyard/work.go b/cmd/switchyard/work.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/switchyard/work.go
+@@ -0,0 +1,66 @@
++package main
++
++import (
++	"context"
++	"flag"
++	"fmt"
++	"io"
++	"log/slog"
++	"os"
++	"os/signal"
++	"syscall"
++	"time"
++
++	"example.com/switchyard/internal/adapter/converter"
++	"example.com/switchyard/internal/adapter/statefile"
++	"example.com/switchyard/internal/app"
++	"example.com/switchyard/internal/domain"
++)
++
++func runWork(args []string, stdout, stderr io.Writer) error {
++	policy := domain.DefaultPolicy()
++	fs := flag.NewFlagSet("work", flag.ContinueOnError)
++	program := fs.String("tool", "", "conversion program")
++	count := fs.Int("workers", 1, "jobs converted side by side")
++	poll := fs.Duration("poll", 500*time.Millisecond, "wait between looks at an empty queue")
++	untilEmpty := fs.Bool("until-empty", false, "stop when every job is done or dead")
++	fs.DurationVar(&policy.Lease, "lease", policy.Lease, "how long a claim lasts")
++	fs.IntVar(&policy.MaxAttempts, "max-attempts", policy.MaxAttempts, "attempts before a job is dead")
++	fs.DurationVar(&policy.RetryBase, "retry-delay", policy.RetryBase, "wait after the first failure")
++	state, err := parse(fs, args, 0)
++	if err != nil {
++		return err
++	}
++	if err := policy.Validate(); err != nil {
++		return fmt.Errorf("%w: %w", errUsage, err)
++	}
++	if *count < 1 || *poll <= 0 {
++		return fmt.Errorf("%w: --workers and --poll must be positive", errUsage)
++	}
++	tool, err := converter.Find(*program)
++	if err != nil {
++		return err
++	}
++	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
++	defer stop()
++
++	return withQueue(state, policy, func(q *app.Queue, store *statefile.Store) error {
++		logger := slog.New(slog.NewTextHandler(stderr, nil))
++		workers := make([]*app.Worker, *count)
++		for i := range workers {
++			workers[i] = &app.Worker{
++				Name:       fmt.Sprintf("%d-%d", os.Getpid(), i+1),
++				Queue:      q,
++				Converter:  tool,
++				Saver:      store,
++				Log:        logger,
++				Poll:       *poll,
++				UntilEmpty: *untilEmpty,
++			}
++		}
++		if err := app.RunAll(ctx, workers); err != nil {
++			return err
++		}
++		return printCounts(stdout, q.Counts())
++	})
++}
+diff --git a/internal/app/release.go b/internal/app/release.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/release.go
+@@ -0,0 +1,31 @@
++package app
++
++import (
++	"fmt"
++	"time"
++
++	"example.com/switchyard/internal/domain"
++)
++
++// Release gives a claimed job back without a result. It can be claimed again at
++// once; the attempt number stays, so that the old claim cannot come back.
++func (q *Queue) Release(id, attempt int) error {
++	q.mu.Lock()
++	defer q.mu.Unlock()
++
++	job, err := q.held(id, attempt)
++	if err != nil {
++		return fmt.Errorf("release: %w", err)
++	}
++	job.State = domain.Waiting
++	job.Worker = ""
++	job.LeaseUntil = time.Time{}
++	q.put(job)
++	return nil
++}
++
++// Settled reports whether every job is done or dead.
++func (q *Queue) Settled() bool {
++	counts := q.Counts()
++	return counts[domain.Waiting] == 0 && counts[domain.Claimed] == 0
++}
+diff --git a/internal/app/worker.go b/internal/app/worker.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/worker.go
+@@ -0,0 +1,117 @@
++package app
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"log/slog"
++	"strings"
++	"sync"
++	"time"
++
++	"example.com/switchyard/internal/domain"
++)
++
++// Worker claims jobs from a queue and converts them, one at a time. Several
++// workers can share a queue and a saver.
++type Worker struct {
++	Name      string
++	Queue     *Queue
++	Converter Converter
++	Saver     Saver
++	Log       *slog.Logger
++
++	// Poll is how long to wait before looking again when no job can be claimed.
++	Poll time.Duration
++	// UntilEmpty ends the run once every job is done or dead.
++	UntilEmpty bool
++}
++
++// Run works until ctx is cancelled, which is a normal end and returns nil. The
++// job in hand is then given back to the queue. A conversion that fails does not
++// end the run; a queue that cannot be saved does.
++func (w *Worker) Run(ctx context.Context) error {
++	if strings.TrimSpace(w.Name) == "" {
++		return errors.New("the worker has no name")
++	}
++	if w.Poll <= 0 {
++		return fmt.Errorf("worker %s: the poll interval must be positive, got %s", w.Name, w.Poll)
++	}
++	for ctx.Err() == nil {
++		job, err := w.Queue.Claim(w.Name)
++		switch {
++		case err == nil:
++			if err := w.work(ctx, job); err != nil {
++				return fmt.Errorf("worker %s: %w", w.Name, err)
++			}
++		case !errors.Is(err, domain.ErrNoJob):
++			return fmt.Errorf("worker %s: %w", w.Name, err)
++		case w.UntilEmpty && w.Queue.Settled():
++			return nil
++		default:
++			w.pause(ctx)
++		}
++	}
++	return nil
++}
++
++// work converts one claimed job. The claim is saved first, so that a run after
++// a crash knows about the attempt.
++func (w *Worker) work(ctx context.Context, job domain.Job) error {
++	if err := w.Saver.Save(w.Queue.Snapshot()); err != nil {
++		return errors.Join(fmt.Errorf("save claim: %w", err), w.Queue.Release(job.ID, job.Attempt))
++	}
++	cause := w.Converter.Convert(ctx, job.Source, job.Target)
++	err := w.settle(ctx, job, cause)
++	if errors.Is(err, domain.ErrLost) {
++		w.Log.Warn("result refused, the job was claimed again", "worker", w.Name, "job", job.ID, "attempt", job.Attempt)
++		return nil
++	}
++	if err != nil {
++		return err
++	}
++	if err := w.Saver.Save(w.Queue.Snapshot()); err != nil {
++		return fmt.Errorf("save result: %w", err)
++	}
++	return nil
++}
++
++func (w *Worker) settle(ctx context.Context, job domain.Job, cause error) error {
++	switch {
++	case cause == nil:
++		return w.Queue.Complete(job.ID, job.Attempt)
++	case ctx.Err() != nil:
++		w.Log.Info("shutting down, job given back", "worker", w.Name, "job", job.ID)
++		return w.Queue.Release(job.ID, job.Attempt)
++	default:
++		w.Log.Warn("conversion failed", "worker", w.Name, "job", job.ID, "attempt", job.Attempt, "cause", cause)
++		return w.Queue.Fail(job.ID, job.Attempt, cause)
++	}
++}
++
++func (w *Worker) pause(ctx context.Context) {
++	timer := time.NewTimer(w.Poll)
++	defer timer.Stop()
++	select {
++	case <-ctx.Done():
++	case <-timer.C:
++	}
++}
++
++// RunAll runs the workers side by side. When one of them cannot go on, the
++// others are shut down too.
++func RunAll(ctx context.Context, workers []*Worker) error {
++	ctx, cancel := context.WithCancel(ctx)
++	defer cancel()
++	errs := make([]error, len(workers))
++	var wg sync.WaitGroup
++	for i, worker := range workers {
++		wg.Go(func() {
++			if errs[i] = worker.Run(ctx); errs[i] != nil {
++				cancel()
++			}
++		})
++	}
++	wg.Wait()
++	return errors.Join(errs...)
++}
+diff --git a/internal/app/worker_test.go b/internal/app/worker_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/worker_test.go
+@@ -0,0 +1,108 @@
++package app
++
++import (
++	"context"
++	"errors"
++	"log/slog"
++	"testing"
++	"testing/synctest"
++	"time"
++
++	"example.com/switchyard/internal/domain"
++)
++
++func newWorker(q *Queue, conv Converter) *Worker {
++	return &Worker{
++		Name: "east", Queue: q, Converter: conv, Saver: &memorySaver{},
++		Log: slog.New(slog.DiscardHandler), Poll: time.Second, UntilEmpty: true,
++	}
++}
++
++func bubbleQueue(t *testing.T) *Queue {
++	t.Helper()
++	policy := domain.Policy{Lease: time.Minute, MaxAttempts: 2, RetryBase: 10 * time.Second}
++	q, err := NewQueue(time.Now, policy, domain.Snapshot{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := q.Add("a.png", "a.webp"); err != nil {
++		t.Fatal(err)
++	}
++	return q
++}
++
++func TestRunTriesAFailedJobAgainUntilItIsDead(t *testing.T) {
++	synctest.Test(t, func(t *testing.T) {
++		q := bubbleQueue(t)
++		calls := 0
++		w := newWorker(q, converterFunc(func(context.Context, string, string) error {
++			calls++
++			return errors.New("bad header")
++		}))
++		start := time.Now()
++		if err := w.Run(t.Context()); err != nil {
++			t.Fatal(err)
++		}
++		if job := q.Snapshot().Jobs[0]; calls != 2 || job.State != domain.Dead {
++			t.Fatalf("%d calls, job %+v", calls, job)
++		}
++		if waited := time.Since(start); waited < 10*time.Second {
++			t.Fatalf("tried again after %s", waited)
++		}
++	})
++}
++
++func TestShutdownGivesTheJobBack(t *testing.T) {
++	synctest.Test(t, func(t *testing.T) {
++		q := bubbleQueue(t)
++		w := newWorker(q, converterFunc(func(ctx context.Context, _, _ string) error {
++			<-ctx.Done()
++			return errors.New("signal: killed")
++		}))
++		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
++		defer cancel()
++		if err := w.Run(ctx); err != nil {
++			t.Fatal(err)
++		}
++		job := q.Snapshot().Jobs[0]
++		if job.State != domain.Waiting || job.LastError != "" || !job.ClaimableAt(time.Now()) {
++			t.Fatalf("job = %+v", job)
++		}
++	})
++}
++
++func TestASlowWorkerDoesNotUndoTheNextOne(t *testing.T) {
++	synctest.Test(t, func(t *testing.T) {
++		q := bubbleQueue(t)
++		slow := newWorker(q, converterFunc(func(context.Context, string, string) error {
++			time.Sleep(2 * time.Minute)
++			return errors.New("too late")
++		}))
++		quick := newWorker(q, converterFunc(func(context.Context, string, string) error { return nil }))
++		done := make(chan error, 1)
++		go func() { done <- slow.Run(t.Context()) }()
++		synctest.Wait()
++		if err := errors.Join(quick.Run(t.Context()), <-done); err != nil {
++			t.Fatal(err)
++		}
++		if job := q.Snapshot().Jobs[0]; job.State != domain.Done || job.Attempt != 2 {
++			t.Fatalf("job = %+v", job)
++		}
++	})
++}
++
++type brokenSaver struct{}
++
++func (brokenSaver) Save(domain.Snapshot) error { return errors.New("disk full") }
++
++func TestAQueueThatCannotBeSavedEndsTheRun(t *testing.T) {
++	q := bubbleQueue(t)
++	w := newWorker(q, converterFunc(func(context.Context, string, string) error { return nil }))
++	w.Saver = brokenSaver{}
++	if err := RunAll(t.Context(), []*Worker{w}); err == nil {
++		t.Fatal("no error")
++	}
++	if got := q.Counts()[domain.Waiting]; got != 1 {
++		t.Fatalf("%d jobs are waiting", got)
++	}
++}

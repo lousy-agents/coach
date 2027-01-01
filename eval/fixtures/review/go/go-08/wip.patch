@@ -1,0 +1,466 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -5,6 +5,17 @@ Compares two ferry timetables and prints what changed.
+     ferrytimes summer.csv autumn.csv
+     ferrytimes --history changes/ summer.csv autumn.csv
+ 
++Each line has the level of the change, the timetable that has the problem, the
++sailing and what is different. The levels, from the least serious:
++
++- `info`: a new sailing.
++- `minor`: a sailing that moved by 10 minutes or less.
++- `major`: a sailing that moved by more, or that was withdrawn.
++- `cancelled`: a sailing that is cancelled.
++
++A problem of the `old` timetable, such as a cancelled sailing that runs again,
++is one that the `new` timetable no longer has.
++
+ A timetable is a CSV file with this header, one sailing per line:
+ 
+     route,sailing,departs,arrives,status
+diff --git a/cmd/ferrytimes/print.go b/cmd/ferrytimes/print.go
+--- a/cmd/ferrytimes/print.go
++++ b/cmd/ferrytimes/print.go
+@@ -17,7 +17,7 @@ func printChanges(w io.Writer, changes []domain.Change) error {
+ 	var page bytes.Buffer
+ 	columns := tabwriter.NewWriter(&page, 0, 0, 2, ' ', 0)
+ 	for _, change := range changes {
+-		if _, err := fmt.Fprintf(columns, "%s\t%s\n", change.Key, change.Text); err != nil {
++		if _, err := fmt.Fprintf(columns, "%s\t%s\t%s\t%s\n", change.Level, change.Side, change.Key, change.Text); err != nil {
+ 			return err
+ 		}
+ 	}
+diff --git a/internal/adapter/csvtable/load.go b/internal/adapter/csvtable/load.go
+--- a/internal/adapter/csvtable/load.go
++++ b/internal/adapter/csvtable/load.go
+@@ -2,6 +2,7 @@
+ package csvtable
+ 
+ import (
++	"bufio"
+ 	"encoding/csv"
+ 	"errors"
+ 	"fmt"
+@@ -13,18 +14,31 @@ import (
+ 	"example.com/ferrytimes/internal/domain"
+ )
+ 
++const byteOrderMark = "\ufeff"
++
+ var header = []string{"route", "sailing", "departs", "arrives", "status"}
+ 
+ // Files loads timetables by path.
+ type Files struct{}
+ 
+-// Load reads the timetable in the file at path.
++// Load reads the timetable in the file at path. The file may start with a byte
++// order mark, which spreadsheets like to write.
+ func (Files) Load(path string) (domain.Timetable, error) {
+ 	file, err := os.Open(path)
+ 	if err != nil {
+ 		return domain.Timetable{}, err
+ 	}
+-	table, err := decode(file)
++	text := bufio.NewReader(file)
++	start, err := text.Peek(len(byteOrderMark))
++	if err != nil && !errors.Is(err, io.EOF) {
++		return domain.Timetable{}, errors.Join(err, file.Close())
++	}
++	if string(start) == byteOrderMark {
++		if _, err := text.Discard(len(byteOrderMark)); err != nil {
++			return domain.Timetable{}, errors.Join(err, file.Close())
++		}
++	}
++	table, err := decode(text)
+ 	if err := errors.Join(err, file.Close()); err != nil {
+ 		return domain.Timetable{}, fmt.Errorf("%s: %w", path, err)
+ 	}
+diff --git a/internal/adapter/csvtable/load_test.go b/internal/adapter/csvtable/load_test.go
+--- a/internal/adapter/csvtable/load_test.go
++++ b/internal/adapter/csvtable/load_test.go
+@@ -27,6 +27,13 @@ func TestLoad(t *testing.T) {
+ 	}
+ }
+ 
++func TestLoadSkipsAByteOrderMark(t *testing.T) {
++	table, err := load(t, "\ufeff"+top+"Oban,1,07:30,08:16,running\n")
++	if err != nil || table.Len() != 1 {
++		t.Fatalf("%d sailings, err = %v", table.Len(), err)
++	}
++}
++
+ func TestLoadSaysWhatIsWrong(t *testing.T) {
+ 	tests := map[string]struct{ text, want string }{
+ 		"empty":  {"", "empty"},
+@@ -44,4 +51,7 @@ func TestLoadSaysWhatIsWrong(t *testing.T) {
+ 	if _, err := (Files{}).Load(filepath.Join(t.TempDir(), "gone.csv")); err == nil {
+ 		t.Error("a file that does not exist was loaded")
+ 	}
++	if _, err := (Files{}).Load(t.TempDir()); err == nil {
++		t.Error("a folder was loaded")
++	}
+ }
+diff --git a/internal/adapter/history/history.go b/internal/adapter/history/history.go
+--- a/internal/adapter/history/history.go
++++ b/internal/adapter/history/history.go
+@@ -5,6 +5,7 @@ import (
+ 	"encoding/json"
+ 	"errors"
+ 	"fmt"
++	"io/fs"
+ 	"os"
+ 	"path/filepath"
+ 	"time"
+@@ -19,21 +20,39 @@ type History struct {
+ }
+ 
+ type entry struct {
+-	ComparedAt time.Time       `json:"compared_at"`
+-	Changes    []domain.Change `json:"changes"`
++	ComparedAt time.Time            `json:"compared_at"`
++	Levels     map[domain.Level]int `json:"levels"`
++	Changes    []domain.Change      `json:"changes"`
+ }
+ 
+-// Save adds a comparison to the folder, which is made if it does not exist.
++// maxSameTime is how many comparisons can be kept for one instant.
++const maxSameTime = 100
++
++// Save adds a comparison to the folder, which is made if it does not exist. The
++// files are named for the time, with a number when that name is taken.
+ func (h History) Save(changes []domain.Change) error {
+ 	at := h.Now().UTC()
+-	text, err := json.MarshalIndent(entry{ComparedAt: at, Changes: changes}, "", "  ")
++	record := entry{ComparedAt: at, Levels: make(map[domain.Level]int), Changes: changes}
++	for _, change := range changes {
++		record.Levels[change.Level]++
++	}
++	text, err := json.MarshalIndent(record, "", "  ")
+ 	if err != nil {
+ 		return err
+ 	}
+ 	if err := os.MkdirAll(h.Dir, 0o755); err != nil {
+ 		return err
+ 	}
+-	return h.publish(at.Format("2006-01-02T150405.000000000Z")+".json", text)
++	stamp := at.Format("2006-01-02T150405Z")
++	name := stamp + ".json"
++	for n := 2; n <= maxSameTime+1; n++ {
++		err := h.publish(name, append(text, '\n'))
++		if !errors.Is(err, fs.ErrExist) {
++			return err
++		}
++		name = fmt.Sprintf("%s-%d.json", stamp, n)
++	}
++	return fmt.Errorf("%s already has %d comparisons of %s", h.Dir, maxSameTime, stamp)
+ }
+ 
+ // publish makes the finished text appear under name. A link, unlike a rename,
+diff --git a/internal/adapter/history/history_test.go b/internal/adapter/history/history_test.go
+--- a/internal/adapter/history/history_test.go
++++ b/internal/adapter/history/history_test.go
+@@ -14,7 +14,7 @@ func noon() time.Time { return time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC) }
+ 
+ func TestSaveAddsAFile(t *testing.T) {
+ 	h := History{Dir: filepath.Join(t.TempDir(), "changes"), Now: noon}
+-	change := domain.Change{Key: domain.Key{Route: "Oban", Number: "1"}, Text: "withdrawn"}
++	change := domain.Change{Key: domain.Key{Route: "Oban", Number: "1"}, Level: domain.Major, Side: domain.New, Text: "withdrawn"}
+ 	if err := h.Save([]domain.Change{change}); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -30,7 +30,30 @@ func TestSaveAddsAFile(t *testing.T) {
+ 	if err := json.Unmarshal(text, &saved); err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if !saved.ComparedAt.Equal(noon()) || len(saved.Changes) != 1 || saved.Changes[0] != change {
++	if !saved.ComparedAt.Equal(noon()) || len(saved.Changes) != 1 || saved.Changes[0] != change || saved.Levels[domain.Major] != 1 {
+ 		t.Fatalf("saved %+v", saved)
+ 	}
+ }
++
++func TestSaveKeepsComparisonsOfTheSameInstant(t *testing.T) {
++	h := History{Dir: t.TempDir(), Now: noon}
++	for range 3 {
++		if err := h.Save(nil); err != nil {
++			t.Fatal(err)
++		}
++	}
++	files, err := os.ReadDir(h.Dir)
++	if err != nil || len(files) != 3 {
++		t.Fatalf("%d files, err = %v", len(files), err)
++	}
++}
++
++func TestSaveReportsAFolderThatCannotBeMade(t *testing.T) {
++	taken := filepath.Join(t.TempDir(), "file")
++	if err := os.WriteFile(taken, nil, 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := (History{Dir: taken, Now: noon}).Save(nil); err == nil {
++		t.Fatal("no error")
++	}
++}
+diff --git a/internal/domain/diff.go b/internal/domain/diff.go
+--- a/internal/domain/diff.go
++++ b/internal/domain/diff.go
+@@ -5,41 +5,83 @@ import (
+ 	"slices"
+ )
+ 
+-// Change is one difference between two timetables.
++// smallShift is the largest move, in minutes, that is still a minor change.
++const smallShift = 10
++
++// Side is the timetable that has the problem that a change is about.
++type Side string
++
++const (
++	Old Side = "old"
++	New Side = "new"
++)
++
++// Change is one difference between two timetables. A change on the old side is
++// a problem that the new timetable no longer has.
+ type Change struct {
+ 	Key
+-	Text string `json:"text"`
++	Level Level  `json:"level"`
++	Side  Side   `json:"side"`
++	Text  string `json:"text"`
+ }
+ 
+-// Diff returns what is different in after, ordered by route and sailing.
++// Diff returns the changes from before to after, ordered by route and sailing.
+ func Diff(before, after Timetable) []Change {
+ 	var changes []Change
+ 	for key, was := range before.sailings {
+ 		is, ok := after.sailings[key]
+-		if !ok {
+-			changes = append(changes, Change{Key: key, Text: "withdrawn"})
+-			continue
+-		}
+-		if was != is {
+-			changes = append(changes, Change{Key: key, Text: describe(was, is)})
++		switch {
++		case !ok:
++			changes = append(changes, withdrawn(was))
++		case was != is:
++			changes = append(changes, altered(was, is))
+ 		}
+ 	}
+ 	for key, is := range after.sailings {
+ 		if _, ok := before.sailings[key]; !ok {
+-			changes = append(changes, Change{Key: key, Text: fmt.Sprintf("new, departs %s", is.Departs)})
++			changes = append(changes, introduced(is))
+ 		}
+ 	}
+ 	slices.SortFunc(changes, func(a, b Change) int { return a.Key.Compare(b.Key) })
+ 	return changes
+ }
+ 
+-func describe(was, is Sailing) string {
++// withdrawn describes a sailing that the new timetable does not have. Nobody
++// misses one that was cancelled before.
++func withdrawn(was Sailing) Change {
++	if was.Cancelled {
++		return Change{Key: was.Key, Level: Cancelled, Side: Old, Text: "was cancelled, now withdrawn"}
++	}
++	return Change{Key: was.Key, Level: Major, Side: New, Text: "withdrawn"}
++}
++
++func introduced(is Sailing) Change {
++	if is.Cancelled {
++		return Change{Key: is.Key, Level: Cancelled, Side: New, Text: "new, but cancelled"}
++	}
++	return Change{Key: is.Key, Level: Info, Side: New, Text: fmt.Sprintf("new, departs %s", is.Departs)}
++}
++
++func altered(was, is Sailing) Change {
++	change := Change{Key: is.Key, Side: New}
++	times := fmt.Sprintf("%s-%s is now %s-%s", was.Departs, was.Arrives, is.Departs, is.Arrives)
+ 	switch {
+ 	case is.Cancelled && !was.Cancelled:
+-		return "cancelled"
++		change.Level, change.Text = Cancelled, "cancelled"
+ 	case was.Cancelled && !is.Cancelled:
+-		return "runs again"
++		change.Level, change.Side = Cancelled, Old
++		change.Text = fmt.Sprintf("was cancelled, runs again at %s", is.Departs)
++	case is.Cancelled:
++		change.Level, change.Text = Info, "still cancelled, "+times
++	case max(shift(was.Departs, is.Departs), shift(was.Arrives, is.Arrives)) <= smallShift:
++		change.Level, change.Text = Minor, times
+ 	default:
+-		return fmt.Sprintf("%s-%s is now %s-%s", was.Departs, was.Arrives, is.Departs, is.Arrives)
++		change.Level, change.Text = Major, times
+ 	}
++	return change
++}
++
++// shift returns the minutes between two times of day, the short way round.
++func shift(a, b Clock) int {
++	return min(a.Until(b), b.Until(a))
+ }
+diff --git a/internal/domain/diff_test.go b/internal/domain/diff_test.go
+--- a/internal/domain/diff_test.go
++++ b/internal/domain/diff_test.go
+@@ -1,23 +1,49 @@
+ package domain
+ 
+-import "testing"
++import (
++	"slices"
++	"testing"
++)
+ 
+-func TestDiff(t *testing.T) {
+-	stopped := sailing(t, "2", "09:00", "10:00")
+-	stopped.Cancelled = true
+-	before := table(t, sailing(t, "1", "07:00", "08:00"), sailing(t, "2", "09:00", "10:00"),
+-		sailing(t, "3", "11:00", "12:00"), sailing(t, "5", "15:00", "16:00"))
+-	after := table(t, sailing(t, "1", "07:10", "08:10"), stopped,
+-		sailing(t, "4", "13:00", "14:00"), sailing(t, "5", "15:00", "16:00"))
++func TestDiffJudgesOneSailing(t *testing.T) {
++	morning := sailing(t, "1", "07:00", "08:00")
++	off := func(s Sailing) Sailing { s.Cancelled = true; return s }
++	tests := map[string]struct {
++		before, after []Sailing
++		level         Level
++		side          Side
++	}{
++		"cancelled":                {[]Sailing{morning}, []Sailing{off(morning)}, Cancelled, New},
++		"runs again":               {[]Sailing{off(morning)}, []Sailing{morning}, Cancelled, Old},
++		"withdrawn":                {[]Sailing{morning}, nil, Major, New},
++		"withdrawn when cancelled": {[]Sailing{off(morning)}, nil, Cancelled, Old},
++		"new":                      {nil, []Sailing{morning}, Info, New},
++		"new and cancelled":        {nil, []Sailing{off(morning)}, Cancelled, New},
++		"ten minutes":              {[]Sailing{morning}, []Sailing{sailing(t, "1", "06:50", "07:50")}, Minor, New},
++		"eleven minutes":           {[]Sailing{morning}, []Sailing{sailing(t, "1", "07:00", "08:11")}, Major, New},
++		"past midnight": {
++			[]Sailing{sailing(t, "1", "23:58", "00:40")}, []Sailing{sailing(t, "1", "00:03", "00:45")}, Minor, New,
++		},
++		"cancelled both times": {[]Sailing{off(morning)}, []Sailing{off(sailing(t, "1", "09:00", "10:00"))}, Info, New},
++	}
++	for name, tt := range tests {
++		t.Run(name, func(t *testing.T) {
++			got := Diff(table(t, tt.before...), table(t, tt.after...))
++			if len(got) != 1 || got[0].Level != tt.level || got[0].Side != tt.side || got[0].Text == "" {
++				t.Fatalf("got %+v, want %s on the %s side", got, tt.level, tt.side)
++			}
++		})
++	}
++}
+ 
+-	want := []string{"07:00-08:00 is now 07:10-08:10", "cancelled", "withdrawn", "new, departs 13:00"}
+-	got := Diff(before, after)
+-	if len(got) != len(want) {
+-		t.Fatalf("got %+v", got)
++func TestDiffIsOrderedAndLeavesOutWhatIsTheSame(t *testing.T) {
++	before := table(t, sailing(t, "3", "07:00", "08:00"), sailing(t, "2", "09:00", "10:00"))
++	after := table(t, sailing(t, "1", "07:00", "08:00"), sailing(t, "2", "09:00", "10:00"))
++	var numbers []string
++	for _, change := range Diff(before, after) {
++		numbers = append(numbers, change.Number)
+ 	}
+-	for i, text := range want {
+-		if got[i].Text != text {
+-			t.Errorf("change %d is %q, want %q", i, got[i].Text, text)
+-		}
++	if !slices.Equal(numbers, []string{"1", "3"}) {
++		t.Fatalf("changes of %q", numbers)
+ 	}
+ }
+diff --git a/internal/domain/level.go b/internal/domain/level.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/level.go
+@@ -0,0 +1,48 @@
++package domain
++
++import (
++	"errors"
++	"fmt"
++	"slices"
++	"strings"
++)
++
++var ErrUnknownLevel = errors.New("unknown level")
++
++// Level says how much a change matters to a passenger.
++type Level string
++
++const (
++	Info      Level = "info"
++	Minor     Level = "minor"
++	Major     Level = "major"
++	Cancelled Level = "cancelled"
++)
++
++// levels are ordered from the least to the most serious.
++var levels = []Level{Info, Minor, Major, Cancelled}
++
++// ParseLevel reads the name of a level, in lower case.
++func ParseLevel(name string) (Level, error) {
++	if level := Level(name); slices.Contains(levels, level) {
++		return level, nil
++	}
++	names := make([]string, len(levels))
++	for i, level := range levels {
++		names[i] = string(level)
++	}
++	return "", fmt.Errorf("%w %q, want one of %s", ErrUnknownLevel, name, strings.Join(names, ", "))
++}
++
++// AtLeast reports whether l is as serious as least or more.
++func (l Level) AtLeast(least Level) bool {
++	have, want := slices.Index(levels, l), slices.Index(levels, least)
++	if want < 0 {
++		return false
++	}
++	if have < 0 {
++		// A level that nobody knows is better noticed than overlooked.
++		return true
++	}
++	return have >= want
++}
+diff --git a/internal/domain/level_test.go b/internal/domain/level_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/level_test.go
+@@ -0,0 +1,35 @@
++package domain
++
++import (
++	"errors"
++	"testing"
++)
++
++func TestParseLevel(t *testing.T) {
++	for _, level := range levels {
++		if got, err := ParseLevel(string(level)); err != nil || got != level {
++			t.Errorf("%s: got %q, %v", level, got, err)
++		}
++	}
++	for _, name := range []string{"", "Major", "severe", " info"} {
++		if _, err := ParseLevel(name); !errors.Is(err, ErrUnknownLevel) {
++			t.Errorf("%q: %v, want ErrUnknownLevel", name, err)
++		}
++	}
++}
++
++func TestAtLeastFollowsTheOrder(t *testing.T) {
++	for i, have := range levels {
++		for j, least := range levels {
++			if got := have.AtLeast(least); got != (i >= j) {
++				t.Errorf("%s.AtLeast(%s) = %t", have, least, got)
++			}
++		}
++	}
++	if !Level("odd").AtLeast(Cancelled) {
++		t.Error("a change of an unknown level was overlooked")
++	}
++	if Major.AtLeast("") {
++		t.Error("no level at all was reached")
++	}
++}

@@ -1,0 +1,62 @@
+package app
+
+import (
+	"errors"
+	"testing"
+
+	"example.com/cellar/internal/domain"
+)
+
+type memoryStore struct {
+	stock   domain.Stock
+	saves   int
+	saveErr error
+}
+
+func (m *memoryStore) Load() (domain.Stock, error) { return m.stock, nil }
+
+func (m *memoryStore) Save(s domain.Stock) error {
+	if m.saveErr != nil {
+		return m.saveErr
+	}
+	m.stock = s
+	m.saves++
+	return nil
+}
+
+func twoShelves() *memoryStore {
+	return &memoryStore{stock: domain.Stock{
+		Shelves: []domain.Shelf{{Code: "RED", Limit: 10}, {Code: "ROSE", Limit: 4}},
+		Wines: []domain.Wine{
+			{SKU: "ROSE-1", Name: "Tavel", Vintage: "2023", Count: 1},
+			{SKU: "RED-1", Name: "Chinon", Vintage: "2020", Count: 6},
+		},
+	}}
+}
+
+func TestListOneShelf(t *testing.T) {
+	c := NewCellar(twoShelves())
+	wines, err := c.List("ROSE")
+	if err != nil || len(wines) != 1 || wines[0].SKU != "ROSE-1" {
+		t.Errorf("List(ROSE) = %v, %v", wines, err)
+	}
+	if _, err := c.List("PORT"); !errors.Is(err, domain.ErrUnknownShelf) {
+		t.Errorf("List(PORT) error = %v", err)
+	}
+}
+
+func TestTakeSavesOnlyWhatWorked(t *testing.T) {
+	store := twoShelves()
+	c := NewCellar(store)
+	if _, err := c.Take("RED-1", 7); err == nil || store.saves != 0 {
+		t.Errorf("refused take: error %v, %d saves", err, store.saves)
+	}
+	wine, err := c.Take("RED-1", 2)
+	if err != nil || wine.Count != 4 || store.saves != 1 {
+		t.Errorf("take: %v, %v, %d saves", wine, err, store.saves)
+	}
+	store.saveErr = errors.New("disk full")
+	if _, err := c.Take("RED-1", 1); !errors.Is(err, store.saveErr) {
+		t.Errorf("failed save: %v", err)
+	}
+}

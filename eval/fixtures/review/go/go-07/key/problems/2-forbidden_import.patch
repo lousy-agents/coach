@@ -1,0 +1,30 @@
+diff --git a/internal/app/limit.go b/internal/app/limit.go
+--- a/internal/app/limit.go
++++ b/internal/app/limit.go
+@@ -1,12 +1,13 @@
+ package app
+ 
+-import "fmt"
++import (
++	"fmt"
+ 
+-const (
+-	defaultLimit = 1 << 20
+-	highestLimit = 1 << 30
++	"example.com/readingroom/internal/adapter/folder"
+ )
+ 
++const highestLimit = 1 << 30
++
+ // ReadLimit returns the size of the largest file to read, in bytes, for a
+ // number that someone wrote in the settings. Zero stands for the usual size.
+ func ReadLimit(asked int64) (int64, error) {
+@@ -14,7 +15,7 @@ func ReadLimit(asked int64) (int64, error) {
+ 		return 0, fmt.Errorf("a size limit of %d bytes is not from 1 to %d", asked, highestLimit)
+ 	}
+ 	if asked == 0 {
+-		return defaultLimit, nil
++		return folder.DefaultLimit, nil
+ 	}
+ 	return asked, nil
+ }

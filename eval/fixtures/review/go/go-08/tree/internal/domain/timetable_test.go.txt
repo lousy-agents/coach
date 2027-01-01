@@ -1,0 +1,56 @@
+package domain
+
+import (
+	"errors"
+	"testing"
+)
+
+func at(t *testing.T, text string) Clock {
+	t.Helper()
+	clock, err := ParseClock(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return clock
+}
+
+func sailing(t *testing.T, number, departs, arrives string) Sailing {
+	t.Helper()
+	return Sailing{Key: Key{Route: "Oban", Number: number}, Departs: at(t, departs), Arrives: at(t, arrives)}
+}
+
+func table(t *testing.T, sailings ...Sailing) Timetable {
+	t.Helper()
+	made, err := NewTimetable(sailings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return made
+}
+
+func TestParseClock(t *testing.T) {
+	if got := at(t, "07:05"); got != 425 || got.String() != "07:05" {
+		t.Errorf("07:05 = %d, %s", int(got), got)
+	}
+	for _, text := range []string{"", "7:05", "24:00", "12:60", "12-30", "1a:00", "+1:00"} {
+		if _, err := ParseClock(text); err == nil {
+			t.Errorf("%q was read as a time", text)
+		}
+	}
+}
+
+func TestUntilCrossesMidnight(t *testing.T) {
+	if got := at(t, "23:50").Until(at(t, "00:20")); got != 30 {
+		t.Errorf("got %d minutes, want 30", got)
+	}
+}
+
+func TestNewTimetableRefuses(t *testing.T) {
+	one := sailing(t, "1", "07:00", "08:00")
+	if _, err := NewTimetable([]Sailing{one, one}); !errors.Is(err, ErrDuplicate) {
+		t.Errorf("twice: %v", err)
+	}
+	if _, err := NewTimetable([]Sailing{{}}); err == nil {
+		t.Error("a sailing without a name was accepted")
+	}
+}

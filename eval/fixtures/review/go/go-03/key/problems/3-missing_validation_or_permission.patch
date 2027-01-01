@@ -1,0 +1,12 @@
+diff --git a/internal/adapter/settingsfile/values.go b/internal/adapter/settingsfile/values.go
+--- a/internal/adapter/settingsfile/values.go
++++ b/internal/adapter/settingsfile/values.go
+@@ -100,8 +100,5 @@ func parseWindow(raw json.RawMessage, key string) (domain.Window, error) {
+ 	if err != nil {
+ 		return refuse("end: " + err.Error())
+ 	}
+-	if start == end {
+-		return refuse("must not start and end at the same time")
+-	}
+ 	return domain.Window{Start: start, End: end}, nil
+ }

@@ -1,0 +1,7 @@
+package process
+
+import "example.com/nightshift/internal/domain"
+
+func shell(script string) domain.Job {
+	return domain.Job{Name: "job", Command: []string{"/bin/sh", "-c", script}}
+}

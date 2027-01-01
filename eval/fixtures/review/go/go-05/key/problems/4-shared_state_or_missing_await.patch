@@ -1,0 +1,12 @@
+diff --git a/internal/store/put.go b/internal/store/put.go
+--- a/internal/store/put.go
++++ b/internal/store/put.go
+@@ -48,8 +48,6 @@ func (s *Store) FindByKey(ctx context.Context, owner, key string) (domain.Shipme
+ 	if key == "" {
+ 		return domain.Shipment{}, domain.ErrNotFound
+ 	}
+-	s.mu.RLock()
+-	defer s.mu.RUnlock()
+ 	id, used := s.byKey[ownerKey{owner, key}]
+ 	if !used {
+ 		return domain.Shipment{}, domain.ErrNotFound

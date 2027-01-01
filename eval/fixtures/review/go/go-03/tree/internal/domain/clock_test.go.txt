@@ -1,0 +1,17 @@
+package domain
+
+import "testing"
+
+func TestParseClock(t *testing.T) {
+	for text, want := range map[string]Clock{"00:00": 0, "06:30": 390, "23:59": 1439} {
+		got, err := ParseClock(text)
+		if err != nil || got != want || got.String() != text {
+			t.Errorf("ParseClock(%q) = %d (%s), %v; want %d", text, got, got, err, want)
+		}
+	}
+	for _, text := range []string{"", "6:30", "24:00", "12:60", "12-30", "+1:30", "ab:cd", "12:3x"} {
+		if got, err := ParseClock(text); err == nil {
+			t.Errorf("ParseClock(%q) = %v, want an error", text, got)
+		}
+	}
+}

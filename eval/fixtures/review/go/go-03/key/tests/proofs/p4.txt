@@ -1,0 +1,10 @@
+package settingsfile
+
+import "testing"
+
+// A folder can be opened, but reading it fails.
+func TestProofAFailedReadIsReported(t *testing.T) {
+	if data, err := readLimited(t.TempDir()); err == nil {
+		t.Fatalf("read %d bytes and no error", len(data))
+	}
+}

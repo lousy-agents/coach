@@ -1,0 +1,76 @@
+package domain
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestParseJobs(t *testing.T) {
+	jobs, err := ParseJobs(strings.NewReader(`
+# housekeeping
+rotate: logrotate --state "/var/my state" ''
+  vacuum.db :  psql -c 'VACUUM "big"' x"y z"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Job{
+		{"rotate", []string{"logrotate", "--state", "/var/my state", ""}},
+		{"vacuum.db", []string{"psql", "-c", `VACUUM "big"`, "xy z"}},
+	}
+	if !slices.EqualFunc(jobs, want, func(a, b Job) bool {
+		return a.Name == b.Name && slices.Equal(a.Command, b.Command)
+	}) {
+		t.Errorf("jobs %q", jobs)
+	}
+}
+
+func TestParseJobsRejects(t *testing.T) {
+	for name, tc := range map[string]struct{ file, message string }{
+		"empty":        {"# nothing\n", "no jobs"},
+		"no colon":     {"a: b\nrotate logs", "line 2"},
+		"no program":   {"a:", "no program"},
+		"blank name":   {": b", "no name"},
+		"spaced name":  {"a b: c", "only letters"},
+		"open quote":   {`a: b "c`, "not closed"},
+		"repeated job": {"a: b\n\na: c", "already on line 1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := ParseJobs(strings.NewReader(tc.file)); err == nil || !strings.Contains(err.Error(), tc.message) {
+				t.Errorf("error %v, want %q in it", err, tc.message)
+			}
+		})
+	}
+}
+
+func TestSelect(t *testing.T) {
+	jobs := []Job{{Name: "a"}, {Name: "b"}, {Name: "c"}}
+	if got, err := Select(jobs, []string{"c", "a"}); err != nil || len(got) != 2 || got[0].Name != "a" || got[1].Name != "c" {
+		t.Errorf("Select c, a = %v, %v", got, err)
+	}
+	if got, err := Select(jobs, nil); err != nil || len(got) != 3 {
+		t.Errorf("Select all = %v, %v", got, err)
+	}
+	if _, err := Select(jobs, []string{"a", "d"}); err == nil {
+		t.Error("an unknown name was accepted")
+	}
+}
+
+func TestLastLines(t *testing.T) {
+	for _, tc := range []struct {
+		output string
+		n      int
+		want   []string
+	}{
+		{"", 3, nil},
+		{"\n\n", 3, nil},
+		{"a\nb\r\nc\n", 2, []string{"b", "c"}},
+		{"a\n\nc", 5, []string{"a", "", "c"}},
+		{"a", 0, nil},
+	} {
+		if got := LastLines([]byte(tc.output), tc.n); !slices.Equal(got, tc.want) {
+			t.Errorf("LastLines(%q, %d) = %q", tc.output, tc.n, got)
+		}
+	}
+}

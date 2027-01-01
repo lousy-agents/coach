@@ -1,0 +1,38 @@
+package catalog
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"example.com/readingroom/internal/domain"
+)
+
+type fullDisk struct{ room int }
+
+var errFull = errors.New("no space left")
+
+func (d *fullDisk) Write(p []byte) (int, error) {
+	if len(p) > d.room {
+		return 0, errFull
+	}
+	d.room -= len(p)
+	return len(p), nil
+}
+
+func TestProofAFailedWriteIsReported(t *testing.T) {
+	for _, words := range []int{1, 5000} {
+		index := domain.NewIndex()
+		for i := range words {
+			if err := index.Add(domain.Document{Path: fmt.Sprint(i), Text: fmt.Sprintf("word%d", i)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := WriteWords(&fullDisk{room: 2}, index); !errors.Is(err, errFull) {
+			t.Errorf("%d words: %v", words, err)
+		}
+		if err := WriteWords(&fullDisk{room: 1 << 20}, index); err != nil {
+			t.Errorf("%d words with enough room: %v", words, err)
+		}
+	}
+}

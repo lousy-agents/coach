@@ -1,0 +1,18 @@
+diff --git a/internal/adapter/catalog/words.go b/internal/adapter/catalog/words.go
+--- a/internal/adapter/catalog/words.go
++++ b/internal/adapter/catalog/words.go
+@@ -14,6 +14,7 @@ import (
+ // a line and in alphabetical order.
+ func WriteWords(w io.Writer, index *domain.Index) error {
+ 	out := bufio.NewWriter(w)
++	defer out.Flush()
+ 	for _, word := range slices.Sorted(maps.Keys(index.Postings)) {
+ 		total := 0
+ 		for _, count := range index.Postings[word] {
+@@ -21,5 +22,5 @@ func WriteWords(w io.Writer, index *domain.Index) error {
+ 		}
+ 		fmt.Fprintf(out, "%s\t%d\n", word, total)
+ 	}
+-	return out.Flush()
++	return nil
+ }

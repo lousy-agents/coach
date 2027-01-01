@@ -1,0 +1,42 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [
+    {
+      "path": "cmd/ferrytimes/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 40,
+      "end_line": 40
+    },
+    {
+      "path": "cmd/ferrytimes/main.go",
+      "symbol": "run",
+      "rule_id": "errcheck",
+      "start_line": 44,
+      "end_line": 44
+    },
+    {
+      "path": "internal/adapter/csvtable/load.go",
+      "symbol": "Files.Load",
+      "rule_id": "gosec/G304",
+      "start_line": 27,
+      "end_line": 27
+    },
+    {
+      "path": "internal/adapter/history/history.go",
+      "symbol": "History.Save",
+      "rule_id": "gosec/G301",
+      "start_line": 43,
+      "end_line": 43
+    },
+    {
+      "path": "internal/domain/diff.go",
+      "symbol": "Diff",
+      "rule_id": "staticcheck/QF1008",
+      "start_line": 45,
+      "end_line": 45
+    }
+  ],
+  "problems": []
+}

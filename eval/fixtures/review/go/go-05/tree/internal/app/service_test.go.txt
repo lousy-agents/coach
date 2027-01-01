@@ -1,0 +1,59 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
+	"testing"
+
+	"example.com/parcelgate/internal/domain"
+	"example.com/parcelgate/internal/store"
+)
+
+var errDown = errors.New("connection refused")
+
+// deadArchive is a database that nobody can connect to.
+type deadArchive struct{}
+
+func (deadArchive) Connect(context.Context) (driver.Conn, error) { return nil, errDown }
+func (deadArchive) Driver() driver.Driver                        { return nil }
+
+func openShipments(t *testing.T) *store.Store {
+	t.Helper()
+	s, err := store.New(domain.Shipment{ID: "shp_0001", Owner: "acme", Carrier: "dhl"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestShipmentWithoutArchive(t *testing.T) {
+	s := New(openShipments(t), nil)
+	if sh, err := s.Shipment(t.Context(), "acme", "shp_0001"); err != nil || sh.Carrier != "dhl" {
+		t.Errorf("own shipment: %v, %v", sh, err)
+	}
+	for _, tc := range []struct{ owner, id string }{{"blue", "shp_0001"}, {"acme", "shp_0002"}, {"acme", "nonsense"}} {
+		if _, err := s.Shipment(t.Context(), tc.owner, tc.id); err != domain.ErrNotFound {
+			t.Errorf("%v: error = %v", tc, err)
+		}
+	}
+	if history, err := s.History(t.Context(), "acme", "dhl"); err != nil || len(history) != 0 {
+		t.Errorf("history: %v, %v", history, err)
+	}
+}
+
+func TestArchiveThatIsDown(t *testing.T) {
+	db := sql.OpenDB(deadArchive{})
+	defer db.Close()
+	s := New(openShipments(t), db)
+	if _, err := s.Shipment(t.Context(), "acme", "shp_0001"); err != nil {
+		t.Errorf("an open shipment needs no archive: %v", err)
+	}
+	if _, err := s.Shipment(t.Context(), "acme", "shp_0002"); !errors.Is(err, domain.ErrUnavailable) || !errors.Is(err, errDown) {
+		t.Errorf("past shipment: %v", err)
+	}
+	if _, err := s.History(t.Context(), "acme", "dhl"); !errors.Is(err, domain.ErrUnavailable) {
+		t.Errorf("history: %v", err)
+	}
+}

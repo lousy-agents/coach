@@ -1,0 +1,50 @@
+package domain
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestCheckBucket(t *testing.T) {
+	for name, ok := range map[string]bool{
+		"photos": true, "a.b-9": true, "ab": false, "-abc": false, ".abc": false,
+		"Photos": false, "a/b": false, strings.Repeat("a", 63): true, strings.Repeat("a", 64): false,
+	} {
+		err := CheckBucket(name)
+		if ok && err != nil || !ok && !errors.Is(err, ErrBadBucket) {
+			t.Errorf("CheckBucket(%q) = %v, want ok=%t", name, err, ok)
+		}
+	}
+}
+
+func TestCheckKey(t *testing.T) {
+	for key, ok := range map[string]bool{
+		"a": true, "a/b c.txt": true, "..a": true, "": false, ".": false, "..": false, "a\nb": false,
+		strings.Repeat("k", maxKeyBytes): true, strings.Repeat("k", maxKeyBytes+1): false,
+	} {
+		err := CheckKey(key)
+		if ok && err != nil || !ok && !errors.Is(err, ErrBadKey) {
+			t.Errorf("CheckKey(%q) = %v, want ok=%t", key, err, ok)
+		}
+	}
+}
+
+func TestExtension(t *testing.T) {
+	for key, want := range map[string]string{
+		"a/b.TXT": "txt", "x.tar.gz": "gz", ".env": "", "dir.d/file": "", "conf/.app.yaml": "yaml",
+	} {
+		if got := Extension(key); got != want {
+			t.Errorf("Extension(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestSummarizeOrdersGroupsBySize(t *testing.T) {
+	got := Summarize([]Object{{"a.md", 5}, {"b.go", 7}, {"c.md", 4}, {"LICENSE", 7}})
+	want := []Group{{"md", 2, 9}, {"", 1, 7}, {"go", 1, 7}}
+	if !slices.Equal(got.Groups, want) || got.Files != 4 || got.Bytes != 23 {
+		t.Errorf("Summarize = %+v", got)
+	}
+}

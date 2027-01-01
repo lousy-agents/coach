@@ -1,0 +1,551 @@
+diff --git a/internal/adapter/store/client.go b/internal/adapter/store/client.go
+--- a/internal/adapter/store/client.go
++++ b/internal/adapter/store/client.go
+@@ -66,8 +66,8 @@ func (c *Client) Copy(ctx context.Context, bucket, key string, w io.Writer) (n i
+ 		return 0, err
+ 	}
+ 	defer func() { err = errors.Join(err, resp.Body.Close()) }()
+-	if resp.StatusCode != http.StatusOK {
+-		return 0, fmt.Errorf("server answered %s", resp.Status)
++	if err := statusError(resp); err != nil {
++		return 0, err
+ 	}
+ 	n, err = io.Copy(w, resp.Body)
+ 	if err != nil {
+diff --git a/internal/adapter/store/page.go b/internal/adapter/store/page.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/store/page.go
+@@ -0,0 +1,66 @@
++package store
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"net/url"
++
++	"example.com/stockroom/internal/domain"
++)
++
++const maxPageBytes = 8 << 20
++
++type pageBody struct {
++	Objects []struct {
++		Key  string `json:"key"`
++		Size int64  `json:"size"`
++	} `json:"objects"`
++	Next string `json:"next"`
++}
++
++// Page fetches the part of a bucket's listing that cursor points at. An empty
++// cursor asks for the first part.
++func (c *Client) Page(ctx context.Context, bucket, cursor string) (page domain.Page, err error) {
++	u := c.objectsURL(bucket, "")
++	if cursor != "" {
++		u.RawQuery = url.Values{"cursor": {cursor}}.Encode()
++	}
++	resp, err := c.get(ctx, u)
++	if err != nil {
++		return domain.Page{}, err
++	}
++	defer func() { err = errors.Join(err, resp.Body.Close()) }()
++
++	if err := statusError(resp); err != nil {
++		return domain.Page{}, err
++	}
++	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPageBytes+1))
++	if err != nil {
++		return domain.Page{}, fmt.Errorf("read page: %w", err)
++	}
++	if len(raw) > maxPageBytes {
++		return domain.Page{}, fmt.Errorf("page is over %d bytes", maxPageBytes)
++	}
++	var body pageBody
++	if err := json.Unmarshal(raw, &body); err != nil {
++		return domain.Page{}, fmt.Errorf("decode page: %w", err)
++	}
++	return body.page()
++}
++
++func (b pageBody) page() (domain.Page, error) {
++	objects := make([]domain.Object, 0, len(b.Objects))
++	for _, o := range b.Objects {
++		if err := domain.CheckKey(o.Key); err != nil {
++			return domain.Page{}, fmt.Errorf("page entry: %w", err)
++		}
++		if o.Size < 0 {
++			return domain.Page{}, fmt.Errorf("page entry %q: size %d", o.Key, o.Size)
++		}
++		objects = append(objects, domain.Object{Key: o.Key, Size: o.Size})
++	}
++	return domain.Page{Objects: objects, Next: b.Next}, nil
++}
+diff --git a/internal/adapter/store/page_test.go b/internal/adapter/store/page_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/store/page_test.go
+@@ -0,0 +1,109 @@
++package store
++
++import (
++	"errors"
++	"io"
++	"net/http"
++	"slices"
++	"strings"
++	"testing"
++
++	"example.com/stockroom/internal/domain"
++)
++
++func TestPageSendsTheCursorAndDecodes(t *testing.T) {
++	c := newClient(t, func(w http.ResponseWriter, r *http.Request) {
++		if r.URL.Path != "/b/photos/o" || r.URL.Query().Get("cursor") != "a&b=1" {
++			t.Errorf("request %s", r.URL)
++		}
++		io.WriteString(w, `{"objects":[{"key":"x/y.txt","size":4},{"key":"z","size":0}],"next":"more"}`)
++	})
++	page, err := c.Page(t.Context(), "photos", "a&b=1")
++	if err != nil {
++		t.Fatal(err)
++	}
++	want := []domain.Object{{Key: "x/y.txt", Size: 4}, {Key: "z"}}
++	if !slices.Equal(page.Objects, want) || page.Next != "more" {
++		t.Errorf("page %+v", page)
++	}
++}
++
++func TestPageOmitsAnEmptyCursor(t *testing.T) {
++	c := newClient(t, func(w http.ResponseWriter, r *http.Request) {
++		if r.URL.RawQuery != "" {
++			t.Errorf("query %q", r.URL.RawQuery)
++		}
++		io.WriteString(w, `{"objects":[]}`)
++	})
++	if page, err := c.Page(t.Context(), "photos", ""); err != nil || len(page.Objects) != 0 || page.Next != "" {
++		t.Errorf("Page = %+v, %v", page, err)
++	}
++}
++
++func TestPageRejectsBadAnswers(t *testing.T) {
++	for name, body := range map[string]string{
++		"not JSON":      `<html>`,
++		"cut off":       `{"objects":[{"key":"a"`,
++		"empty key":     `{"objects":[{"key":"","size":1}]}`,
++		"negative size": `{"objects":[{"key":"a","size":-1}]}`,
++		"too long":      `{"next":"` + strings.Repeat("x", maxPageBytes) + `"}`,
++	} {
++		t.Run(name, func(t *testing.T) {
++			c := newClient(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, body) })
++			if page, err := c.Page(t.Context(), "photos", ""); err == nil {
++				t.Errorf("got %d objects", len(page.Objects))
++			}
++		})
++	}
++}
++
++func TestStatusError(t *testing.T) {
++	for code, want := range map[int]error{
++		200: nil, 401: domain.ErrAuth, 403: domain.ErrAuth, 404: domain.ErrNotFound,
++	} {
++		if err := statusError(&http.Response{StatusCode: code, Body: http.NoBody}); !errors.Is(err, want) {
++			t.Errorf("status %d: %v", code, err)
++		}
++	}
++	err := statusError(&http.Response{
++		StatusCode: 503, Status: "503 Service Unavailable",
++		Body: io.NopCloser(strings.NewReader("try later\n" + strings.Repeat(" ", 2*maxErrorText))),
++	})
++	if err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), "try later") {
++		t.Errorf("status 503: %v", err)
++	}
++	if errors.Is(err, domain.ErrAuth) || errors.Is(err, domain.ErrNotFound) {
++		t.Errorf("status 503 has a specific cause: %v", err)
++	}
++}
++
++type trackedBody struct {
++	io.ReadCloser
++	closed *int
++}
++
++func (b trackedBody) Close() error { *b.closed++; return b.ReadCloser.Close() }
++
++type trackingTransport struct{ opened, closed int }
++
++func (tr *trackingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
++	resp, err := http.DefaultTransport.RoundTrip(r)
++	if err != nil {
++		return nil, err
++	}
++	tr.opened++
++	resp.Body = trackedBody{resp.Body, &tr.closed}
++	return resp, nil
++}
++
++func TestPageClosesTheBody(t *testing.T) {
++	c := newClient(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, `{}`) })
++	transport := &trackingTransport{}
++	c.http = &http.Client{Transport: transport}
++	if _, err := c.Page(t.Context(), "photos", ""); err != nil {
++		t.Fatal(err)
++	}
++	if transport.opened != 1 || transport.closed != 1 {
++		t.Errorf("opened %d, closed %d", transport.opened, transport.closed)
++	}
++}
+diff --git a/internal/adapter/store/status.go b/internal/adapter/store/status.go
+new file mode 100644
+--- /dev/null
++++ b/internal/adapter/store/status.go
+@@ -0,0 +1,33 @@
++package store
++
++import (
++	"fmt"
++	"io"
++	"net/http"
++	"strings"
++
++	"example.com/stockroom/internal/domain"
++)
++
++const maxErrorText = 256
++
++// statusError turns an answer other than 200 into an error. The caller still
++// owns the body.
++func statusError(resp *http.Response) error {
++	switch resp.StatusCode {
++	case http.StatusOK:
++		return nil
++	case http.StatusUnauthorized, http.StatusForbidden:
++		return fmt.Errorf("%w: server answered %s", domain.ErrAuth, resp.Status)
++	case http.StatusNotFound:
++		return fmt.Errorf("%w: server answered %s", domain.ErrNotFound, resp.Status)
++	}
++	text, err := io.ReadAll(io.LimitReader(resp.Body, maxErrorText))
++	if err != nil {
++		return fmt.Errorf("server answered %s, and its message was cut off: %w", resp.Status, err)
++	}
++	if message := strings.TrimSpace(string(text)); message != "" {
++		return fmt.Errorf("server answered %s: %q", resp.Status, message)
++	}
++	return fmt.Errorf("server answered %s", resp.Status)
++}
+diff --git a/internal/app/merge.go b/internal/app/merge.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/merge.go
+@@ -0,0 +1,31 @@
++package app
++
++import (
++	"fmt"
++	"slices"
++	"strings"
++
++	"example.com/stockroom/internal/domain"
++)
++
++// mergePages returns the objects of all pages sorted by key. A key that comes
++// twice means that the pages overlap, and then no total would be right.
++func mergePages(pages [][]domain.Object) ([]domain.Object, error) {
++	size := 0
++	for _, page := range pages {
++		size += len(page)
++	}
++	merged := make([]domain.Object, 0, size)
++	for _, page := range pages {
++		merged = append(merged, page...)
++	}
++	slices.SortFunc(merged, func(a, b domain.Object) int {
++		return strings.Compare(a.Key, b.Key)
++	})
++	for i := 1; i < len(merged); i++ {
++		if merged[i].Key == merged[i-1].Key {
++			return nil, fmt.Errorf("object %q is listed twice", merged[i].Key)
++		}
++	}
++	return merged, nil
++}
+diff --git a/internal/app/merge_test.go b/internal/app/merge_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/merge_test.go
+@@ -0,0 +1,31 @@
++package app
++
++import (
++	"slices"
++	"testing"
++
++	"example.com/stockroom/internal/domain"
++)
++
++func TestMergePagesSortsAcrossPages(t *testing.T) {
++	pages := [][]domain.Object{{{Key: "c", Size: 1}, {Key: "a", Size: 2}}, nil, {{Key: "b", Size: 3}}}
++	got, err := mergePages(pages)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if want := []domain.Object{{Key: "a", Size: 2}, {Key: "b", Size: 3}, {Key: "c", Size: 1}}; !slices.Equal(got, want) {
++		t.Errorf("merged %v", got)
++	}
++}
++
++func TestMergePagesOfNothing(t *testing.T) {
++	if got, err := mergePages(nil); err != nil || len(got) != 0 {
++		t.Errorf("mergePages(nil) = %v, %v", got, err)
++	}
++}
++
++func TestMergePagesRefusesARepeatedKey(t *testing.T) {
++	if got, err := mergePages([][]domain.Object{{{Key: "a"}, {Key: "b"}}, {{Key: "a"}}}); err == nil {
++		t.Errorf("merged %v", got)
++	}
++}
+diff --git a/internal/domain/budget.go b/internal/domain/budget.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/budget.go
+@@ -0,0 +1,48 @@
++package domain
++
++import (
++	"fmt"
++	"math"
++)
++
++// Budget bounds how much a listing may hold and counts what it holds so far.
++// A limit of zero means no limit.
++type Budget struct {
++	maxFiles int
++	maxBytes int64
++	files    int
++	bytes    int64
++}
++
++func NewBudget(maxFiles int, maxBytes int64) (Budget, error) {
++	if maxFiles < 0 {
++		return Budget{}, fmt.Errorf("file limit %d is negative", maxFiles)
++	}
++	if maxBytes < 0 {
++		return Budget{}, fmt.Errorf("byte limit %d is negative", maxBytes)
++	}
++	return Budget{maxFiles: maxFiles, maxBytes: maxBytes}, nil
++}
++
++// Add returns the budget with o counted in. When o does not fit, it returns the
++// budget as it was and ErrTooLarge.
++func (b Budget) Add(o Object) (Budget, error) {
++	if o.Size < 0 {
++		return b, fmt.Errorf("object %q has a negative size %d", o.Key, o.Size)
++	}
++	if b.maxFiles > 0 && b.files >= b.maxFiles {
++		return b, fmt.Errorf("%w: more than %d objects", ErrTooLarge, b.maxFiles)
++	}
++	limit := b.maxBytes
++	if limit == 0 {
++		limit = math.MaxInt64
++	}
++	// Compared by subtraction, because the sum of two sizes can overflow.
++	if o.Size > limit-b.bytes {
++		return b, fmt.Errorf("%w: more than %d bytes", ErrTooLarge, limit)
++	}
++	next := b
++	next.files++
++	next.bytes += o.Size
++	return next, nil
++}
+diff --git a/internal/domain/errors.go b/internal/domain/errors.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/errors.go
+@@ -0,0 +1,10 @@
++package domain
++
++import "errors"
++
++// Reasons for which a store or a limit ends an operation.
++var (
++	ErrAuth     = errors.New("access denied")
++	ErrNotFound = errors.New("not found")
++	ErrTooLarge = errors.New("listing too large")
++)
+diff --git a/internal/domain/extfilter.go b/internal/domain/extfilter.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/extfilter.go
+@@ -0,0 +1,48 @@
++package domain
++
++import (
++	"fmt"
++	"path"
++	"strings"
++)
++
++// ExtFilter selects keys by extension. The zero value selects every key.
++type ExtFilter struct {
++	suffixes []string
++}
++
++// ParseExtFilter reads a comma-separated list such as "go,.md,tar.gz". An empty
++// list selects every key.
++func ParseExtFilter(list string) (ExtFilter, error) {
++	if strings.TrimSpace(list) == "" {
++		return ExtFilter{}, nil
++	}
++	var f ExtFilter
++	for item := range strings.SplitSeq(list, ",") {
++		ext := strings.TrimPrefix(strings.TrimSpace(item), ".")
++		if ext == "" || strings.HasPrefix(ext, ".") || strings.Contains(ext, "/") {
++			return ExtFilter{}, fmt.Errorf("invalid extension %q in %q", item, list)
++		}
++		f.suffixes = append(f.suffixes, "."+strings.ToLower(ext))
++	}
++	return f, nil
++}
++
++// Match reports whether the last segment of key ends in one of the extensions.
++// The dot that starts a hidden file's name does not start an extension, so
++// "env" does not select ".env".
++func (f ExtFilter) Match(key string) bool {
++	if len(f.suffixes) == 0 {
++		return true
++	}
++	if strings.HasSuffix(key, "/") {
++		return false
++	}
++	name := strings.ToLower(strings.TrimLeft(path.Base(key), "."))
++	for _, suffix := range f.suffixes {
++		if len(name) > len(suffix) && strings.HasSuffix(name, suffix) {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/internal/domain/listing_test.go b/internal/domain/listing_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/listing_test.go
+@@ -0,0 +1,103 @@
++package domain
++
++import (
++	"errors"
++	"math"
++	"testing"
++)
++
++func newBudget(t *testing.T, files int, bytes int64) Budget {
++	t.Helper()
++	b, err := NewBudget(files, bytes)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return b
++}
++
++func TestBudgetAdd(t *testing.T) {
++	for name, tc := range map[string]struct {
++		files  int
++		bytes  int64
++		sizes  []int64
++		tooBig bool
++	}{
++		"exactly the file limit":   {2, 0, []int64{1, 1}, false},
++		"exactly the byte limit":   {0, 10, []int64{4, 6}, false},
++		"one byte over":            {0, 10, []int64{4, 7}, true},
++		"empty object at capacity": {0, 10, []int64{10, 0}, false},
++		"no limits":                {0, 0, []int64{1 << 40, 1 << 40}, false},
++		"total overflows":          {0, 0, []int64{math.MaxInt64, 1}, true},
++	} {
++		t.Run(name, func(t *testing.T) {
++			b := newBudget(t, tc.files, tc.bytes)
++			var err error
++			for i, size := range tc.sizes {
++				if err != nil {
++					t.Fatalf("object %d refused: %v", i-1, err)
++				}
++				b, err = b.Add(Object{Key: "k", Size: size})
++			}
++			if errors.Is(err, ErrTooLarge) != tc.tooBig || !tc.tooBig && err != nil {
++				t.Errorf("last Add: %v, want too large %t", err, tc.tooBig)
++			}
++		})
++	}
++}
++
++func TestBudgetAddLeavesTheReceiverAlone(t *testing.T) {
++	b := newBudget(t, 1, 0)
++	for range 2 {
++		if _, err := b.Add(Object{Key: "k"}); err != nil {
++			t.Fatal(err)
++		}
++	}
++}
++
++func TestBudgetRejectsNegatives(t *testing.T) {
++	if _, err := NewBudget(-1, 0); err == nil {
++		t.Error("negative file limit accepted")
++	}
++	if _, err := NewBudget(0, -1); err == nil {
++		t.Error("negative byte limit accepted")
++	}
++	if _, err := newBudget(t, 0, 0).Add(Object{Key: "k", Size: -1}); err == nil || errors.Is(err, ErrTooLarge) {
++		t.Errorf("negative size: %v", err)
++	}
++}
++
++func TestExtFilterMatch(t *testing.T) {
++	for _, tc := range []struct {
++		list, key string
++		want      bool
++	}{
++		{"", "anything", true},
++		{"go,md", "a/b.go", true},
++		{"go, .MD", "a/README.md", true},
++		{"go", "a/B.GO", true},
++		{"go", "a.go/b.txt", false},
++		{"go", "a.go/", false},
++		{"go", "cargo", false},
++		{"env", "conf/.env", false},
++		{"env", "conf/prod.env", true},
++		{"gz", "x.tar.gz", true},
++		{"tar.gz", "x.tar.gz", true},
++		{"tar.gz", "x.gz", false},
++	} {
++		f, err := ParseExtFilter(tc.list)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if got := f.Match(tc.key); got != tc.want {
++			t.Errorf("filter %q, key %q: %t", tc.list, tc.key, got)
++		}
++	}
++}
++
++func TestParseExtFilterRejects(t *testing.T) {
++	for _, list := range []string{",", "go,", ".", "..go", "a/b"} {
++		if _, err := ParseExtFilter(list); err == nil {
++			t.Errorf("ParseExtFilter(%q) succeeded", list)
++		}
++	}
++}
+diff --git a/internal/domain/page.go b/internal/domain/page.go
+new file mode 100644
+--- /dev/null
++++ b/internal/domain/page.go
+@@ -0,0 +1,8 @@
++package domain
++
++// Page is one answer of a listing. Next is the cursor of the page that
++// follows, or empty on the last page.
++type Page struct {
++	Objects []Object
++	Next    string
++}

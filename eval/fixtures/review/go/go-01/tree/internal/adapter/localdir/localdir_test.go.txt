@@ -1,0 +1,65 @@
+package localdir
+
+import (
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"example.com/stockroom/internal/domain"
+)
+
+func TestObjectsNamesRegularFilesWithSlashes(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "sub", "deep"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "deep", "a.txt"), []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("sub", filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Dir(dir).Objects(t.Context())
+	if err != nil || len(got) != 1 || got[0] != (domain.Object{Key: "sub/deep/a.txt", Size: 3}) {
+		t.Fatalf("Objects = %v, %v", got, err)
+	}
+}
+
+func TestObjectsNeedsADirectory(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{file, file + "-missing"} {
+		if _, err := Dir(path).Objects(t.Context()); err == nil {
+			t.Errorf("Objects of %s succeeded", path)
+		}
+	}
+}
+
+func TestSave(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "out")
+	write := func(s string) func(io.Writer) error {
+		return func(w io.Writer) error { _, err := io.WriteString(w, s); return err }
+	}
+	broken := errors.New("broken")
+	if err := (Files{}).Save(path, func(io.Writer) error { return broken }); !errors.Is(err, broken) {
+		t.Fatalf("failed fill: %v", err)
+	}
+	if err := (Files{}).Save(path, write("first")); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Files{}).Save(path, write("second")); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("second save: %v", err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil || string(content) != "first" {
+		t.Fatalf("content %q, %v", content, err)
+	}
+	if left, err := os.ReadDir(dir); err != nil || len(left) != 1 {
+		t.Fatalf("left behind: %v, %v", left, err)
+	}
+}

@@ -1,0 +1,357 @@
+diff --git a/cmd/stockroom/list.go b/cmd/stockroom/list.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/stockroom/list.go
+@@ -0,0 +1,48 @@
++package main
++
++import (
++	"bufio"
++	"context"
++	"errors"
++	"fmt"
++	"io"
++
++	"example.com/stockroom/internal/app"
++	"example.com/stockroom/internal/domain"
++)
++
++func list(ctx context.Context, args []string, stdout, stderr io.Writer) error {
++	fs := newFlags("list", stderr)
++	server := serverFlag(fs)
++	exts := fs.String("ext", "", "comma-separated `extensions` to keep (default all)")
++	maxFiles := fs.Int("max-files", 0, "fail over this `number` of kept objects (0 for no limit)")
++	maxBytes := fs.Int64("max-bytes", 0, "fail over this `number` of bytes in kept objects (0 for no limit)")
++	names, err := operands(fs, args, "bucket")
++	if err != nil {
++		return err
++	}
++	filter, filterErr := domain.ParseExtFilter(*exts)
++	budget, budgetErr := domain.NewBudget(*maxFiles, *maxBytes)
++	if err := errors.Join(domain.CheckBucket(names[0]), filterErr, budgetErr); err != nil {
++		return fmt.Errorf("%w: %w", errUsage, err)
++	}
++	client, err := openStore(*server)
++	if err != nil {
++		return err
++	}
++	objects, err := app.List(ctx, client, app.ListRequest{Bucket: names[0], Filter: filter, Budget: budget})
++	if err != nil {
++		return err
++	}
++	return writeObjects(stdout, objects)
++}
++
++func writeObjects(w io.Writer, objects []domain.Object) error {
++	out := bufio.NewWriter(w)
++	for _, o := range objects {
++		if _, err := fmt.Fprintf(out, "%d\t%s\n", o.Size, o.Key); err != nil {
++			return err
++		}
++	}
++	return out.Flush()
++}
+diff --git a/cmd/stockroom/list_test.go b/cmd/stockroom/list_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/stockroom/list_test.go
+@@ -0,0 +1,51 @@
++package main
++
++import (
++	"bytes"
++	"io"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++)
++
++func TestList(t *testing.T) {
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		switch {
++		case r.URL.Path == "/b/private/o":
++			w.WriteHeader(http.StatusForbidden)
++		case r.URL.Path != "/b/photos/o":
++			w.WriteHeader(http.StatusNotFound)
++		case r.URL.Query().Get("cursor") == "":
++			io.WriteString(w, `{"objects":[{"key":"z.go","size":2},{"key":"m.md","size":9}],"next":"n"}`)
++		default:
++			io.WriteString(w, `{"objects":[{"key":"a.go","size":3}],"next":""}`)
++		}
++	}))
++	defer srv.Close()
++	t.Setenv("STOCKROOM_URL", srv.URL)
++
++	for name, tc := range map[string]struct {
++		args []string
++		code int
++		out  string
++	}{
++		"everything":         {[]string{"photos"}, exitOK, "3\ta.go\n9\tm.md\n2\tz.go\n"},
++		"filtered to limits": {[]string{"photos", "--ext", "go", "--max-files", "2", "--max-bytes", "5"}, exitOK, "3\ta.go\n2\tz.go\n"},
++		"over the limit":     {[]string{"--max-files", "2", "photos"}, exitTooLarge, ""},
++		"denied":             {[]string{"private"}, exitAuth, ""},
++		"missing":            {[]string{"absent"}, exitNotFound, ""},
++		"negative limit":     {[]string{"photos", "--max-bytes", "-1"}, exitUsage, ""},
++		"bad extension":      {[]string{"photos", "--ext", "go,"}, exitUsage, ""},
++		"bad bucket":         {[]string{"Photos"}, exitUsage, ""},
++	} {
++		t.Run(name, func(t *testing.T) {
++			var stdout, stderr bytes.Buffer
++			if code := run(append([]string{"list"}, tc.args...), &stdout, &stderr); code != tc.code {
++				t.Errorf("exit %d, want %d: %s", code, tc.code, stderr.String())
++			}
++			if stdout.String() != tc.out {
++				t.Errorf("stdout %q, want %q", stdout.String(), tc.out)
++			}
++		})
++	}
++}
+diff --git a/cmd/stockroom/main.go b/cmd/stockroom/main.go
+--- a/cmd/stockroom/main.go
++++ b/cmd/stockroom/main.go
+@@ -10,22 +10,34 @@ import (
+ 	"os"
+ 	"os/signal"
+ 	"syscall"
++
++	"example.com/stockroom/internal/domain"
+ )
+ 
+ const (
+-	exitOK     = 0
+-	exitFailed = 1
+-	exitUsage  = 2
++	exitOK       = 0
++	exitFailed   = 1
++	exitUsage    = 2
++	exitNotFound = 3
++	exitAuth     = 4
++	exitTooLarge = 5
+ )
+ 
+ const usage = `usage: stockroom <command> [flags]
+ 
+ commands:
+   fetch <bucket> <key> --out FILE   save one object to a new file
++  list <bucket>                     print the size and key of every object
+   report <dir>                      summarize a local copy of a bucket
+ 
+-fetch reads the server from --server or STOCKROOM_URL, and an access token
+-from STOCKROOM_TOKEN.
++list takes --ext go,md to keep only these extensions, and --max-files N and
++--max-bytes N to fail when the kept objects are more than that.
++
++fetch and list read the server from --server or STOCKROOM_URL, and an access
++token from STOCKROOM_TOKEN.
++
++exit codes: 0 success, 1 failure, 2 usage, 3 not found, 4 access denied,
++5 listing over a limit
+ `
+ 
+ // errUsage marks mistakes in the command line.
+@@ -40,6 +52,7 @@ func main() {
+ func run(args []string, stdout, stderr io.Writer) int {
+ 	commands := map[string]command{
+ 		"fetch":  fetch,
++		"list":   list,
+ 		"report": report,
+ 	}
+ 	if len(args) == 0 {
+@@ -71,6 +84,12 @@ func exitCode(err error) int {
+ 		return exitOK
+ 	case errors.Is(err, errUsage):
+ 		return exitUsage
++	case errors.Is(err, domain.ErrNotFound):
++		return exitNotFound
++	case errors.Is(err, domain.ErrAuth):
++		return exitAuth
++	case errors.Is(err, domain.ErrTooLarge):
++		return exitTooLarge
+ 	}
+ 	return exitFailed
+ }
+diff --git a/internal/app/list.go b/internal/app/list.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/list.go
+@@ -0,0 +1,75 @@
++package app
++
++import (
++	"context"
++	"errors"
++	"fmt"
++
++	"example.com/stockroom/internal/domain"
++)
++
++// ErrCursorLoop reports a server that sends the listing back to a page that
++// was already read.
++var ErrCursorLoop = errors.New("the server repeated a cursor")
++
++// PageReader reads one page of a bucket's listing.
++type PageReader interface {
++	Page(ctx context.Context, bucket, cursor string) (domain.Page, error)
++}
++
++// ListRequest says what to list. Only the objects that Filter selects count
++// against Budget.
++type ListRequest struct {
++	Bucket string
++	Filter domain.ExtFilter
++	Budget domain.Budget
++}
++
++// List reads every page of a bucket and returns the selected objects sorted by
++// key. It returns no objects when it cannot return all of them.
++func List(ctx context.Context, pages PageReader, req ListRequest) ([]domain.Object, error) {
++	if err := domain.CheckBucket(req.Bucket); err != nil {
++		return nil, err
++	}
++	var kept [][]domain.Object
++	budget := req.Budget
++	seen := make(map[string]bool)
++	for cursor := ""; ; {
++		page, err := pages.Page(ctx, req.Bucket, cursor)
++		if err != nil {
++			return nil, fmt.Errorf("list %s: %w", req.Bucket, err)
++		}
++		var selected []domain.Object
++		selected, budget, err = selectObjects(page.Objects, req.Filter, budget)
++		if err != nil {
++			return nil, fmt.Errorf("list %s: %w", req.Bucket, err)
++		}
++		kept = append(kept, selected)
++		if page.Next == "" {
++			return mergePages(kept)
++		}
++		if seen[page.Next] {
++			return nil, fmt.Errorf("list %s: %w: %q", req.Bucket, ErrCursorLoop, page.Next)
++		}
++		seen[page.Next] = true
++		cursor = page.Next
++	}
++}
++
++// selectObjects returns the objects that pass the filter and what is left of
++// the budget after them.
++func selectObjects(objects []domain.Object, filter domain.ExtFilter, budget domain.Budget) ([]domain.Object, domain.Budget, error) {
++	var selected []domain.Object
++	for _, o := range objects {
++		if !filter.Match(o.Key) {
++			continue
++		}
++		next, err := budget.Add(o)
++		if err != nil {
++			return nil, budget, err
++		}
++		budget = next
++		selected = append(selected, o)
++	}
++	return selected, budget, nil
++}
+diff --git a/internal/app/list_test.go b/internal/app/list_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/app/list_test.go
+@@ -0,0 +1,99 @@
++package app
++
++import (
++	"context"
++	"errors"
++	"slices"
++	"testing"
++
++	"example.com/stockroom/internal/domain"
++)
++
++// fakePages answers by cursor and records the cursors it was asked for.
++type fakePages struct {
++	byCursor map[string]domain.Page
++	asked    []string
++}
++
++func (f *fakePages) Page(_ context.Context, _, cursor string) (domain.Page, error) {
++	f.asked = append(f.asked, cursor)
++	page, ok := f.byCursor[cursor]
++	if !ok {
++		return domain.Page{}, domain.ErrNotFound
++	}
++	return page, nil
++}
++
++func threePages() *fakePages {
++	return &fakePages{byCursor: map[string]domain.Page{
++		"":   {Objects: []domain.Object{{Key: "d.go", Size: 4}, {Key: "b.md", Size: 100}}, Next: "p2"},
++		"p2": {Next: "p3"},
++		"p3": {Objects: []domain.Object{{Key: "a.go", Size: 6}}},
++	}}
++}
++
++func request(t *testing.T, ext string, files int, bytes int64) ListRequest {
++	t.Helper()
++	filter, err := domain.ParseExtFilter(ext)
++	if err != nil {
++		t.Fatal(err)
++	}
++	budget, err := domain.NewBudget(files, bytes)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return ListRequest{Bucket: "photos", Filter: filter, Budget: budget}
++}
++
++func TestListReadsPastAnEmptyPageAndSorts(t *testing.T) {
++	pages := threePages()
++	got, err := List(t.Context(), pages, request(t, "", 0, 0))
++	want := []domain.Object{{Key: "a.go", Size: 6}, {Key: "b.md", Size: 100}, {Key: "d.go", Size: 4}}
++	if err != nil || !slices.Equal(got, want) {
++		t.Fatalf("List = %v, %v", got, err)
++	}
++	if !slices.Equal(pages.asked, []string{"", "p2", "p3"}) {
++		t.Errorf("cursors %q", pages.asked)
++	}
++}
++
++func TestListCountsSelectedObjectsAcrossPages(t *testing.T) {
++	if got, err := List(t.Context(), threePages(), request(t, "go", 2, 10)); err != nil || len(got) != 2 {
++		t.Errorf("at both limits: %v, %v", got, err)
++	}
++	for name, req := range map[string]ListRequest{
++		"files": request(t, "go", 1, 0),
++		"bytes": request(t, "go", 0, 9),
++	} {
++		if got, err := List(t.Context(), threePages(), req); !errors.Is(err, domain.ErrTooLarge) || got != nil {
++			t.Errorf("over the limit of %s: %v, %v", name, got, err)
++		}
++	}
++}
++
++func TestListStopsReadingOverTheLimit(t *testing.T) {
++	pages := threePages()
++	if _, err := List(t.Context(), pages, request(t, "", 1, 0)); !errors.Is(err, domain.ErrTooLarge) {
++		t.Fatal(err)
++	}
++	if len(pages.asked) != 1 {
++		t.Errorf("cursors %q", pages.asked)
++	}
++}
++
++func TestListRefusesARepeatedCursor(t *testing.T) {
++	pages := &fakePages{byCursor: map[string]domain.Page{"": {Next: "x"}, "x": {Next: "y"}, "y": {Next: "x"}}}
++	if _, err := List(t.Context(), pages, request(t, "", 0, 0)); !errors.Is(err, ErrCursorLoop) {
++		t.Errorf("List: %v", err)
++	}
++}
++
++func TestListFailures(t *testing.T) {
++	if _, err := List(t.Context(), &fakePages{}, request(t, "", 0, 0)); !errors.Is(err, domain.ErrNotFound) {
++		t.Errorf("reader failure: %v", err)
++	}
++	pages := threePages()
++	if _, err := List(t.Context(), pages, ListRequest{Bucket: "NO"}); !errors.Is(err, domain.ErrBadBucket) || pages.asked != nil {
++		t.Errorf("bad bucket: %v, cursors %q", err, pages.asked)
++	}
++}
