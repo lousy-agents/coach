@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -59,6 +60,7 @@ var _ = Describe("a request that noshow-scan refuses", func() {
 		Entry("a limit that is no number", func(r map[string]any) { r["limits"] = map[string]any{"max_depth": "1"} }, "max_depth"),
 		Entry("limits that are no object", func(r map[string]any) { r["limits"] = 1 }, "limits"),
 		Entry("a null disable_ignore", func(r map[string]any) { r["disable_ignore"] = nil }, `"disable_ignore" is null`),
+		Entry("a null ignored list beside disable_ignore", func(r map[string]any) { r["ignored"], r["disable_ignore"] = nil, true }, `"ignored" is null`),
 		Entry("a null limit", func(r map[string]any) { r["limits"] = map[string]any{"max_depth": nil} }, `"limits.max_depth" is null`),
 		Entry("no root", func(r map[string]any) { delete(r, "root") }, "root"),
 		Entry("a relative root", func(r map[string]any) { r["root"] = "." }, "root"),
@@ -67,7 +69,9 @@ var _ = Describe("a request that noshow-scan refuses", func() {
 		Entry("an ignored entry that is empty", func(r map[string]any) { r["ignored"] = []string{""} }, "ignored[0]"),
 		Entry("an ignored entry above the root", func(r map[string]any) { r["ignored"] = []string{"../a"} }, "ignored[0]"),
 		Entry("an absolute ignored entry", func(r map[string]any) { r["ignored"] = []string{"/a"} }, "ignored[0]"),
-		Entry("the root as an ignored entry", func(r map[string]any) { r["ignored"] = []string{"./"} }, "ignored[0]"),
+		Entry("the root as an ignored entry, which git prints when it ignores the whole folder", func(r map[string]any) {
+			r["ignored"] = []string{"a.log", "./"}
+		}, "git ignores the whole root"),
 		Entry("a list together with disable_ignore", func(r map[string]any) {
 			r["ignored"], r["disable_ignore"] = []string{"a"}, true
 		}, "disable_ignore"),
@@ -100,6 +104,23 @@ var _ = Describe("a request that noshow-scan refuses", func() {
 		result := invoke(invocation{stdin: encoded(requestFor(root)), arguments: []string{"--root\x1b[31m"}})
 
 		expectNoReport(result, refusedExit, "argument")
+	})
+})
+
+var _ = Describe("a reader that closes stdout before the answer is written", func() {
+	It("gets exit 1 with a cause and a next step, not a process ended by a signal", func() {
+		reader, writer, err := os.Pipe()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(reader.Close()).To(Succeed())
+		defer writer.Close()
+		command := exec.Command(commandPath)
+		command.Stdin = bytes.NewReader(encoded(requestFor(GinkgoT().TempDir())))
+		var stderr bytes.Buffer
+		command.Stdout, command.Stderr = writer, &stderr
+
+		_ = command.Run()
+
+		expectNoReport(outcome{stderr: stderr.Bytes(), exitCode: command.ProcessState.ExitCode()}, failedExit, "could not be written")
 	})
 })
 
