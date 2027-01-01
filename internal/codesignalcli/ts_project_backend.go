@@ -11,6 +11,7 @@ import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectconfig"
 	"github.com/lousy-agents/coach/internal/codesignalcli/tstoolchain"
 	"github.com/lousy-agents/coach/internal/projectbridge"
+	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
 // tsSidecarWallTime is the TS sidecar call's TSSidecarOptions.Timeout: the
@@ -50,9 +51,16 @@ const tsAnalyzerVersion = "coach-ts-project-sidecar@1"
 // ran and did not".
 const tsBypassPhaseNotRequested = "not_requested"
 
-// tsProjectBudgets is goProjectBudgets, reused as-is: the TS sidecar backend
-// tracks the same resource-default table as the Go in-process build.
-var tsProjectBudgets = goProjectBudgets
+// tsProjectBudgets bounds the TypeScript sidecar. It is separate from
+// goProjectBudgets so that a change to a Go limit does not move a TypeScript
+// one.
+var tsProjectBudgets = projectmodel.GoBudgets{
+	WallTime:      goProjectBuildWallTime,
+	MaxInputFiles: 5000,
+	MaxInputBytes: 50 << 20,
+	MaxGraphNodes: 100000,
+	MaxGraphEdges: 500000,
+}
 
 // tsProjectBackend is the ProjectBackend for --project-language typescript:
 // it builds a projectmodel.Model per revision via a private, host-approved

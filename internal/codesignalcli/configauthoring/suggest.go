@@ -17,8 +17,8 @@ import (
 // snapshot-listing budget as a generous ceiling on cumulative go.mod/
 // go.work content rather than inventing a new constant.
 var suggestGoBudgets = projectmodel.GoBudgets{
-	MaxInputFiles: 500000,
-	MaxInputBytes: revisionfs.MaxListBytes,
+	MaxWalkEntries:   500000,
+	MaxManifestBytes: revisionfs.MaxListBytes,
 }
 
 // SuggestionResult is the outcome of one Suggest call.

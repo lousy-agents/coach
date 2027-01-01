@@ -54,33 +54,29 @@ const (
 
 // goProjectBudgets bounds every BuildGoModel call goProjectBackend issues,
 // and is also passed as-is to every BuildGoLayerBypass call when the config
-// declares required_layer. It is pinned to epic #208's frozen "Snapshot/
-// import facts" phase row in the "Initial resource defaults" table -- that
-// issue states corpus measurements "may revise them only through a
-// versioned contract update", so these values must track that table, not be
-// chosen independently. Repository-controlled input must never be read
-// unboundedly (see revisionfs's
-// revisionfs.MaxListBytes/maxSnapshotFileBytes and projectconfig's git-read
-// budgets for the same convention). MaxInputFiles and MaxInputBytes are
-// enforced by discoverGoProject (the snapshot walk both BuildGoModel and
-// BuildGoLayerBypass perform before doing anything else); WallTime is
-// additionally enforced by BuildGoLayerBypass only (see
-// goProjectBuildWallTime); MaxGraphNodes and MaxGraphEdges are enforced by
-// BuildGoLayerBypass's own call-graph construction (buildGoCallGraphFromLoaded)
-// but not by BuildGoModel, which never builds a call graph. MaxWorkingSetBytes
-// remains a reserved field with no truncating effect on either call yet, but
-// is still set to the table's finite value here so Model.Coverage.Budgets
-// never advertises "unbounded" for a dimension this backend intends to
-// bound once enforcement lands. See goLayerBypassMaxSearchNodes for why
+// declares required_layer. The values follow epic #208's "Snapshot/import
+// facts" phase row in the "Initial resource defaults" table as amended by
+// #1498, and are fixed in the binary so that a committed policy cannot raise
+// them. Repository-controlled input must never be read unboundedly (see
+// revisionfs's revisionfs.MaxListBytes/maxSnapshotFileBytes and
+// projectconfig's git-read budgets for the same convention).
+//
+// The manifest and walk limits bound module discovery, and MaxInputFiles and
+// MaxInputBytes bound the Go sources read after it. WallTime is enforced by
+// BuildGoLayerBypass only (see goProjectBuildWallTime), as are MaxGraphNodes
+// and MaxGraphEdges. No working-set limit is set, because nothing enforces
+// one. See goLayerBypassMaxSearchNodes for why
 // LayerBypassOptions.MaxSearchNodes deliberately does not reuse
 // MaxGraphNodes.
 var goProjectBudgets = projectmodel.GoBudgets{
-	WallTime:           goProjectBuildWallTime,
-	MaxInputFiles:      5000,
-	MaxInputBytes:      goProjectMaxInputBytes,
-	MaxGraphNodes:      100000,
-	MaxGraphEdges:      500000,
-	MaxWorkingSetBytes: 512 << 20,
+	WallTime:         goProjectBuildWallTime,
+	MaxInputFiles:    5000,
+	MaxInputBytes:    goProjectMaxInputBytes,
+	MaxGraphNodes:    100000,
+	MaxGraphEdges:    500000,
+	MaxManifestFiles: 5000,
+	MaxManifestBytes: goProjectMaxInputBytes,
+	MaxWalkEntries:   500000,
 }
 
 // buildGoLayerBypass is the BuildGoLayerBypass seam evaluateRevision calls.
@@ -223,11 +219,12 @@ func (b *goProjectBackend) evaluateRevision(ctx context.Context, open SnapshotOp
 		Revision:     revision,
 		ConfigDigest: configDigest,
 	}, projectmodel.GoBuildOptions{
-		Roots:         roots,
-		Budgets:       goProjectBudgets,
-		Memo:          memo,
-		TestOnly:      testOnly,
-		IncludesTests: includesTests,
+		Roots:            roots,
+		Budgets:          goProjectBudgets,
+		Memo:             memo,
+		TestOnly:         testOnly,
+		IncludesTests:    includesTests,
+		HasRequiredLayer: hasBypassLayer,
 	})
 	if err != nil {
 		return goRevisionEvaluation{}, fmt.Errorf("coach: building Go project model at revision %q: %w", revision, err)

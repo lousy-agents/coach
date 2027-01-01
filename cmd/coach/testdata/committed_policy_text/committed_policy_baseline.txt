@@ -26,7 +26,10 @@ Project coverage: phase=go_model_build, complete=false
   budget: graph_nodes=100000
   budget: input_bytes=52428800
   budget: input_files=5000
+  budget: manifest_bytes=52428800
+  budget: manifest_files=5000
   budget: stderr_bytes=0
+  budget: walk_entries=500000
   budget: wall_time_ms=60000
-  budget: working_set_bytes=536870912
+  budget: working_set_bytes=0
   project diagnostic: project_roots_empty: the policy's roots [.] hold no Go module: no go.mod sits at or under them; roots_seen=0, files_seen=0; the Go project analysis saw nothing
