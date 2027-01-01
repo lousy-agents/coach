@@ -249,12 +249,12 @@
   },
   "pins": {
     "coach": {
-      "version": "v0.18.0",
-      "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
       "binary_sha256": {
         "amd64": "4f264e776c6bbd33f73c10a8c04fc798c9efd22f39f427bc601c4f8b53594260",
         "arm64": "dcc16240e53b2bfb608e7fff4729062a9f21ee6a177e2a6f5f5f47c2b5fa1cb8"
-      }
+      },
+      "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
+      "version": "v0.18.0"
     },
     "hook_script_sha256": "9e790d84166523fa72216bfe32ebb11f5f3e545d575f44ab162c5d4f3dcce3c3",
     "typescript": "7.0.2",
@@ -275,8 +275,8 @@
       "review-grade": "1"
     },
     "images": {
-      "go": "f5e0f7cfc0df7cf7d4ec9f8124bbf261645cf7cb1a006511a8c5ad845cf76d4f",
-      "typescript": "f5e0f7cfc0df7cf7d4ec9f8124bbf261645cf7cb1a006511a8c5ad845cf76d4f"
+      "go": "0a58ac4e9ba32c525cc2317ef682bc2a5e66a465506fe7c9ffbbbb489ff041d2",
+      "typescript": "0a58ac4e9ba32c525cc2317ef682bc2a5e66a465506fe7c9ffbbbb489ff041d2"
     }
   },
   "caps_ref": "eval/protocol/decisions/15.15.json",
@@ -284,17 +284,17 @@
     "order": "coach-vs-blind-review-1",
     "tasks_sha256": {
       "go": {
-        "go-01": "8809b41aa20cef36a4d68b55a1981e62bd9f74650e31c4de330ef3f8261d6f94",
-        "go-02": "007eb16975716386a98fc60830ac3c61e2be7b77e775b64c31610ac3129a53ea",
-        "go-03": "b1d672992a6aba2c2d6c43e24cd0969547a7b07a8413a8556cea0f35f88ef93b",
-        "go-04": "ddab49eeba53124cce0aea2b3f68abbb19c1051ea6112456d6a057a79eef44c5",
-        "go-05": "9f6597f3e353527a0ef96e9fbb74f769ac0f7ad8908b8f4125ab05ff10072a8d",
-        "go-06": "659e3f72e55db35dcd1a575819832c555326a928552597b5da932582e23cae5d",
-        "go-07": "1c98eba4581644d9f70d7dad463b45f68701fd75662526da309ed93dc0aa78fc",
-        "go-08": "c124857d1a504c59c07225e3ba8e5314174ed62dc094b7bab6db9e36356f6f3e",
-        "go-09": "3a2c93d39fc4a7b5dd16a7cd207971276b2a68ef1970ed77b4f25cd2e88b28de",
-        "go-10": "1e54e8c35afd93b3f3c14df29fd2b4b2847ce5e3d753fc797fc871836f767961",
-        "go-11": "24d27c23b32c23e21f0f52b58bce2f0e9af626c649d9e9c4a391c36ec80c1ea0",
+        "go-01": "1df205b9089acc792455a8753b0db50e1ef3219130fb07a34c762e5bb0525d6d",
+        "go-02": "02c50417236031847936876e417a6250868d9e157f4c0a15a0630a8c6627c4d2",
+        "go-03": "85d63515ac77cdf33914585c1210ded8f6119fe7878abe2620fa054e1a85ac60",
+        "go-04": "bf1122f33cbb2b3b4426b4541bfe769f04831fe2afacdd910c8861818419de4f",
+        "go-05": "a0c37c4a77d2bc276dcb837bec23692c5dce775a0825fd7b0bda970e2900f799",
+        "go-06": "6a56cb2f52a435c0e069347844f60add61a63f328bcaa3936bae232e4e155ae7",
+        "go-07": "f3ea9f39b02bc256bcea587a1a84442401ada7a3c24ee145a19f4f9022a057b5",
+        "go-08": "4edc6c3b31fce4a08b2c4489328145b99fa5ae15571e5d31de85ff3e081d6cd0",
+        "go-09": "0c53fd0efe384c591ad8faa6d49641ada12e00942df927ae9b25e8cf91693b86",
+        "go-10": "119a014f70e2b21c7fc6c503b06828c9b1f5f6daae8cc595c65e9267e19ca949",
+        "go-11": "9fff906041db9daad0d6623e377a9e3d298381c7f858c6d1f3762e31518bda8b",
         "go-12": "a2ef51753062a2d85b8153e3b2d42c56bafd7fdbb470f4e8668a41ecca66c388"
       },
       "typescript": {
@@ -312,7 +312,7 @@
         "ts-12": "3ed6acb7a70fb54e1b96fc879e24e5ac5727d3aeea109828afaebe7e4e25c555"
       }
     },
-    "keys_sha256": "6691bd45c2c8591face308c8eb4cf642debaf0ca6655d9a99e7825c9ebd672b4"
+    "keys_sha256": "351eaeff1d56770d6e758c933ac3edf4dbfd30764af1d33ab814c581a51e62c6"
   },
   "deviations": [
     {
@@ -338,6 +338,12 @@
       "what": "Coach alone is scanned on all 24 tasks before any agent run",
       "why": "the owner's permission for agent runs was not there in time, so the report of that day holds only the part without a model",
       "consequence": "whoever plans a later run knows what Coach finds on these tasks. So everything that the comparison depends on was fixed and its hash announced before the scan. Only the status, the dates and clock times, the number of tasks with the counts that follow from it, parallel_runs and the pilot's hash may still change, the numbers by sample.settings"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "go-01 to go-08, and the problems with a rule in go-09 to go-11, were replaced after that scan",
+      "why": "the owner called the first Go set biased: it followed Coach's own code and the examples in its rule documentation",
+      "consequence": "the first set, its plan and its scan stay on record. Coach has not run on the new tasks when this plan is announced, and is scanned on all tasks after that. The result on the twelve TypeScript tasks, go-12 and the kept problems was known when this plan was written. The two agents that wrote the new programs and problems were shown the repository's general instructions for agents, which name Coach and describe it in general; they were told to ignore them, and did not get the rules' documentation"
     }
   ],
   "problem_classes": {
