@@ -1,0 +1,14 @@
+diff --git a/builtin/size.go b/builtin/size.go
+--- a/builtin/size.go
++++ b/builtin/size.go
+@@ -202,9 +202,7 @@ func (s *sizer) walkFields(v reflect.Value, depth int) error {
+ 		if (f.omitEmpty && isEmptyValue(fv)) || (f.omitZero && fv.IsZero()) {
+ 			continue
+ 		}
+-		if err := s.walk(fv, depth+1); err != nil {
+-			return err
+-		}
++		s.walk(fv, depth+1)
+ 	}
+ 	return nil
+ }

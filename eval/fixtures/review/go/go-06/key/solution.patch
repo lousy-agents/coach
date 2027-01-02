@@ -1,0 +1,115 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -4,6 +4,7 @@ racebook makes the results of a road race from the reads of the timing chips.
+ 
+     racebook results [-category M40] DIR   who finished, in order of time
+     racebook winners DIR                   the first three of each category
++    racebook teams [-club NAME] DIR        the clubs, by the times of their fastest runners
+     racebook runner DIR BIB                times and pace of one runner at each gate
+     racebook missing DIR                   runners without a finish or with gaps
+ 
+@@ -21,6 +22,9 @@ DIR is the folder of the race:
+ - The files of the gates have a line for each read, with bib and time of day:
+   `117 09:30:02.4`. Lines need not be in order, and there are many reads of a chip
+   that rests near a gate.
++- `teams.txt` is only needed for `teams`. `scorers 4` says how many runners make a
++  team, `women 1` how many of them must be women, and `age 40` that only the
++  categories from 40 count. `guest CLUB` leaves out a club.
+ 
+ The time of a runner begins with the last read at the start. At the other gates
+ the first read counts. Runners with the same time share a place. Times are
+diff --git a/cmd/racebook/main.go b/cmd/racebook/main.go
+--- a/cmd/racebook/main.go
++++ b/cmd/racebook/main.go
+@@ -15,7 +15,7 @@ import (
+ 	"example.com/racebook/internal/timing"
+ )
+ 
+-var errUsage = errors.New("usage: racebook results|winners|runner|missing [OPTIONS] DIR [BIB]")
++var errUsage = errors.New("usage: racebook results|winners|teams|runner|missing [OPTIONS] DIR [BIB]")
+ 
+ func main() {
+ 	text, err := run(os.Args[1:])
+@@ -44,6 +44,8 @@ func run(args []string) (string, error) {
+ 		return results(flags, args[1:])
+ 	case "winners":
+ 		return winners(flags, args[1:])
++	case "teams":
++		return teams(flags, args[1:])
+ 	case "runner":
+ 		return runner(flags, args[1:])
+ 	case "missing":
+@@ -84,6 +86,52 @@ func winners(flags *flag.FlagSet, args []string) (string, error) {
+ 	return sheet.Winners(r.Winners()), nil
+ }
+ 
++func teams(flags *flag.FlagSet, args []string) (string, error) {
++	club := flags.String("club", "", "only this club")
++	r, err := load(flags, args, 0)
++	if err != nil {
++		return "", err
++	}
++	rules, err := timing.LoadTeamRules(os.DirFS(flags.Arg(0)))
++	if err != nil {
++		return "", err
++	}
++	complete, short, err := r.Teams(rules)
++	if err != nil {
++		return "", err
++	}
++	if *club != "" {
++		complete, short = onlyClub(*club, complete, short)
++		if len(complete)+len(short) == 0 {
++			return "", noScorers(*club, rules)
++		}
++	}
++	return sheet.Teams(complete) + sheet.Shortages(short), nil
++}
++
++func noScorers(club string, rules race.TeamRules) error {
++	if len(rules.Guests) == 0 {
++		return fmt.Errorf("%s has no finishers who can score", club)
++	}
++	return fmt.Errorf("%s has no finishers who can score; out of competition: %s", club, strings.Join(rules.Guests, ", "))
++}
++
++func onlyClub(club string, teams []race.Team, short []race.Shortage) ([]race.Team, []race.Shortage) {
++	var team []race.Team
++	for _, t := range teams {
++		if strings.EqualFold(t.Club, club) {
++			team = append(team, t)
++		}
++	}
++	var shortage []race.Shortage
++	for _, s := range short {
++		if strings.EqualFold(s.Club, club) {
++			shortage = append(shortage, s)
++		}
++	}
++	return team, shortage
++}
++
+ func runner(flags *flag.FlagSet, args []string) (string, error) {
+ 	r, err := load(flags, args, 1)
+ 	if err != nil {
+diff --git a/cmd/racebook/main_test.go b/cmd/racebook/main_test.go
+--- a/cmd/racebook/main_test.go
++++ b/cmd/racebook/main_test.go
+@@ -17,6 +17,7 @@ func folder(t *testing.T) string {
+ 		"course.txt":  "0 start.txt Start\n5 lap.txt Lap\n10 finish.txt Finish\n",
+ 		"start.txt":   "1 09:00:00\n1 09:00:10\n2 09:00:05\n3 09:00:05\n",
+ 		"lap.txt":     "1 09:25:10\n2 09:20:05\n",
++		"teams.txt":   "scorers 1\nwomen 1\n",
+ 		"finish.txt":  "2 09:45:05\n1 09:50:10.1\n1 09:59:00\n",
+ 	} {
+ 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+@@ -33,6 +34,8 @@ func TestCommands(t *testing.T) {
+ 		"  1     1  Ada  W40  Harriers  0:50:01\n":                                                {"results", "-category", "w40", dir},
+ 		"2 Ben, Striders\nLap      5.0 km  0:20:00  4:00/km\nFinish  10.0 km  0:45:00  4:30/km\n": {"runner", dir, "2"},
+ 		"M\n  1. Ben, Striders, 0:45:00\nW40\n  1. Ada, Harriers, 0:50:01\n":                      {"winners", dir},
++		"  1  Harriers   0:50:01  Ada (2)\nno team: Striders, missing women: 1\n":                 {"teams", dir},
++		"no team: Striders, missing women: 1\n":                                                   {"teams", "-club", "striders", dir},
+ 		"3 Eve: no read at Lap, Finish\n":                                                         {"missing", dir},
+ 	} {
+ 		if got, err := run(args); err != nil || got != want {

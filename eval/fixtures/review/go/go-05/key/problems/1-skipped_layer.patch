@@ -1,0 +1,86 @@
+diff --git a/internal/practice/waiting.go b/internal/practice/waiting.go
+--- a/internal/practice/waiting.go
++++ b/internal/practice/waiting.go
+@@ -35,6 +35,29 @@ func (c *Clinic) date(t time.Time) string {
+ 
+ // Join puts a patient at the end of the waiting list of a doctor.
+ func (c *Clinic) Join(who Person, wish Wish) (Wish, error) {
++	err := c.store.Update(func(w Writer) error {
++		c.dropExpired(w)
++		checked, err := c.CheckWish(w, who, wish)
++		if err != nil {
++			return err
++		}
++		wish = w.AddWish(checked)
++		return nil
++	})
++	if err != nil {
++		return Wish{}, err
++	}
++	return wish, nil
++}
++
++// Records returns the store of the clinic.
++func (c *Clinic) Records() Store {
++	return c.store
++}
++
++// CheckWish tells whether a person may add a wish to the waiting list, and
++// returns it with the name of the patient.
++func (c *Clinic) CheckWish(r Reader, who Person, wish Wish) (Wish, error) {
+ 	patient, err := patientFor(who, wish.Patient)
+ 	if err != nil {
+ 		return Wish{}, err
+@@ -47,21 +70,16 @@ func (c *Clinic) Join(who Person, wish Wish) (Wish, error) {
+ 	if err := c.checkPeriod(doctor, wish.From, wish.To); err != nil {
+ 		return Wish{}, err
+ 	}
+-	err = c.store.Update(func(w Writer) error {
+-		c.dropExpired(w)
+-		mine := w.Wishes(func(other Wish) bool { return other.Patient == patient })
+-		if len(mine) >= maxWishes {
+-			return fmt.Errorf("%w: nobody can wait for more than %d appointments", ErrConflict, maxWishes)
+-		}
+-		for _, other := range mine {
+-			if other.Doctor == wish.Doctor && other.From <= wish.To && wish.From <= other.To {
+-				return fmt.Errorf("%w: %s waits for %s on these days already", ErrConflict, patient, wish.Doctor)
+-			}
++	mine := r.Wishes(func(other Wish) bool { return other.Patient == patient })
++	if len(mine) >= maxWishes {
++		return Wish{}, fmt.Errorf("%w: nobody can wait for more than %d appointments", ErrConflict, maxWishes)
++	}
++	for _, other := range mine {
++		if other.Doctor == wish.Doctor && other.From <= wish.To && wish.From <= other.To {
++			return Wish{}, fmt.Errorf("%w: %s waits for %s on these days already", ErrConflict, patient, wish.Doctor)
+ 		}
+-		wish = w.AddWish(wish)
+-		return nil
+-	})
+-	return wish, err
++	}
++	return wish, nil
+ }
+ 
+ func (c *Clinic) checkPeriod(doctor Doctor, from, to string) error {
+diff --git a/internal/web/waiting.go b/internal/web/waiting.go
+--- a/internal/web/waiting.go
++++ b/internal/web/waiting.go
+@@ -13,8 +13,16 @@ func (s *server) joinWaitingList(r *http.Request, who practice.Person) (int, any
+ 	if err := decode(r, &wish); err != nil {
+ 		return 0, nil, err
+ 	}
+-	made, err := s.clinic.Join(who, practice.Wish{
+-		Patient: wish.Patient, Doctor: wish.Doctor, From: wish.From, To: wish.To,
++	var made practice.Wish
++	err := s.clinic.Records().Update(func(w practice.Writer) error {
++		checked, err := s.clinic.CheckWish(w, who, practice.Wish{
++			Patient: wish.Patient, Doctor: wish.Doctor, From: wish.From, To: wish.To,
++		})
++		if err != nil {
++			return err
++		}
++		made = w.AddWish(checked)
++		return nil
+ 	})
+ 	return http.StatusCreated, made, err
+ }

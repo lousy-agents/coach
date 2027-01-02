@@ -1,0 +1,14 @@
+diff --git a/builtin/utils.go b/builtin/utils.go
+--- a/builtin/utils.go
++++ b/builtin/utils.go
+@@ -121,6 +121,10 @@
+ 	for _, v := range values {
+ 		u.add(v)
+ 	}
++	// Without strings and numbers, values is the list to scan already.
++	if len(u.other) == len(values) {
++		u.other = values
++	}
+ 	return u
+ }
+ 

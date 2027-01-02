@@ -1,0 +1,64 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "command",
+      "prefixes": [
+        "internal/command"
+      ]
+    },
+    {
+      "name": "files",
+      "prefixes": [
+        "internal/storage",
+        "internal/sheet"
+      ]
+    },
+    {
+      "name": "report",
+      "prefixes": [
+        "internal/report"
+      ]
+    },
+    {
+      "name": "library",
+      "prefixes": [
+        "internal/library"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "files",
+      "to": "command"
+    },
+    {
+      "from": "files",
+      "to": "report"
+    },
+    {
+      "from": "report",
+      "to": "command"
+    },
+    {
+      "from": "report",
+      "to": "files"
+    },
+    {
+      "from": "library",
+      "to": "command"
+    },
+    {
+      "from": "library",
+      "to": "files"
+    },
+    {
+      "from": "library",
+      "to": "report"
+    }
+  ]
+}

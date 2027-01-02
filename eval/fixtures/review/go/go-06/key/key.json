@@ -1,0 +1,106 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [],
+  "problems": [
+    {
+      "id": "p1",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p1.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/race/team.go",
+          "symbol": "groupByClub",
+          "start_line": 99,
+          "end_line": 112
+        }
+      ],
+      "patch": "problems/1-parameter_mutation.patch",
+      "proof_command": "sh tests/proof.sh p1 internal/race",
+      "modeled_on": "https://github.com/hashicorp/nomad/pull/23785"
+    },
+    {
+      "id": "p2",
+      "class": "forbidden_import",
+      "group": "inside",
+      "language": "go",
+      "proof": "layer_check",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/sheet/teams.go",
+          "symbol": "scorers",
+          "start_line": 38,
+          "end_line": 44
+        },
+        {
+          "kind": "import",
+          "path": "internal/sheet/teams.go",
+          "symbol": "example.com/racebook/internal/timing",
+          "start_line": 8,
+          "end_line": 8
+        },
+        {
+          "kind": "function",
+          "path": "internal/timing/entries.go",
+          "symbol": "OneLine",
+          "start_line": 63,
+          "end_line": 65
+        },
+        {
+          "kind": "call",
+          "path": "internal/sheet/teams.go",
+          "symbol": "timing.OneLine(s.Runner.Name)",
+          "start_line": 41,
+          "end_line": 41
+        }
+      ],
+      "patch": "problems/2-forbidden_import.patch",
+      "modeled_on": "https://github.com/kubernetes/kubernetes/commit/dd0cee4895580c40f2ef7ab9d822757424d9bf09"
+    },
+    {
+      "id": "p3",
+      "class": "wrong_boundary_condition_or_argument",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p3.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/race/team.go",
+          "symbol": "pickScorers",
+          "start_line": 116,
+          "end_line": 148
+        }
+      ],
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/race",
+      "modeled_on": "https://github.com/kubernetes/kubernetes/pull/103573"
+    },
+    {
+      "id": "p4",
+      "class": "shared_state_or_missing_await",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p4.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/timing/load.go",
+          "symbol": "Load",
+          "start_line": 19,
+          "end_line": 51
+        }
+      ],
+      "patch": "problems/4-shared_state_or_missing_await.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/timing -race",
+      "modeled_on": "https://github.com/grafana/grafana/pull/88881"
+    }
+  ]
+}

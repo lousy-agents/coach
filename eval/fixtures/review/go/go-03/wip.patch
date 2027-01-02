@@ -1,0 +1,375 @@
+diff --git a/internal/checklist/season.go b/internal/checklist/season.go
+new file mode 100644
+--- /dev/null
++++ b/internal/checklist/season.go
+@@ -0,0 +1,50 @@
++package checklist
++
++import (
++	"fmt"
++	"strconv"
++	"time"
++)
++
++// Season is a counting winter, from October to March.
++type Season struct {
++	year int // in which the winter begins
++}
++
++// ParseSeason reads a winter such as 2025/26.
++func ParseSeason(s string) (Season, error) {
++	bad := fmt.Errorf("%q is not a winter like 2025/26", s)
++	if len(s) != len("2025/26") || s[4] != '/' {
++		return Season{}, bad
++	}
++	first, err := strconv.ParseUint(s[:4], 10, 16)
++	if err != nil {
++		return Season{}, bad
++	}
++	second, err := strconv.ParseUint(s[5:], 10, 16)
++	if err != nil || second != (first+1)%100 {
++		return Season{}, bad
++	}
++	return Season{year: int(first)}, nil
++}
++
++func (s Season) String() string {
++	return fmt.Sprintf("%04d/%02d", s.year, (s.year+1)%100)
++}
++
++// Before tells whether s is an earlier winter than other.
++func (s Season) Before(other Season) bool {
++	return s.year < other.year
++}
++
++// Contains tells whether a day belongs to the winter.
++func (s Season) Contains(day time.Time) bool {
++	switch month := day.Month(); {
++	case month >= time.October:
++		return day.Year() == s.year
++	case month <= time.March:
++		return day.Year() == s.year+1
++	default:
++		return false
++	}
++}
+diff --git a/internal/checklist/season_test.go b/internal/checklist/season_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/checklist/season_test.go
+@@ -0,0 +1,33 @@
++package checklist
++
++import (
++	"testing"
++	"time"
++)
++
++func TestSeason(t *testing.T) {
++	s, err := ParseSeason("2025/26")
++	if err != nil || s.String() != "2025/26" {
++		t.Fatalf("got %v, %v", s, err)
++	}
++	for day, want := range map[string]bool{
++		"2025-09-30": false, "2025-10-01": true, "2026-03-31": true, "2026-04-01": false,
++		"2025-03-31": false, "2026-10-01": false,
++	} {
++		date, err := time.Parse(time.DateOnly, day)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if s.Contains(date) != want {
++			t.Errorf("%s: want %v", day, want)
++		}
++	}
++	if s, err := ParseSeason("1999/00"); err != nil || s.String() != "1999/00" {
++		t.Errorf("got %v, %v", s, err)
++	}
++	for _, bad := range []string{"", "2025", "2025-26", "2025/27", "2025/2026", "+025/26", "2025/-6"} {
++		if _, err := ParseSeason(bad); err == nil {
++			t.Errorf("%q accepted", bad)
++		}
++	}
++}
+diff --git a/internal/output/trends.go b/internal/output/trends.go
+new file mode 100644
+--- /dev/null
++++ b/internal/output/trends.go
+@@ -0,0 +1,55 @@
++package output
++
++import (
++	"fmt"
++	"math"
++	"strings"
++
++	"example.com/birdcount/internal/tally"
++)
++
++// Trends returns a table with a row for each species. The labels name the two
++// periods that were compared.
++func Trends(older, newer string, trends []tally.Trend) *Table {
++	table := NewTable("Species", older, newer, "Change", "Trend")
++	for _, t := range trends {
++		table.Row(t.Name, t.Old, t.New, change(t.Old, t.New), t.Difference)
++	}
++	return table
++}
++
++// change writes a difference in percent of the older number.
++func change(older, newer int) string {
++	switch {
++	case older == newer:
++		return "0%"
++	case older == 0:
++		return "new"
++	case newer == 0:
++		return "gone"
++	}
++	percent := math.Round(100 * float64(newer-older) / float64(older))
++	if percent == 0 {
++		return "0%"
++	}
++	return fmt.Sprintf("%+.0f%%", percent)
++}
++
++// Summary counts the species with each verdict, such as "3 species: 2 decline,
++// 1 stable".
++func Summary(trends []tally.Trend) string {
++	counts := map[tally.Verdict]int{}
++	for _, t := range trends {
++		counts[t.Difference]++
++	}
++	var parts []string
++	for _, v := range []tally.Verdict{tally.Decline, tally.Increase, tally.Stable, tally.TooFew} {
++		if counts[v] > 0 {
++			parts = append(parts, fmt.Sprintf("%d %s", counts[v], v))
++		}
++	}
++	if len(parts) == 0 {
++		return "no species"
++	}
++	return fmt.Sprintf("%d species: %s", len(trends), strings.Join(parts, ", "))
++}
+diff --git a/internal/output/trends_test.go b/internal/output/trends_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/output/trends_test.go
+@@ -0,0 +1,44 @@
++package output
++
++import (
++	"strings"
++	"testing"
++
++	"example.com/birdcount/internal/tally"
++)
++
++func TestTrends(t *testing.T) {
++	trends := []tally.Trend{
++		{Name: "Teal", Old: 40, New: 10, Difference: tally.Decline},
++		{Name: "Coot", Old: 20, New: 21, Difference: tally.Stable},
++		{Name: "Smew", Old: 2, New: 0, Difference: tally.TooFew},
++	}
++	var b strings.Builder
++	if err := Trends("2024/25", "2025/26", trends).Print(&b); err != nil {
++		t.Fatal(err)
++	}
++	want := "Species  2024/25  2025/26  Change  Trend\n" +
++		"Teal     40       10       -75%    decline\n" +
++		"Coot     20       21       +5%     stable\n" +
++		"Smew     2        0        gone    too few\n"
++	if b.String() != want {
++		t.Errorf("got\n%s", b.String())
++	}
++	if got := Summary(trends); got != "3 species: 1 decline, 1 stable, 1 too few" {
++		t.Errorf("got %s", got)
++	}
++	if got := Summary(nil); got != "no species" {
++		t.Errorf("got %s", got)
++	}
++}
++
++func TestChange(t *testing.T) {
++	for _, c := range []struct {
++		older, newer int
++		want         string
++	}{{0, 0, "0%"}, {0, 3, "new"}, {3, 0, "gone"}, {1000, 999, "0%"}, {3, 4, "+33%"}, {4, 12, "+200%"}} {
++		if got := change(c.older, c.newer); got != c.want {
++			t.Errorf("%d to %d: %s, want %s", c.older, c.newer, got, c.want)
++		}
++	}
++}
+diff --git a/internal/tally/trend.go b/internal/tally/trend.go
+new file mode 100644
+--- /dev/null
++++ b/internal/tally/trend.go
+@@ -0,0 +1,125 @@
++package tally
++
++import (
++	"cmp"
++	"maps"
++	"slices"
++)
++
++// Verdict says how the numbers of a species developed.
++type Verdict int
++
++// The verdicts, the most urgent one first.
++const (
++	Decline Verdict = iota
++	Increase
++	Stable
++	TooFew
++)
++
++func (v Verdict) String() string {
++	switch v {
++	case Decline:
++		return "decline"
++	case Increase:
++		return "increase"
++	case Stable:
++		return "stable"
++	default:
++		return "too few"
++	}
++}
++
++// Trend is the number of birds of a species in an earlier and a later tally.
++type Trend struct {
++	Name       string
++	Old, New   int
++	Difference Verdict
++}
++
++// Comparison is the trends of all species at the sites that both tallies have.
++type Comparison struct {
++	Sites   int
++	LeftOut []string // sites that only one of them has
++	Trends  []Trend
++}
++
++// Compare compares two tallies, using only the sites that were visited in both.
++// Species that never reached the least number of birds get no verdict. The
++// trends are sorted by verdict and name.
++func Compare(older, newer *Tally, least int) Comparison {
++	sites := commonSites(older, newer)
++	before, after := older.birdsAt(sites), newer.birdsAt(sites)
++	names := maps.Clone(before)
++	maps.Copy(names, after)
++	c := Comparison{Sites: len(sites), LeftOut: slices.Concat(older.otherSites(sites), newer.otherSites(sites))}
++	slices.Sort(c.LeftOut)
++	for name := range names {
++		c.Trends = append(c.Trends, Trend{
++			Name: name, Old: before[name], New: after[name],
++			Difference: judge(before[name], after[name], least),
++		})
++	}
++	slices.SortFunc(c.Trends, func(a, b Trend) int {
++		return cmp.Or(cmp.Compare(a.Difference, b.Difference), cmp.Compare(a.Name, b.Name))
++	})
++	return c
++}
++
++func commonSites(a, b *Tally) []string {
++	visited := map[string]bool{}
++	for _, s := range a.Sites() {
++		visited[s.Name] = true
++	}
++	var common []string
++	for _, s := range b.Sites() {
++		if visited[s.Name] {
++			common = append(common, s.Name)
++		}
++	}
++	return common
++}
++
++// otherSites returns the sites of the tally that are not in common.
++func (t *Tally) otherSites(common []string) []string {
++	var others []string
++	for _, s := range t.Sites() {
++		if !slices.Contains(common, s.Name) {
++			others = append(others, s.Name)
++		}
++	}
++	return others
++}
++
++// birdsAt adds up the best counts at some sites for each species seen there.
++func (t *Tally) birdsAt(sites []string) map[string]int {
++	t.mu.Lock()
++	defer t.mu.Unlock()
++	birds := map[string]int{}
++	for _, name := range sites {
++		s, ok := t.sites[name]
++		if !ok {
++			continue
++		}
++		for species, b := range s.best {
++			if b.birds > 0 {
++				birds[species] += b.birds
++			}
++		}
++	}
++	return birds
++}
++
++// judge calls a change of a quarter or more an increase or a decline.
++func judge(before, after, least int) Verdict {
++	switch {
++	case max(before, after) < least:
++		return TooFew
++	case 4*after >= 5*before:
++		return Increase
++	case 4*after <= 3*before:
++		return Decline
++	default:
++		return Stable
++	}
++}
+diff --git a/internal/tally/trend_test.go b/internal/tally/trend_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/tally/trend_test.go
+@@ -0,0 +1,38 @@
++package tally
++
++import (
++	"slices"
++	"testing"
++)
++
++func TestJudge(t *testing.T) {
++	for _, c := range []struct {
++		before, after int
++		want          Verdict
++	}{
++		{100, 124, Stable}, {100, 125, Increase}, {100, 76, Stable}, {100, 75, Decline},
++		{0, 10, Increase}, {10, 0, Decline}, {9, 1, TooFew}, {9, 10, Stable},
++	} {
++		if got := judge(c.before, c.after, 10); got != c.want {
++			t.Errorf("%d to %d: %s, want %s", c.before, c.after, got, c.want)
++		}
++	}
++}
++
++func TestCompare(t *testing.T) {
++	older, newer := New(), New()
++	older.Add(list("A", 1, map[string]int{"Teal": 40, "Smew": 2, "Coot": 20}))
++	older.Add(list("A", 2, map[string]int{"Teal": 30}))
++	older.Add(list("Gone", 1, map[string]int{"Teal": 500, "Gadwall": 20}))
++	newer.Add(list("A", 1, map[string]int{"Teal": 10, "Wigeon": 30, "Coot": 21, "Eider": 0}))
++	newer.Add(list("Fresh", 1, map[string]int{"Teal": 500}))
++
++	got := Compare(older, newer, 10)
++
++	want := []Trend{
++		{"Teal", 40, 10, Decline}, {"Wigeon", 0, 30, Increase}, {"Coot", 20, 21, Stable}, {"Smew", 2, 0, TooFew},
++	}
++	if got.Sites != 1 || !slices.Equal(got.Trends, want) || !slices.Equal(got.LeftOut, []string{"Fresh", "Gone"}) {
++		t.Errorf("got %+v", got)
++	}
++}

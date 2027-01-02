@@ -1,0 +1,160 @@
+diff --git a/src/model/checkSigns.test.ts b/src/model/checkSigns.test.ts
+new file mode 100644
+index 0000000..d9d5c24
+--- /dev/null
++++ b/src/model/checkSigns.test.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { checkSigns } from "./checkSigns.ts";
++
++const good = { post: 1, to: "Old Mill", km: 2.5, way: "Left" };
++
++test("a good sign has no mistakes", () => {
++  assert.deepEqual(checkSigns([good, { ...good, to: `Old${" ".repeat(30)}${"x".repeat(20)}`, km: 0.1 }]), []);
++});
++
++test("each mistake is found, with the place of the sign", () => {
++  const wrong = [{ ...good, post: 0 }, { ...good, to: " " }, { ...good, to: "x".repeat(25) }, { ...good, km: 0 }, { ...good, way: "up" }, null];
++
++  assert.deepEqual(checkSigns([good, ...wrong]).map(({ sign }) => sign), [2, 3, 4, 5, 6, 7]);
++  assert.equal(checkSigns({}).length, 1);
++});
+diff --git a/src/model/checkSigns.ts b/src/model/checkSigns.ts
+new file mode 100644
+index 0000000..ebf4355
+--- /dev/null
++++ b/src/model/checkSigns.ts
+@@ -0,0 +1,28 @@
++import { type Sign, WAYS } from "./sign.ts";
++import { tidyPlace } from "./tidySigns.ts";
++
++export interface Mistake {
++  readonly sign: number;
++  readonly text: string;
++}
++
++const LONGEST_NAME = 24;
++
++function mistakesOf(sign: Partial<Record<keyof Sign, unknown>> | null): string[] {
++  if (typeof sign !== "object" || sign === null) return ["is not an object"];
++  const { post, to, km, way } = sign;
++  const mistakes: [boolean, string][] = [
++    [!Number.isSafeInteger(post) || Number(post) < 1, "needs a post, counted from 1"],
++    [typeof to !== "string" || to.trim() === "", "needs a place"],
++    [typeof to === "string" && tidyPlace(to).length > LONGEST_NAME, `has a place of more than ${LONGEST_NAME} letters`],
++    [typeof km !== "number" || !(km > 0 && km < 1000), "needs a distance above 0 and below 1000 km"],
++    [typeof way !== "string" || !WAYS.includes(way.toLowerCase()), `needs a way: ${WAYS.join(", ")}`],
++  ];
++  return mistakes.filter(([wrong]) => wrong).map(([, text]) => text);
++}
++
++// checkSigns gives every mistake in the signs. Without mistakes, they are a list of signs.
++export function checkSigns(signs: unknown): Mistake[] {
++  if (!Array.isArray(signs)) return [{ sign: 0, text: "the file is not a list of signs" }];
++  return signs.flatMap((sign, index) => mistakesOf(sign).map((text) => ({ sign: index + 1, text })));
++}
+diff --git a/src/model/tidySigns.test.ts b/src/model/tidySigns.test.ts
+new file mode 100644
+index 0000000..442f47a
+--- /dev/null
++++ b/src/model/tidySigns.test.ts
+@@ -0,0 +1,15 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { nearestFirst, tidySign } from "./tidySigns.ts";
++
++test("a sign is tidied", () => {
++  assert.deepEqual(tidySign({ post: 7, to: " Old  Mill ", km: 2.46, way: "LEFT" }), { post: 7, to: "Old Mill", km: 2.5, way: "left" });
++  assert.equal(tidySign({ post: 7, to: "Well", km: 0.02, way: "left" }).km, 0.1);
++});
++
++test("the nearest place hangs first", () => {
++  const signs = [["Well", 3], ["Mill", 3], ["Inn", 1]].map(([to, km]) => ({ post: 1, to: String(to), km: Number(km), way: "left" }));
++
++  assert.deepEqual(nearestFirst(signs).map(({ to }) => to), ["Inn", "Mill", "Well"]);
++  assert.equal(signs[0]?.to, "Well");
++});
+diff --git a/src/model/tidySigns.ts b/src/model/tidySigns.ts
+new file mode 100644
+index 0000000..32ea2eb
+--- /dev/null
++++ b/src/model/tidySigns.ts
+@@ -0,0 +1,15 @@
++import type { Sign } from "./sign.ts";
++
++const toTenth = (km: number) => Math.max(0.1, Math.round(km * 10) / 10);
++
++export const tidyPlace = (to: string) => to.trim().replaceAll(/\s+/g, " ");
++
++// tidySign gives the sign as it is painted: no spaces around the place, the distance to 100 metres, the way in small letters.
++export function tidySign(sign: Sign): Sign {
++  return { ...sign, to: tidyPlace(sign.to), km: toTenth(sign.km), way: sign.way.toLowerCase() };
++}
++
++// nearestFirst gives the signs of a post in the order in which they hang.
++export function nearestFirst(signs: readonly Sign[]): Sign[] {
++  return Array.from(signs).sort((a, b) => a.km - b.km || a.to.localeCompare(b.to, "en"));
++}
+diff --git a/src/stores/trail.test.ts b/src/stores/trail.test.ts
+new file mode 100644
+index 0000000..e490cf8
+--- /dev/null
++++ b/src/stores/trail.test.ts
+@@ -0,0 +1,18 @@
++import assert from "node:assert/strict";
++import { mkdtemp, readdir, readFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { test } from "node:test";
++import { postFiles, writeAll } from "./trail.ts";
++
++test("posts are written together, and only once", async () => {
++  const trail = await mkdtemp(join(tmpdir(), "trail-"));
++  const folder = join(trail, "signs");
++
++  await writeAll(folder, new Map([[1, ["< Inn 1 km", "> Mill 2 km"]], [12, ["^ Well 3 km"]]]));
++
++  assert.deepEqual((await postFiles(folder)).sort(), ["post-1.txt", "post-12.txt"]);
++  assert.equal(await readFile(join(folder, "post-1.txt"), "utf8"), "< Inn 1 km\n> Mill 2 km\n");
++  await assert.rejects(writeAll(folder, new Map([[2, []]])), /has something in it/);
++  assert.deepEqual(await readdir(trail), ["signs"]);
++});
+diff --git a/src/stores/trail.ts b/src/stores/trail.ts
+index 34b1fe7..8c63d02 100644
+--- a/src/stores/trail.ts
++++ b/src/stores/trail.ts
+@@ -1,4 +1,4 @@
+-import { mkdir, readFile, writeFile } from "node:fs/promises";
+-import { join } from "node:path";
++import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
++import { dirname, join, resolve } from "node:path";
+ 
+ export const readSigns = async (path: string): Promise<unknown> => JSON.parse(await readFile(path, "utf8"));
+@@ -8,2 +8,26 @@ export async function writePost(folder: string, post: number, lines: string[]):
+   await writeFile(join(folder, `post-${post}.txt`), lines.map((line) => `${line}\n`).join(""));
+ }
++
++// writeAll writes the posts to a new folder, all of them or none. It takes the place of an empty folder, and one with something in
++// it is refused.
++export async function writeAll(folder: string, posts: ReadonlyMap<number, string[]>): Promise<void> {
++  const parent = dirname(resolve(folder));
++  await mkdir(parent, { recursive: true });
++  const draft = await mkdtemp(join(parent, ".signs-"));
++  try {
++    await chmod(draft, 0o755);
++    for (const [post, lines] of posts) await writePost(draft, post, lines);
++    await rename(draft, folder);
++  } catch (error) {
++    await rm(draft, { recursive: true, force: true });
++    const { code } = error as NodeJS.ErrnoException;
++    if (code === "ENOTEMPTY" || code === "EEXIST") throw new Error(`${folder} has something in it`, { cause: error });
++    if (code === "EBUSY" || code === "ENOTDIR") throw new Error(`${folder} is a link, a file or in use, name another folder`, { cause: error });
++    throw error;
++  }
++}
++
++// postFiles gives the names of the posts in a folder.
++export async function postFiles(folder: string): Promise<string[]> {
++  return (await readdir(folder)).filter((name) => /^post-\d+\.txt$/.test(name));
++}

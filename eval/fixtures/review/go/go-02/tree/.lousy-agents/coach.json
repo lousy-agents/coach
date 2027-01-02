@@ -1,0 +1,59 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "cli",
+      "prefixes": [
+        "internal/cli"
+      ]
+    },
+    {
+      "name": "render",
+      "prefixes": [
+        "internal/render"
+      ]
+    },
+    {
+      "name": "almanac",
+      "prefixes": [
+        "internal/almanac"
+      ]
+    },
+    {
+      "name": "tide",
+      "prefixes": [
+        "internal/tide"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "render",
+      "to": "cli"
+    },
+    {
+      "from": "almanac",
+      "to": "cli"
+    },
+    {
+      "from": "almanac",
+      "to": "render"
+    },
+    {
+      "from": "tide",
+      "to": "cli"
+    },
+    {
+      "from": "tide",
+      "to": "render"
+    },
+    {
+      "from": "tide",
+      "to": "almanac"
+    }
+  ]
+}

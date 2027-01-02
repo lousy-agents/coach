@@ -1,0 +1,30 @@
+diff --git a/internal/race/team.go b/internal/race/team.go
+--- a/internal/race/team.go
++++ b/internal/race/team.go
+@@ -30,14 +30,12 @@ func (t TeamRules) Check() error {
+ 	return nil
+ }
+ 
+-// allows tells whether a runner can score.
++// allows tells whether a runner can score. The guests must be in lower case.
+ func (t TeamRules) allows(r Runner) bool {
+ 	if r.Club == "" || r.ageGroup() < t.Age {
+ 		return false
+ 	}
+-	return !slices.ContainsFunc(t.Guests, func(guest string) bool {
+-		return strings.EqualFold(guest, r.Club)
+-	})
++	return !slices.Contains(t.Guests, strings.ToLower(r.Club))
+ }
+ 
+ // ageGroup returns 45 for the category W45, and 0 for W.
+@@ -99,6 +97,9 @@ func (r *Race) Teams(rules TeamRules) (teams []Team, short []Shortage, err error
+ // groupByClub returns the finishers of each club who can score, in their order.
+ // Clubs are found by their names in lower case.
+ func groupByClub(finishers []Placed, rules TeamRules) map[string][]Placed {
++	for i, guest := range rules.Guests {
++		rules.Guests[i] = strings.ToLower(guest)
++	}
+ 	clubs := map[string][]Placed{}
+ 	for _, f := range finishers {
+ 		if !rules.allows(f.Runner) {

@@ -1,0 +1,50 @@
+package race
+
+import (
+	"testing"
+	"time"
+)
+
+func TestNewAndFinishers(t *testing.T) {
+	course := []Gate{{Name: "Start"}, {Name: "Lap", Km: 5}, {Name: "Finish", Km: 10}}
+	runners := []Runner{{Bib: 4}, {Bib: 3}, {Bib: 2}, {Bib: 1}, {Bib: 5}}
+	h := time.Hour
+	r := New(course, runners, []map[int]time.Duration{
+		{1: 9 * h, 2: 9 * h, 3: 9 * h, 4: 9 * h},
+		{1: 10 * h, 4: 8 * h},
+		{1: 12 * h, 2: 11 * h, 3: 11 * h, 4: 13 * h, 5: 10 * h},
+	})
+	if first := r.Results[0]; first.Runner.Bib != 1 || first.Splits[0] != h || first.Time() != 3*h {
+		t.Errorf("got %+v", first)
+	}
+	if early := r.Results[3]; early.Splits[0] != 0 || early.Time() != 4*h {
+		t.Errorf("a read before the start: %+v", early)
+	}
+	got := r.Finishers(func(Runner) bool { return true })
+	want := [][2]int{{1, 2}, {1, 3}, {3, 1}, {4, 4}}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v", got)
+	}
+	for i, w := range want {
+		if got[i].Place != w[0] || got[i].Runner.Bib != w[1] {
+			t.Errorf("%d: got %+v, want place and bib %v", i, got[i], w)
+		}
+	}
+}
+
+func TestWinners(t *testing.T) {
+	course := []Gate{{Name: "Start"}, {Name: "Finish", Km: 10}}
+	runners := []Runner{{1, "", "", "W"}, {2, "", "", "W"}, {3, "", "", "W"}, {4, "", "", "W"}, {5, "", "", "W"}, {6, "", "", "M"}, {7, "", "", "M40"}}
+	start, finish := map[int]time.Duration{}, map[int]time.Duration{}
+	for bib, minutes := range []int{1: 40, 2: 30, 3: 35, 4: 40, 5: 41, 6: 50} {
+		start[bib] = time.Hour
+		finish[bib] = time.Hour + time.Duration(minutes)*time.Minute
+	}
+	got := New(course, runners, []map[int]time.Duration{start, finish}).Winners()
+	if len(got) != 2 || got[0].Category != "M" || got[1].Category != "W" || len(got[1].Placed) != 4 {
+		t.Fatalf("got %+v", got)
+	}
+	if last := got[1].Placed[3]; last.Place != 3 || last.Runner.Bib != 4 {
+		t.Errorf("got %+v", last)
+	}
+}

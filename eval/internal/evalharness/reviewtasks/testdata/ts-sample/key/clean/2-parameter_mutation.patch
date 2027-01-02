@@ -1,0 +1,9 @@
+diff --git a/src/service/heaviest.ts b/src/service/heaviest.ts
+new file mode 100644
+index 0000000..eab8c3f
+--- /dev/null
++++ b/src/service/heaviest.ts
+@@ -0,0 +1,3 @@
++export function heaviest(weights: number[]): number | undefined {
++  return [...weights].sort((a, b) => b - a)[0];
++}

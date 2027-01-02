@@ -1,0 +1,85 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "files",
+      "prefixes": [
+        "internal/files"
+      ]
+    },
+    {
+      "name": "output",
+      "prefixes": [
+        "internal/output"
+      ]
+    },
+    {
+      "name": "plan",
+      "prefixes": [
+        "internal/plan"
+      ]
+    },
+    {
+      "name": "pantry",
+      "prefixes": [
+        "internal/pantry"
+      ]
+    },
+    {
+      "name": "food",
+      "prefixes": [
+        "internal/food"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "files",
+      "to": "output"
+    },
+    {
+      "from": "output",
+      "to": "files"
+    },
+    {
+      "from": "plan",
+      "to": "files"
+    },
+    {
+      "from": "plan",
+      "to": "output"
+    },
+    {
+      "from": "pantry",
+      "to": "files"
+    },
+    {
+      "from": "pantry",
+      "to": "output"
+    },
+    {
+      "from": "pantry",
+      "to": "plan"
+    },
+    {
+      "from": "food",
+      "to": "files"
+    },
+    {
+      "from": "food",
+      "to": "output"
+    },
+    {
+      "from": "food",
+      "to": "plan"
+    },
+    {
+      "from": "food",
+      "to": "pantry"
+    }
+  ]
+}

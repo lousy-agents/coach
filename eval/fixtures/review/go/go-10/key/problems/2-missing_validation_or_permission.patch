@@ -1,0 +1,12 @@
+diff --git a/vm/runtime/runtime.go b/vm/runtime/runtime.go
+--- a/vm/runtime/runtime.go
++++ b/vm/runtime/runtime.go
+@@ -151,7 +151,7 @@ func (c fieldTable) collect(t reflect.Type, index []int) {
+ // exprName returns the name that f has in an expression, or false if it has none.
+ func exprName(f reflect.StructField) (string, bool) {
+ 	tag := f.Tag.Get("expr")
+-	if !f.IsExported() || tag == "-" {
++	if !f.IsExported() {
+ 		return "", false
+ 	}
+ 	if tag == "" {

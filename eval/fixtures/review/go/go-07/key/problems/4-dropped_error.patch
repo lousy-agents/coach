@@ -1,0 +1,13 @@
+diff --git a/internal/files/pantry.go b/internal/files/pantry.go
+--- a/internal/files/pantry.go
++++ b/internal/files/pantry.go
+@@ -21,7 +21,8 @@ func Stock(kitchen fs.FS) (*pantry.Stock, error) {
+ 		batches = append(batches, b)
+ 		return nil
+ 	})
+-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
++	var noFile *fs.PathError
++	if err != nil && !errors.As(err, &noFile) {
+ 		return nil, err
+ 	}
+ 	return pantry.NewStock(batches), nil

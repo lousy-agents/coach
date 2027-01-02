@@ -1,0 +1,464 @@
+diff --git a/cmd/clinicd/waiting_test.go b/cmd/clinicd/waiting_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/clinicd/waiting_test.go
+@@ -0,0 +1,75 @@
++package main_test
++
++import (
++	"errors"
++	"testing"
++
++	"example.com/clinicd/internal/practice"
++)
++
++func wish(from, to string) practice.Wish {
++	return practice.Wish{Doctor: "lee", From: from, To: to}
++}
++
++func join(t *testing.T, c *practice.Clinic, who practice.Person, w practice.Wish) practice.Wish {
++	t.Helper()
++	w, err := c.Join(who, w)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return w
++}
++
++func TestWaitingList(t *testing.T) {
++	c := newClinic(t, at(9, 0))
++	join(t, c, ada, wish("2026-05-04", "2026-05-04"))
++	second := join(t, c, ben, wish("2026-05-01", "2026-06-01"))
++	got, err := c.WaitingList(ben)
++	if err != nil || len(got) != 1 || got[0].Wish != second || got[0].Position != 2 {
++		t.Errorf("got %+v, %v", got, err)
++	}
++	if got, err := c.WaitingList(lee); err != nil || len(got) != 2 {
++		t.Errorf("the doctor sees %+v, %v", got, err)
++	}
++	if err := c.Leave(ada, second.ID); !errors.Is(err, practice.ErrNotFound) {
++		t.Errorf("another patient: %v", err)
++	}
++	if err := c.Leave(lee, second.ID); !errors.Is(err, practice.ErrForbidden) {
++		t.Errorf("the doctor: %v", err)
++	}
++	if err := c.Leave(ben, second.ID); err != nil {
++		t.Error(err)
++	}
++	if got, err := c.WaitingList(desk); err != nil || len(got) != 1 {
++		t.Errorf("got %+v, %v", got, err)
++	}
++}
++
++func TestJoinErrors(t *testing.T) {
++	c := newClinic(t, at(9, 0))
++	join(t, c, ada, wish("2026-05-10", "2026-05-20"))
++	for name, test := range map[string]struct {
++		wish practice.Wish
++		want error
++	}{
++		"same days":      {wish("2026-05-20", "2026-05-25"), practice.ErrConflict},
++		"backwards":      {wish("2026-06-02", "2026-06-01"), practice.ErrInvalid},
++		"over":           {wish("2026-05-01", "2026-05-03"), practice.ErrInvalid},
++		"61 days":        {wish("2026-06-01", "2026-07-31"), practice.ErrInvalid},
++		"days off":       {wish("2026-06-02", "2026-06-07"), practice.ErrInvalid},
++		"no date":        {wish("soon", "2026-07-31"), practice.ErrInvalid},
++		"for a friend":   {practice.Wish{Patient: "ben", Doctor: "lee", From: "2026-06-01", To: "2026-06-01"}, practice.ErrForbidden},
++		"unknown doctor": {practice.Wish{Doctor: "who", From: "2026-06-01", To: "2026-06-01"}, practice.ErrInvalid},
++	} {
++		if _, err := c.Join(ada, test.wish); !errors.Is(err, test.want) {
++			t.Errorf("%s: got %v", name, err)
++		}
++	}
++	join(t, c, ada, wish("2026-06-01", "2026-07-30"))
++	for _, day := range []string{"2026-08-03", "2026-08-10", "2026-08-17"} {
++		join(t, c, ada, wish(day, day))
++	}
++	if _, err := c.Join(ada, wish("2026-08-24", "2026-08-24")); !errors.Is(err, practice.ErrConflict) {
++		t.Errorf("sixth wish: %v", err)
++	}
++}
+diff --git a/internal/practice/clinic.go b/internal/practice/clinic.go
+--- a/internal/practice/clinic.go
++++ b/internal/practice/clinic.go
+@@ -46,12 +46,17 @@ type Appointment struct {
+ 	Patient string    `json:"patient"`
+ 	Doctor  string    `json:"doctor"`
+ 	Start   time.Time `json:"start"`
++	// FromWaitingList tells that the patient got the appointment of somebody
++	// who cancelled it.
++	FromWaitingList bool `json:"from_waiting_list,omitempty"`
+ }
+ 
+ // Reader gives access to the records.
+ type Reader interface {
+ 	// Appointments returns those for which match is true, the earliest first.
+ 	Appointments(match func(Appointment) bool) []Appointment
++	// Wishes returns those for which match is true, the oldest first.
++	Wishes(match func(Wish) bool) []Wish
+ }
+ 
+ // Writer can also change the records.
+@@ -59,6 +64,8 @@ type Writer interface {
+ 	Reader
+ 	AddAppointment(a Appointment) Appointment // with a new ID
+ 	RemoveAppointment(id int)
++	AddWish(w Wish) Wish // with a new ID
++	RemoveWish(id int)
+ }
+ 
+ // Store keeps the records. Update makes all changes of a function or, if it
+diff --git a/internal/practice/doctor.go b/internal/practice/doctor.go
+--- a/internal/practice/doctor.go
++++ b/internal/practice/doctor.go
+@@ -54,3 +54,13 @@ func (d Doctor) slots(day time.Time) []time.Time {
+ 	}
+ 	return slots
+ }
++
++// worksBetween tells whether the doctor has appointments on any of these days.
++func (d Doctor) worksBetween(first, last time.Time) bool {
++	for day := first; !day.After(last); day = day.AddDate(0, 0, 1) {
++		if len(d.slots(day)) > 0 {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/internal/practice/waiting.go b/internal/practice/waiting.go
+new file mode 100644
+--- /dev/null
++++ b/internal/practice/waiting.go
+@@ -0,0 +1,147 @@
++package practice
++
++import (
++	"fmt"
++	"time"
++)
++
++const (
++	maxWishes   = 5  // for each patient
++	maxWaitDays = 60 // in one wish
++)
++
++// Wish is a place on the waiting list. From and To are dates; both days count.
++type Wish struct {
++	ID      int    `json:"id"`
++	Patient string `json:"patient"`
++	Doctor  string `json:"doctor"`
++	From    string `json:"from"`
++	To      string `json:"to"`
++}
++
++func (w Wish) covers(date string) bool {
++	return w.From <= date && date <= w.To
++}
++
++// Place is a wish with its position among the wishes for the same doctor.
++type Place struct {
++	Wish
++	Position int `json:"position"`
++}
++
++func (c *Clinic) date(t time.Time) string {
++	return t.In(c.zone).Format(time.DateOnly)
++}
++
++// Join puts a patient at the end of the waiting list of a doctor.
++func (c *Clinic) Join(who Person, wish Wish) (Wish, error) {
++	patient, err := patientFor(who, wish.Patient)
++	if err != nil {
++		return Wish{}, err
++	}
++	wish.Patient = patient
++	doctor, err := c.doctor(wish.Doctor)
++	if err != nil {
++		return Wish{}, err
++	}
++	if err := c.checkPeriod(doctor, wish.From, wish.To); err != nil {
++		return Wish{}, err
++	}
++	err = c.store.Update(func(w Writer) error {
++		c.dropExpired(w)
++		mine := w.Wishes(func(other Wish) bool { return other.Patient == patient })
++		if len(mine) >= maxWishes {
++			return fmt.Errorf("%w: nobody can wait for more than %d appointments", ErrConflict, maxWishes)
++		}
++		for _, other := range mine {
++			if other.Doctor == wish.Doctor && other.From <= wish.To && wish.From <= other.To {
++				return fmt.Errorf("%w: %s waits for %s on these days already", ErrConflict, patient, wish.Doctor)
++			}
++		}
++		wish = w.AddWish(wish)
++		return nil
++	})
++	return wish, err
++}
++
++func (c *Clinic) checkPeriod(doctor Doctor, from, to string) error {
++	first, err := c.parseDate(from)
++	if err != nil {
++		return err
++	}
++	last, err := c.parseDate(to)
++	if err != nil {
++		return err
++	}
++	if last.Before(first) || to < c.date(c.now()) {
++		return fmt.Errorf("%w: the last day is before the first day or today", ErrInvalid)
++	}
++	if !last.Before(first.AddDate(0, 0, maxWaitDays)) {
++		return fmt.Errorf("%w: nobody can wait for more than %d days", ErrInvalid, maxWaitDays)
++	}
++	if !doctor.worksBetween(first, last) {
++		return fmt.Errorf("%w: %s has no appointments on these days", ErrInvalid, doctor.Name)
++	}
++	return nil
++}
++
++// dropExpired removes the wishes whose last day is over.
++func (c *Clinic) dropExpired(w Writer) {
++	today := c.date(c.now())
++	expired := w.Wishes(func(wish Wish) bool { return wish.To < today })
++	for _, wish := range expired {
++		w.RemoveWish(wish.ID)
++	}
++}
++
++// WaitingList returns the wishes that a person may see, the oldest first.
++func (c *Clinic) WaitingList(who Person) ([]Place, error) {
++	places := []Place{}
++	today := c.date(c.now())
++	err := c.store.View(func(r Reader) error {
++		waiting := map[string]int{}
++		for _, wish := range r.Wishes(func(wish Wish) bool { return wish.To >= today }) {
++			waiting[wish.Doctor]++
++			if maySee(who, wish.Patient, wish.Doctor) {
++				places = append(places, Place{Wish: wish, Position: waiting[wish.Doctor]})
++			}
++		}
++		return nil
++	})
++	return places, err
++}
++
++// Leave takes a wish off the waiting list. Doctors only look at the list.
++func (c *Clinic) Leave(who Person, id int) error {
++	return c.store.Update(func(w Writer) error {
++		found := w.Wishes(func(wish Wish) bool { return wish.ID == id && maySee(who, wish.Patient, wish.Doctor) })
++		if len(found) == 0 {
++			return fmt.Errorf("%w: wish %d", ErrNotFound, id)
++		}
++		if who.Role == Medic {
++			return fmt.Errorf("%w: only patients and the front desk change the waiting list", ErrForbidden)
++		}
++		w.RemoveWish(id)
++		return nil
++	})
++}
++
++// fillGap gives a cancelled appointment to the first patient on the waiting
++// list who has time. Patients get no appointment that they couldn't cancel.
++func (c *Clinic) fillGap(w Writer, gap Appointment) {
++	if gap.Start.Sub(c.now()) < notice {
++		return
++	}
++	day := c.date(gap.Start)
++	waiting := w.Wishes(func(wish Wish) bool {
++		return wish.Doctor == gap.Doctor && wish.Patient != gap.Patient && wish.covers(day)
++	})
++	for _, wish := range waiting {
++		if taken(w, func(a Appointment) bool { return a.Patient == wish.Patient && a.Start.Equal(gap.Start) }) {
++			continue
++		}
++		w.AddAppointment(Appointment{Patient: wish.Patient, Doctor: gap.Doctor, Start: gap.Start, FromWaitingList: true})
++		w.RemoveWish(wish.ID)
++		return
++	}
++}
+diff --git a/internal/records/records.go b/internal/records/records.go
+--- a/internal/records/records.go
++++ b/internal/records/records.go
+@@ -26,13 +26,17 @@ type Store struct {
+ 
+ // state is all records at one moment, in the form of the file.
+ type state struct {
+-	LastID int                          `json:"last_id"`
+-	Booked map[int]practice.Appointment `json:"booked"`
++	LastID  int                          `json:"last_id"`
++	Booked  map[int]practice.Appointment `json:"booked"`
++	Waiting map[int]practice.Wish        `json:"waiting"`
+ }
+ 
+ // Open reads the file, which need not exist yet.
+ func Open(file string) (*Store, error) {
+-	s := &Store{file: filepath.Clean(file), now: state{Booked: map[int]practice.Appointment{}}}
++	s := &Store{file: filepath.Clean(file), now: state{
++		Booked:  map[int]practice.Appointment{},
++		Waiting: map[int]practice.Wish{},
++	}}
+ 	data, err := os.ReadFile(s.file)
+ 	if errors.Is(err, fs.ErrNotExist) {
+ 		return s, nil
+@@ -43,6 +47,9 @@ func Open(file string) (*Store, error) {
+ 	if err := json.Unmarshal(data, &s.now); err != nil {
+ 		return nil, fmt.Errorf("%s: %w", file, err)
+ 	}
++	if err := s.now.check(); err != nil {
++		return nil, fmt.Errorf("%s: %w", file, err)
++	}
+ 	return s, nil
+ }
+ 
+@@ -84,6 +91,7 @@ func replaceFile(name string, data []byte) error {
+ func (s *state) clone() state {
+ 	next := *s
+ 	next.Booked = maps.Clone(s.Booked)
++	next.Waiting = maps.Clone(s.Waiting)
+ 	return next
+ }
+ 
+diff --git a/internal/records/waiting.go b/internal/records/waiting.go
+new file mode 100644
+--- /dev/null
++++ b/internal/records/waiting.go
+@@ -0,0 +1,47 @@
++package records
++
++import (
++	"cmp"
++	"fmt"
++	"slices"
++
++	"example.com/clinicd/internal/practice"
++)
++
++func (s *state) Wishes(match func(practice.Wish) bool) []practice.Wish {
++	found := []practice.Wish{}
++	for _, w := range s.Waiting {
++		if match(w) {
++			found = append(found, w)
++		}
++	}
++	slices.SortFunc(found, func(a, b practice.Wish) int { return cmp.Compare(a.ID, b.ID) })
++	return found
++}
++
++// check finds damage in records that were read from a file. Appointments and
++// wishes share their IDs, and the next ID must be a new one.
++func (s *state) check() error {
++	for id, a := range s.Booked {
++		if a.ID != id || id > s.LastID {
++			return fmt.Errorf("appointment %d has a wrong ID", id)
++		}
++	}
++	for id, w := range s.Waiting {
++		if _, ok := s.Booked[id]; ok || w.ID != id || id > s.LastID {
++			return fmt.Errorf("wish %d has a wrong ID", id)
++		}
++	}
++	return nil
++}
++
++func (s *state) AddWish(w practice.Wish) practice.Wish {
++	s.LastID++
++	w.ID = s.LastID
++	s.Waiting[w.ID] = w
++	return w
++}
++
++func (s *state) RemoveWish(id int) {
++	delete(s.Waiting, id)
++}
+diff --git a/internal/records/waiting_test.go b/internal/records/waiting_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/records/waiting_test.go
+@@ -0,0 +1,61 @@
++package records
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++
++	"example.com/clinicd/internal/practice"
++)
++
++// TestWishesInOldFile begins with a file from before there was a waiting list.
++func TestWishesInOldFile(t *testing.T) {
++	file := filepath.Join(t.TempDir(), "data.json")
++	if err := os.WriteFile(file, []byte(`{"last_id":7,"booked":{"7":{"id":7,"patient":"ada"}}}`), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	s, err := Open(file)
++	if err != nil {
++		t.Fatal(err)
++	}
++	err = s.Update(func(w practice.Writer) error {
++		for _, patient := range []string{"ada", "ben", "eve"} {
++			w.AddWish(practice.Wish{Patient: patient})
++		}
++		w.RemoveWish(9)
++		return nil
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if s, err = Open(file); err != nil {
++		t.Fatal(err)
++	}
++	err = s.View(func(r practice.Reader) error {
++		got := r.Wishes(func(practice.Wish) bool { return true })
++		if len(got) != 2 || got[0].ID != 8 || got[1].Patient != "eve" || len(r.Appointments(everything)) != 1 {
++			t.Errorf("got %+v", got)
++		}
++		return nil
++	})
++	if err != nil {
++		t.Error(err)
++	}
++}
++
++func TestDamagedFile(t *testing.T) {
++	file := filepath.Join(t.TempDir(), "data.json")
++	for _, text := range []string{
++		`{"last_id":6,"booked":{"7":{"id":7}}}`,
++		`{"last_id":7,"booked":{"7":{"id":6}}}`,
++		`{"last_id":7,"waiting":{"8":{"id":8}}}`,
++		`{"last_id":7,"booked":{"7":{"id":7}},"waiting":{"7":{"id":7}}}`,
++	} {
++		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
++			t.Fatal(err)
++		}
++		if _, err := Open(file); err == nil {
++			t.Errorf("accepted %s", text)
++		}
++	}
++}
+diff --git a/internal/web/waiting.go b/internal/web/waiting.go
+new file mode 100644
+--- /dev/null
++++ b/internal/web/waiting.go
+@@ -0,0 +1,20 @@
++package web
++
++import (
++	"net/http"
++
++	"example.com/clinicd/internal/practice"
++)
++
++func (s *server) joinWaitingList(r *http.Request, who practice.Person) (int, any, error) {
++	var wish struct {
++		Patient, Doctor, From, To string
++	}
++	if err := decode(r, &wish); err != nil {
++		return 0, nil, err
++	}
++	made, err := s.clinic.Join(who, practice.Wish{
++		Patient: wish.Patient, Doctor: wish.Doctor, From: wish.From, To: wish.To,
++	})
++	return http.StatusCreated, made, err
++}

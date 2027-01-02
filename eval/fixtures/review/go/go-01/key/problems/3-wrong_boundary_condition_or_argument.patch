@@ -1,0 +1,12 @@
+diff --git a/internal/storage/storage.go b/internal/storage/storage.go
+--- a/internal/storage/storage.go
++++ b/internal/storage/storage.go
+@@ -84,7 +84,7 @@ func (f *File) lock() (unlock func() error, err error) {
+ // writeFile replaces path in one step, so that readers see the old or the new
+ // content but never half of it.
+ func writeFile(path string, data []byte) (err error) {
+-	tmp, err := os.CreateTemp(filepath.Dir(path), ".choirlib-*")
++	tmp, err := os.CreateTemp("", ".choirlib-*")
+ 	if err != nil {
+ 		return err
+ 	}

@@ -1,0 +1,505 @@
+diff --git a/internal/console/spots.go b/internal/console/spots.go
+new file mode 100644
+--- /dev/null
++++ b/internal/console/spots.go
+@@ -0,0 +1,44 @@
++package console
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"strings"
++	"time"
++
++	"example.com/airlog/internal/spots"
++)
++
++// campaigns reads the campaigns. A station without the file has none.
++func (s *station) campaigns() ([]spots.Campaign, error) {
++	file, err := s.root.Open("spots.csv")
++	if errors.Is(err, fs.ErrNotExist) {
++		return nil, nil
++	}
++	if err != nil {
++		return nil, err
++	}
++	campaigns, err := spots.Read(file)
++	if err = errors.Join(err, file.Close()); err != nil {
++		return nil, fmt.Errorf("spots.csv: %w", err)
++	}
++	return campaigns, nil
++}
++
++// formatSpots lists the campaigns of a day with the plays they had and should
++// have.
++func formatSpots(campaigns []spots.Campaign, day time.Time, aired map[string]int) string {
++	var b strings.Builder
++	for _, c := range campaigns {
++		if !c.On(day) {
++			continue
++		}
++		fmt.Fprintf(&b, "%3d of %2d  %-8s %s", aired[c.ID], c.PerDay, c.ID, c.Title)
++		if missing := c.PerDay - aired[c.ID]; missing > 0 {
++			fmt.Fprintf(&b, ", %d missing", missing)
++		}
++		b.WriteByte('\n')
++	}
++	return b.String()
++}
+diff --git a/internal/console/spots_test.go b/internal/console/spots_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/console/spots_test.go
+@@ -0,0 +1,21 @@
++package console
++
++import (
++	"testing"
++	"time"
++
++	"example.com/airlog/internal/spots"
++)
++
++func TestFormatSpots(t *testing.T) {
++	day := time.Date(2026, 5, 4, 0, 0, 0, 0, time.UTC)
++	campaigns := []spots.Campaign{
++		{ID: "bakery", Title: "Fresh rolls", PerDay: 3, From: day, To: day},
++		{ID: "florist", Title: "Tulips", PerDay: 1, From: day, To: day},
++		{ID: "later", Title: "Later", PerDay: 1, From: day.AddDate(0, 0, 1), To: day.AddDate(0, 0, 1)},
++	}
++	got := formatSpots(campaigns, day, map[string]int{"bakery": 1, "florist": 1})
++	if want := "  1 of  3  bakery   Fresh rolls, 2 missing\n  1 of  1  florist  Tulips\n"; got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
+diff --git a/internal/playlog/aired.go b/internal/playlog/aired.go
+new file mode 100644
+--- /dev/null
++++ b/internal/playlog/aired.go
+@@ -0,0 +1,21 @@
++package playlog
++
++import "time"
++
++// Aired counts the spots of each campaign on the day of a moment that began
++// before it.
++func (l *Log) Aired(before time.Time) (map[string]int, error) {
++	year, month, date := before.Date()
++	midnight := time.Date(year, month, date, 0, 0, 0, 0, before.Location())
++	plays, err := l.Between(midnight, before)
++	if err != nil {
++		return nil, err
++	}
++	aired := map[string]int{}
++	for _, p := range plays {
++		if campaign, ok := p.Spot(); ok {
++			aired[campaign]++
++		}
++	}
++	return aired, nil
++}
+diff --git a/internal/playlog/playlog_test.go b/internal/playlog/playlog_test.go
+--- a/internal/playlog/playlog_test.go
++++ b/internal/playlog/playlog_test.go
+@@ -63,3 +63,14 @@ func TestDamagedLog(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestAired(t *testing.T) {
++	l, _ := newLog(t)
++	record(t, l, noon.Add(-13*time.Hour), "ad:bakery")
++	record(t, l, noon, "S1", "ad:bakery", "ad:florist", "S2", "ad:bakery")
++	record(t, l, noon.Add(time.Hour), "ad:bakery")
++	got, err := l.Aired(noon.Add(time.Hour))
++	if err != nil || len(got) != 2 || got["bakery"] != 2 || got["florist"] != 1 {
++		t.Errorf("got %v, %v", got, err)
++	}
++}
+diff --git a/internal/rota/weave.go b/internal/rota/weave.go
+new file mode 100644
+--- /dev/null
++++ b/internal/rota/weave.go
+@@ -0,0 +1,55 @@
++package rota
++
++import (
++	"strings"
++	"time"
++)
++
++// SpotPrefix begins the ids of spots, to tell them from songs.
++const SpotPrefix = "ad:"
++
++// Spot returns the campaign of a play that was a spot.
++func (p Play) Spot() (campaign string, ok bool) {
++	return strings.CutPrefix(p.ID, SpotPrefix)
++}
++
++// Break is some spots in a row. Their start times don't matter.
++type Break struct {
++	After time.Duration // from the beginning of the plan
++	Spots []Entry
++}
++
++// Length returns the time that all spots take.
++func (b Break) Length() time.Duration {
++	var sum time.Duration
++	for _, s := range b.Spots {
++		sum += s.Length
++	}
++	return sum
++}
++
++// Weave puts breaks into a plan. Each comes at the first change of songs after
++// its time, with a song at least between two of them, or else at the end. What
++// follows a break starts later.
++func Weave(start time.Time, songs []Entry, breaks []Break) []Entry {
++	var woven []Entry
++	at := start
++	put := func(entries ...Entry) {
++		for _, e := range entries {
++			e.Start = at
++			at = e.End()
++			woven = append(woven, e)
++		}
++	}
++	for i, song := range songs {
++		if i > 0 && len(breaks) > 0 && at.Sub(start) >= breaks[0].After {
++			put(breaks[0].Spots...)
++			breaks = breaks[1:]
++		}
++		put(song)
++	}
++	for _, b := range breaks {
++		put(b.Spots...)
++	}
++	return woven
++}
+diff --git a/internal/rota/weave_test.go b/internal/rota/weave_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/rota/weave_test.go
+@@ -0,0 +1,43 @@
++package rota
++
++import (
++	"testing"
++	"time"
++)
++
++func TestWeave(t *testing.T) {
++	entry := func(id string, minutes int) Entry {
++		return Entry{ID: id, Length: time.Duration(minutes) * time.Minute}
++	}
++	breaks := []Break{
++		{After: 20 * time.Minute, Spots: []Entry{entry("ad:x", 1), entry("ad:y", 1)}},
++		{After: 40 * time.Minute, Spots: []Entry{entry("ad:z", 1)}},
++	}
++	for name, c := range map[string]struct {
++		songs []Entry
++		want  string
++	}{
++		"between songs":    {[]Entry{entry("A", 10), entry("B", 10), entry("C", 18), entry("D", 5)}, "A B ad:x ad:y C ad:z D"},
++		"after a long one": {[]Entry{entry("A", 45), entry("B", 5), entry("C", 5)}, "A ad:x ad:y B ad:z C"},
++		"at the end":       {[]Entry{entry("A", 30), entry("B", 5)}, "A ad:x ad:y B ad:z"},
++		"no songs":         {nil, "ad:x ad:y ad:z"},
++	} {
++		got := Weave(noon, c.songs, breaks)
++		if ids(got) != c.want {
++			t.Errorf("%s: got %s, want %s", name, ids(got), c.want)
++		}
++		at := noon
++		for _, e := range got {
++			if !e.Start.Equal(at) {
++				t.Errorf("%s: %s starts at %s, want %s", name, e.ID, e.Start, at)
++			}
++			at = e.End()
++		}
++		if len(c.songs) > 0 && !c.songs[0].Start.IsZero() {
++			t.Errorf("%s: the songs of the caller changed", name)
++		}
++	}
++	if campaign, ok := (Play{ID: "ad:x"}).Spot(); !ok || campaign != "x" {
++		t.Errorf("got %q, %v", campaign, ok)
++	}
++}
+diff --git a/internal/spots/breaks.go b/internal/spots/breaks.go
+new file mode 100644
+--- /dev/null
++++ b/internal/spots/breaks.go
+@@ -0,0 +1,44 @@
++package spots
++
++import (
++	"cmp"
++	"slices"
++	"time"
++
++	"example.com/airlog/internal/rota"
++)
++
++// maxBreak is the longest time without music.
++const maxBreak = 2 * time.Minute
++
++// breakTimes are when the breaks of an hour are due.
++var breakTimes = []time.Duration{20 * time.Minute, 40 * time.Minute}
++
++// Choose fills the breaks of an hour. aired has the plays of each campaign
++// earlier that day. The campaigns that are furthest behind come first, and none
++// is twice in a break. Breaks without spots are left out.
++func Choose(campaigns []Campaign, hour time.Time, aired map[string]int) []rota.Break {
++	due := map[string]int{}
++	for _, c := range campaigns {
++		due[c.ID] = c.due(hour, aired[c.ID])
++	}
++	waiting := slices.Clone(campaigns)
++	var breaks []rota.Break
++	for _, after := range breakTimes {
++		slices.SortFunc(waiting, func(a, b Campaign) int {
++			return cmp.Or(cmp.Compare(due[b.ID], due[a.ID]), cmp.Compare(a.ID, b.ID))
++		})
++		b := rota.Break{After: after}
++		for _, c := range waiting {
++			if due[c.ID] == 0 || b.Length()+c.Length > maxBreak {
++				continue
++			}
++			b.Spots = append(b.Spots, rota.Entry{ID: rota.SpotPrefix + c.ID, Title: c.Title, Length: c.Length})
++			due[c.ID]--
++		}
++		if len(b.Spots) > 0 {
++			breaks = append(breaks, b)
++		}
++	}
++	return breaks
++}
+diff --git a/internal/spots/campaign.go b/internal/spots/campaign.go
+new file mode 100644
+--- /dev/null
++++ b/internal/spots/campaign.go
+@@ -0,0 +1,136 @@
++// Package spots decides which sponsors are on the air in an hour.
++package spots
++
++import (
++	"encoding/csv"
++	"errors"
++	"fmt"
++	"io"
++	"regexp"
++	"strconv"
++	"strings"
++	"time"
++
++	"example.com/airlog/internal/music"
++)
++
++const maxPerDay = 48
++
++var validID = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
++
++// Campaign is a spot that a sponsor paid for.
++type Campaign struct {
++	ID       string
++	Title    string
++	Length   time.Duration
++	PerDay   int
++	From, To time.Time // days, both included
++	// Opens and Closes are the hours between which the spot is played.
++	Opens, Closes int
++}
++
++// Read reads the columns id, title, length, plays, hours, from and to after a
++// header.
++func Read(r io.Reader) ([]Campaign, error) {
++	in := csv.NewReader(r)
++	in.FieldsPerRecord = 7
++	header, err := in.Read()
++	if err != nil {
++		return nil, fmt.Errorf("header: %w", err)
++	}
++	if !strings.EqualFold(strings.TrimSpace(header[0]), "id") {
++		return nil, errors.New("the first line must name the columns id, title, length, plays, hours, from and to")
++	}
++	var campaigns []Campaign
++	seen := map[string]bool{}
++	for {
++		row, err := in.Read()
++		if errors.Is(err, io.EOF) {
++			return campaigns, nil
++		}
++		if err != nil {
++			return nil, err
++		}
++		line, _ := in.FieldPos(0)
++		c, err := parseCampaign(row)
++		if err == nil && seen[c.ID] {
++			err = fmt.Errorf("there is another campaign %s", c.ID)
++		}
++		if err != nil {
++			return nil, fmt.Errorf("line %d: %w", line, err)
++		}
++		seen[c.ID] = true
++		campaigns = append(campaigns, c)
++	}
++}
++
++func parseCampaign(row []string) (c Campaign, err error) {
++	for i := range row {
++		row[i] = strings.TrimSpace(row[i])
++	}
++	c.ID, c.Title = row[0], row[1]
++	if !validID.MatchString(c.ID) {
++		return c, fmt.Errorf("%q is not an id of letters, digits and dashes", c.ID)
++	}
++	if c.Title == "" {
++		return c, fmt.Errorf("%s needs a title", c.ID)
++	}
++	if c.Length, err = music.ParseLength(row[2]); err != nil {
++		return c, err
++	}
++	if c.Length > maxBreak {
++		return c, fmt.Errorf("%s is longer than a break", row[2])
++	}
++	if c.PerDay, err = strconv.Atoi(row[3]); err != nil || c.PerDay < 1 || c.PerDay > maxPerDay {
++		return c, fmt.Errorf("%q is not a number of plays from 1 to %d", row[3], maxPerDay)
++	}
++	if c.Opens, c.Closes, err = parseHours(row[4]); err != nil {
++		return c, err
++	}
++	c.From, c.To, err = parsePeriod(row[5], row[6])
++	return c, err
++}
++
++func parsePeriod(from, to string) (first, last time.Time, err error) {
++	if first, err = time.Parse(time.DateOnly, from); err != nil {
++		return first, last, fmt.Errorf("%q is not a date like 2026-05-04", from)
++	}
++	if last, err = time.Parse(time.DateOnly, to); err != nil {
++		return first, last, fmt.Errorf("%q is not a date like 2026-05-04", to)
++	}
++	if last.Before(first) {
++		return first, last, fmt.Errorf("the campaign ends on %s, before it begins", to)
++	}
++	return first, last, nil
++}
++
++// parseHours reads hours such as 6-10, which end at ten o'clock.
++func parseHours(s string) (opens, closes int, err error) {
++	first, last, ok := strings.Cut(s, "-")
++	opens, errFirst := strconv.Atoi(first)
++	closes, errLast := strconv.Atoi(last)
++	if !ok || errFirst != nil || errLast != nil {
++		return 0, 0, fmt.Errorf("%q is not like 6-10", s)
++	}
++	if opens < 0 || closes > 24 || opens >= closes {
++		return 0, 0, fmt.Errorf("there are no hours %s in a day", s)
++	}
++	return opens, closes, nil
++}
++
++// On tells whether the campaign runs on a day.
++func (c Campaign) On(day time.Time) bool {
++	return !day.Before(c.From) && day.Before(c.To.AddDate(0, 0, 1))
++}
++
++// due returns how many plays the hour should have so that the plays of a day are
++// spread over its hours. Plays that earlier hours missed are made up for.
++func (c Campaign) due(hour time.Time, aired int) int {
++	if !c.On(hour) || hour.Hour() < c.Opens || hour.Hour() >= c.Closes {
++		return 0
++	}
++	hours := c.Closes - c.Opens
++	done := hour.Hour() - c.Opens + 1
++	target := (c.PerDay*done + hours - 1) / hours
++	return max(target-aired, 0)
++}
+diff --git a/internal/spots/spots_test.go b/internal/spots/spots_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/spots/spots_test.go
+@@ -0,0 +1,83 @@
++package spots
++
++import (
++	"fmt"
++	"strings"
++	"testing"
++	"time"
++)
++
++const header = "id,title,length,plays,hours,from,to\n"
++
++func read(t *testing.T, rows string) []Campaign {
++	t.Helper()
++	campaigns, err := Read(strings.NewReader(header + rows))
++	if err != nil {
++		t.Fatal(err)
++	}
++	return campaigns
++}
++
++func TestReadErrors(t *testing.T) {
++	for row, want := range map[string]string{
++		"a b,T,0:30,1,6-10,2026-05-01,2026-05-31":      "not an id",
++		"\"a\nb\",T,0:30,1,6-10,2026-05-01,2026-05-31": "not an id",
++		"a,,0:30,1,6-10,2026-05-01,2026-05-31":         "needs a title",
++		"a,T,2:01,1,6-10,2026-05-01,2026-05-31":        "longer than a break",
++		"a,T,0:30,0,6-10,2026-05-01,2026-05-31":        "number of plays",
++		"a,T,0:30,1,10-6,2026-05-01,2026-05-31":        "no hours",
++		"a,T,0:30,1,6-25,2026-05-01,2026-05-31":        "no hours",
++		"a,T,0:30,1,6,2026-05-01,2026-05-31":           "not like 6-10",
++		"a,T,0:30,1,6-10,2026-05-02,2026-05-01":        "before it begins",
++		"ok,T,0:30,1,6-10,2026-05-01,2026-05-31":       "line 3",
++	} {
++		text := header + "ok,T,0:30,1,0-24,2026-05-01,2026-05-01\n" + row + "\n"
++		if _, err := Read(strings.NewReader(text)); err == nil || !strings.Contains(err.Error(), want) {
++			t.Errorf("%q: got %v, want %q", row, err, want)
++		}
++	}
++}
++
++func TestReadNeedsTheHeader(t *testing.T) {
++	_, err := Read(strings.NewReader("a,T,0:30,1,0-24,2026-05-01,2026-05-01\n"))
++	if err == nil || !strings.Contains(err.Error(), "must name the columns") {
++		t.Errorf("got %v", err)
++	}
++}
++
++func TestDue(t *testing.T) {
++	c := read(t, "a,T,0:30,3,6-10,2026-05-04,2026-05-04\n")[0]
++	at := func(day, hour int) time.Time { return time.Date(2026, 5, day, hour, 0, 0, 0, time.UTC) }
++	for _, test := range []struct {
++		hour        time.Time
++		aired, want int
++	}{
++		{at(4, 5), 0, 0}, {at(4, 6), 0, 1}, {at(4, 7), 1, 1}, {at(4, 8), 2, 1}, {at(4, 9), 3, 0}, {at(4, 9), 1, 2},
++		{at(4, 10), 0, 0}, {at(3, 7), 0, 0}, {at(5, 7), 0, 0}, {at(4, 6), 5, 0},
++	} {
++		if got := c.due(test.hour, test.aired); got != test.want {
++			t.Errorf("%s after %d plays: got %d, want %d", test.hour, test.aired, got, test.want)
++		}
++	}
++}
++
++func TestChoose(t *testing.T) {
++	campaigns := read(t, "a,A,1:00,1,9-10,2026-05-01,2026-05-31\nb,B,1:00,2,9-10,2026-05-01,2026-05-31\n"+
++		"c,C,0:45,3,9-10,2026-05-01,2026-05-31\nd,D,0:15,1,12-13,2026-05-01,2026-05-31\n")
++	hour := time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC)
++	var got []string
++	for _, b := range Choose(campaigns, hour, map[string]int{"a": 0}) {
++		for _, s := range b.Spots {
++			got = append(got, fmt.Sprintf("%s@%.0f", s.ID, b.After.Minutes()))
++		}
++	}
++	if want := "ad:c@20 ad:b@20 ad:c@40 ad:a@40"; strings.Join(got, " ") != want {
++		t.Errorf("got %v, want %s", got, want)
++	}
++	if got := Choose(campaigns, hour, map[string]int{"a": 1, "b": 2, "c": 3}); len(got) != 0 {
++		t.Errorf("got %+v", got)
++	}
++	if campaigns[0].ID != "a" {
++		t.Error("the campaigns of the caller were sorted")
++	}
++}

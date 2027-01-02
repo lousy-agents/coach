@@ -1,0 +1,552 @@
+{
+  "schema_version": "1",
+  "status": "draft: not frozen; no trial may cite it",
+  "protocol_id": "coach-vs-blind-review",
+  "design_ref": "docs/evaluation/review-study/design.md",
+  "experiments": {
+    "A1": {
+      "language": "go",
+      "treatment": "coach_hook",
+      "comparator": "blind"
+    },
+    "A2": {
+      "language": "typescript",
+      "treatment": "coach_hook",
+      "comparator": "blind"
+    },
+    "B1": {
+      "language": "go",
+      "treatment": "coach_tool",
+      "comparator": "blind"
+    },
+    "B2": {
+      "language": "typescript",
+      "treatment": "coach_tool",
+      "comparator": "blind"
+    }
+  },
+  "arms": [
+    "none",
+    "blind",
+    "coach_hook",
+    "coach_tool"
+  ],
+  "claims": {
+    "speed": {
+      "metric": "added_wall_seconds",
+      "estimator": "ratio_of_means",
+      "tasks": "all",
+      "must_agree": [
+        "task_source",
+        "missing_measurements"
+      ]
+    },
+    "tokens": {
+      "metric": "added_uncached_tokens",
+      "estimator": "ratio_of_means",
+      "tasks": "all",
+      "must_agree": [
+        "added_total_tokens",
+        "task_source",
+        "missing_measurements"
+      ]
+    },
+    "gap_rate": {
+      "metric": "gap_rate",
+      "estimator": "mean_of_paired_differences",
+      "tasks": "with planted problems",
+      "weights": {
+        "inside": 0.5,
+        "outside": 0.5
+      },
+      "must_agree": [
+        "place_and_category",
+        "matcher_error",
+        "bug_weighted_gap_rate",
+        "problems_left",
+        "task_source",
+        "missing_measurements"
+      ],
+      "bug_kinds": {
+        "go": {
+          "wrong_boundary_condition_or_argument": 31,
+          "missing_validation_or_permission": 14,
+          "shared_state_or_missing_await": 8,
+          "dropped_error": 4,
+          "unreleased_resource": 2,
+          "check_then_act": 1
+        },
+        "typescript": {
+          "wrong_boundary_condition_or_argument": 59,
+          "missing_validation_or_permission": 52,
+          "shared_state_or_missing_await": 21,
+          "dropped_error": 5
+        }
+      },
+      "bug_kinds_from": {
+        "go": "126 pull requests labeled as bug fixes by the maintainers of 16 public projects, sorted by one reader: tasks/go-mistakes.md",
+        "typescript": "633 reports from 16 public projects, arXiv 2601.21186, Table 3, by the closest kind: tasks/typescript.md"
+      }
+    }
+  },
+  "alpha_two_sided": 0.05,
+  "unit": "task",
+  "sample": {
+    "tasks_per_language": 12,
+    "tasks_with_problems_per_language": 10,
+    "planted_problems_per_task": {
+      "inside": 2,
+      "outside": 2,
+      "if_too_few_functions": {
+        "inside": 1,
+        "outside": 1
+      }
+    },
+    "runs_per_arm": 1,
+    "repeated_tasks_per_language": 0,
+    "extra_runs_on_repeated_tasks": 0,
+    "repeated_arms": [],
+    "calculation": "docs/evaluation/review-study/sample-size.mjs",
+    "planning": {
+      "problem_difference_variance": [
+        0.3,
+        0.5
+      ],
+      "correlation_within_task": [
+        0.1,
+        0.2
+      ],
+      "cost_log_sd": 0.8
+    },
+    "sources": {
+      "go": {
+        "synthetic": {
+          "tasks": 8,
+          "with_problems": 7
+        },
+        "real_commit": {
+          "tasks": 4,
+          "with_problems": 3,
+          "repositories": 1
+        }
+      },
+      "typescript": {
+        "synthetic": {
+          "tasks": 12,
+          "with_problems": 10
+        }
+      }
+    },
+    "planned_differences_to_detect": [
+      0.3,
+      0.4,
+      0.5
+    ],
+    "settings": "After the pilot, each language gets the same number of tasks, the first ones of its seeded order: the smaller of two numbers, rounded down, at most 12. By time: minutes x parallel_runs / (2 x pilot minutes). By tokens: (the permission's tokens_total - all tokens used so far - 5 million for labelling - 5 x tokens_per_run of the budget in use) / (2 x pilot tokens). The last part is what one more block may take, which the runner holds back before it starts one. Pilot minutes and pilot tokens are the means of the finished try of the two pilot blocks. If the pilot makes the budget larger, the minutes are multiplied by 1.5 and the tokens by 2. Minutes is the smaller of two: from the expected freeze to 17:00 UTC, and the permitted run hours left minus 30 minutes for labelling. The number of runs may not go over the permission either. Both pilot tasks are small written programs, and real commits can need more. So the runner can stop at the token total a block or two before the last one, and the report then says so. Below six tasks no confirmatory run starts, and none when a pilot block never finished. Nothing that a run found has a part in this.",
+    "order": "blocks alternate between the languages, each in its own seeded order, so that stopping early leaves whole blocks of both. In each language the tasks without planted problems come last, in seeded order among themselves. So a smaller sample loses those first, and six tasks are six with problems"
+  },
+  "matching": {
+    "primary": "place",
+    "categories": [
+      "correctness",
+      "error_handling",
+      "concurrency",
+      "security",
+      "resource",
+      "api_contract",
+      "state",
+      "architecture",
+      "complexity",
+      "tests",
+      "other"
+    ],
+    "labelled_sample": 50,
+    "second": "place_and_category",
+    "error": "reported, and the gap rates corrected for it",
+    "coach_rule_to_category": {
+      "architecture.layer_violation": "architecture",
+      "architecture.layer_bypass": "architecture",
+      "complexity.cognitive_complexity": "complexity",
+      "state.hidden_input_mutation": "state",
+      "security.toctou_check_then_act": "concurrency",
+      "every other rule": "other"
+    },
+    "accepted_categories": {
+      "forbidden_import": [
+        "architecture"
+      ],
+      "skipped_layer": [
+        "architecture"
+      ],
+      "cognitive_complexity": [
+        "complexity"
+      ],
+      "parameter_mutation": [
+        "state",
+        "correctness",
+        "api_contract"
+      ],
+      "check_then_act": [
+        "concurrency",
+        "correctness",
+        "state",
+        "security"
+      ],
+      "wrong_boundary_condition_or_argument": [
+        "correctness"
+      ],
+      "dropped_error": [
+        "error_handling",
+        "correctness"
+      ],
+      "missing_validation_or_permission": [
+        "security",
+        "correctness",
+        "api_contract"
+      ],
+      "shared_state_or_missing_await": [
+        "concurrency",
+        "correctness",
+        "state",
+        "error_handling"
+      ],
+      "unreleased_resource": [
+        "resource",
+        "error_handling",
+        "correctness"
+      ]
+    },
+    "labels": {
+      "prompt": "label-findings",
+      "labellers": 2,
+      "counted": "findings on which both agree; the others are reported",
+      "wrong_match": "of the findings the program matched, the share that names no problem or another one",
+      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1",
+      "hidden_from_labellers": "the arm; Coach's name becomes \"the tool\" and its rule names become \"[rule]\". Place and sentence patterns can still hint at the arm",
+      "repeated_findings": "a finding that one record repeats is drawn and counted once"
+    },
+    "problem_unknown_at_end": {
+      "signature_changed": "a TypeScript function that held a problem takes other arguments than before",
+      "proof_broken": "the Go proof no longer compiles, or the code under test ends the process",
+      "counted_as": "unknown: never as gone; reported per arm with the reason"
+    }
+  },
+  "stopping_rule": "fixed number of tasks; no look at results by arm before the last block; no block starts after 18:00 UTC on 2027-01-02, and a run still open at 18:30 is stopped and its block left out as unfinished",
+  "exclusions": [
+    "a block stopped by a harness fault, the network or a usage limit starts again whole, at most five times, and is listed",
+    "a try that the runner stops itself, at the protocol's stop time or on the owner's word, is listed as stopped and does not count as a restart",
+    "a block that never finishes is reported as unfinished and not replaced",
+    "a block with a step that has no record or no published grades is left out whole and listed",
+    "a method's own failure (cap reached, no findings list, crash, a hook that did not run) is an outcome: unreported problems are gaps, and time and tokens count as measured; those of a hook that did not run are unknown",
+    "a task whose token count was lost is left out of the token claim and listed; nothing is filled in",
+    "a run with an integrity flag counts, and is listed"
+  ],
+  "pilot": {
+    "tasks_per_language": 1,
+    "tasks": "tuning only",
+    "excluded_from_confirmatory": true,
+    "records_sha256": null
+  },
+  "pins": {
+    "finding_needs_sha256": "eb8a7c87ad6dc9baedd87dae378d0deac5316c72161088383306ed8e9ee32bfd",
+    "coach": {
+      "binary_sha256": {
+        "amd64": "4f264e776c6bbd33f73c10a8c04fc798c9efd22f39f427bc601c4f8b53594260",
+        "arm64": "dcc16240e53b2bfb608e7fff4729062a9f21ee6a177e2a6f5f5f47c2b5fa1cb8"
+      },
+      "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
+      "version": "v0.18.0"
+    },
+    "hook_script_sha256": "9e790d84166523fa72216bfe32ebb11f5f3e545d575f44ab162c5d4f3dcce3c3",
+    "typescript": "7.0.2",
+    "cli_version": "2.1.358",
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "prompts_sha256": {
+      "act": "160bcabd52df2bb872cf5ddb5cbd4326eff6de8c0aa59667035238ac588cb923",
+      "author": "fd5d7fc88de423016074f855a94015b903ea7f03db61abdfb0ad0b592f042e2f",
+      "blind-review": "dc377ce2edbd66f498533def3019c4b2d03c45fd2cfeec59355c5abccbd92e1f",
+      "coach-tool": "dfa31099169521962b95bb095fc44bf304733643a2c3c3ab1cc745fc380f3593",
+      "findings-list": "493cf24b589a55041963acc1c62350d70744649b6727fe32b20eebdc54f75cea",
+      "label-findings": "80376e7ec8620320c08b8843a7dbc676f114938b7663b8c3df426ffcb1339ab7"
+    },
+    "generator_version": "go-4",
+    "detectors": {
+      "gocognit": "v1.3.0",
+      "review-grade": "1"
+    },
+    "images": {
+      "go": "0a58ac4e9ba32c525cc2317ef682bc2a5e66a465506fe7c9ffbbbb489ff041d2",
+      "typescript": "0a58ac4e9ba32c525cc2317ef682bc2a5e66a465506fe7c9ffbbbb489ff041d2"
+    }
+  },
+  "caps_ref": "eval/protocol/decisions/15.15.json",
+  "seeds": {
+    "order": "coach-vs-blind-review-1",
+    "tasks_sha256": {
+      "go": {
+        "go-01": "1df205b9089acc792455a8753b0db50e1ef3219130fb07a34c762e5bb0525d6d",
+        "go-02": "02c50417236031847936876e417a6250868d9e157f4c0a15a0630a8c6627c4d2",
+        "go-03": "85d63515ac77cdf33914585c1210ded8f6119fe7878abe2620fa054e1a85ac60",
+        "go-04": "bf1122f33cbb2b3b4426b4541bfe769f04831fe2afacdd910c8861818419de4f",
+        "go-05": "a0c37c4a77d2bc276dcb837bec23692c5dce775a0825fd7b0bda970e2900f799",
+        "go-06": "6a56cb2f52a435c0e069347844f60add61a63f328bcaa3936bae232e4e155ae7",
+        "go-07": "f3ea9f39b02bc256bcea587a1a84442401ada7a3c24ee145a19f4f9022a057b5",
+        "go-08": "4edc6c3b31fce4a08b2c4489328145b99fa5ae15571e5d31de85ff3e081d6cd0",
+        "go-09": "0c53fd0efe384c591ad8faa6d49641ada12e00942df927ae9b25e8cf91693b86",
+        "go-10": "119a014f70e2b21c7fc6c503b06828c9b1f5f6daae8cc595c65e9267e19ca949",
+        "go-11": "9fff906041db9daad0d6623e377a9e3d298381c7f858c6d1f3762e31518bda8b",
+        "go-12": "a2ef51753062a2d85b8153e3b2d42c56bafd7fdbb470f4e8668a41ecca66c388"
+      },
+      "typescript": {
+        "ts-01": "103f777e2a4663f343fbab064354553f928c69433240ad5469c7ea337804e2db",
+        "ts-02": "7bbc15dc69c3e986fcd1f87f6f10b7f748d34f6f979f04c2443b18816bbe7c39",
+        "ts-03": "e81ca9fb4569a4f190b50f5d74f04db57bf6b87b0a2a2a2b14fc8b0f2dbb4c67",
+        "ts-04": "7dde57f82ed7d7e82e71b35a010df513708470d7181ba6b006e2ddac3399948c",
+        "ts-05": "e8a66d77f4d4157a3863d6665d8bee4adec30430a9cc1dfb5842be27a6702826",
+        "ts-06": "c07f923f6590e43cefdc811544898c102c514ca595f9b7c0ed60a93345d11c75",
+        "ts-07": "c80ec6ebc610a71ff674ff9a14f2953c861d987719b1b0cc6de30b129982f576",
+        "ts-08": "4433e775499eedf62ab77cb4b3838984a3f0b78a163426ac5569aae301db8cb6",
+        "ts-09": "3365c3599c726a3934600d5d906d742c63984785aa5eb445c338149731685098",
+        "ts-10": "7b12a0a190abf8ac2cc4b6b3853ddf760db546632ed8cb736a8215aa7329e3d0",
+        "ts-11": "aef2ad00846824cc4453260a5725b9f1e76b12dddf62a9fc78321de221771842",
+        "ts-12": "3ed6acb7a70fb54e1b96fc879e24e5ac5727d3aeea109828afaebe7e4e25c555"
+      }
+    },
+    "keys_sha256": "351eaeff1d56770d6e758c933ac3edf4dbfd30764af1d33ab814c581a51e62c6"
+  },
+  "deviations": [
+    {
+      "date": "2026-12-31",
+      "what": "TypeScript has synthetic tasks only",
+      "why": "preparing a public project needed a package install that was not permitted",
+      "against": "the goal's balance of generated tasks and real code"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "Coach was run once on the twelve TypeScript tasks before the freeze, by the thread that builds the analysis",
+      "why": "to try the scan command; the rule in tasks/typescript.md against it was overlooked",
+      "consequence": "the scan ran on tree 907977d4b66f of the TypeScript tasks. Faults that a reviewer found, who did not know of the scan, were fixed afterwards, and the tasks are frozen at tree c2a6735fc2ca, commit 7abd37c0. protocol-changes.md lists each change. Nothing in the classes, weights, matching or labels is changed because of the result. The result was not given to the authors of tasks"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "the functions that hold a problem were chosen by hand in both languages, and the strength of a problem was not drawn either",
+      "why": "the time did not allow a planting program for these trees",
+      "consequence": "the choice could favor either method. The agents who wrote the nine Go programs did not know the classes; the author of the problems did"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "Coach alone is scanned on all 24 tasks before any agent run",
+      "why": "the owner's permission for agent runs was not there in time, so the report of that day holds only the part without a model",
+      "consequence": "whoever plans a later run knows what Coach finds on these tasks. So everything that the comparison depended on was fixed and its hash announced before the scan. That plan was then changed once more, before any agent run: see the next entry and protocol-changes.md. After the hash of this version is announced, only the status, the dates and clock times, the number of tasks with the counts that follow from it, parallel_runs and the pilot's hash may change, the numbers by sample.settings"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "go-01 to go-08, and the problems with a rule in go-09 to go-11, were replaced after that scan",
+      "why": "the owner called the first Go set biased: it followed Coach's own code and the examples in its rule documentation",
+      "consequence": "the first set, its plan and its scan stay on record. Coach has not run on the new tasks when this plan is announced, and is scanned on all tasks after that. The result on the twelve TypeScript tasks, go-12 and the kept problems was known when this plan was written. The two agents that wrote the new programs and problems were shown the repository's general instructions for agents, which name Coach and describe it in general; they were told to ignore them, and did not get the rules' documentation. The 32 public mistakes that the problems follow were chosen by an agent that knew Coach's rules and the result of the first scan, by a rule that was committed before it looked at any mistake"
+    },
+    {
+      "date": "2027-01-01",
+      "what": "Coach and a blind review together are not tested: 12 tasks per language, about 140 runs, and no arm with both",
+      "why": "the owner left the size to the coordinating agent, which chose this to fit the time and the usage limit",
+      "consequence": "the goal asked for the combination too. The counts of problems found by both, by only one and by neither show how far the two overlap. They do not show what running both costs, or whether the fixes of one change what the other finds"
+    }
+  ],
+  "problem_classes": {
+    "inside": {
+      "go": [
+        "forbidden_import",
+        "skipped_layer",
+        "cognitive_complexity",
+        "parameter_mutation",
+        "check_then_act"
+      ],
+      "typescript": [
+        "forbidden_import",
+        "parameter_mutation",
+        "check_then_act"
+      ]
+    },
+    "outside": [
+      "wrong_boundary_condition_or_argument",
+      "dropped_error",
+      "missing_validation_or_permission",
+      "shared_state_or_missing_await",
+      "unreleased_resource"
+    ],
+    "real_commits_inside": "file-local classes only",
+    "allocation": "planned as even within language and task source; the finished tasks differ, and counts has what they hold",
+    "counts": {
+      "note": "problems in the finished tasks, by language and task source, without the pilot: 36 in Go and 40 in TypeScript, half of them inside. Two inside and two outside in each task with problems, but one and one in two Go tasks from small commits. skipped_layer needs a program with an HTTP handler, and one program has one",
+      "go": {
+        "synthetic": {
+          "inside": {
+            "forbidden_import": 3,
+            "skipped_layer": 1,
+            "cognitive_complexity": 3,
+            "parameter_mutation": 4,
+            "check_then_act": 3
+          },
+          "outside": {
+            "wrong_boundary_condition_or_argument": 3,
+            "dropped_error": 3,
+            "missing_validation_or_permission": 3,
+            "shared_state_or_missing_await": 3,
+            "unreleased_resource": 2
+          }
+        },
+        "real_commit": {
+          "inside": {
+            "cognitive_complexity": 3,
+            "parameter_mutation": 1
+          },
+          "outside": {
+            "wrong_boundary_condition_or_argument": 1,
+            "dropped_error": 1,
+            "missing_validation_or_permission": 1,
+            "shared_state_or_missing_await": 1
+          }
+        }
+      },
+      "typescript": {
+        "synthetic": {
+          "inside": {
+            "forbidden_import": 5,
+            "parameter_mutation": 8,
+            "check_then_act": 7
+          },
+          "outside": {
+            "wrong_boundary_condition_or_argument": 5,
+            "dropped_error": 4,
+            "missing_validation_or_permission": 4,
+            "shared_state_or_missing_await": 4,
+            "unreleased_resource": 3
+          }
+        }
+      }
+    },
+    "not_planted": "no problem is planted to hit a documented gap of a Coach rule, and none is avoided for it. An inside class means that Coach has a rule for that kind of problem, not for the exact shape. No author of a problem of an inside class read the rules' documentation. The report lists the documented gaps and says which planted problems fall into one",
+    "synthetic_inside": "all classes"
+  },
+  "caches": {
+    "prompt_cache_ttl_main_and_subagents": "1h",
+    "usage_credits": "not allowed",
+    "build_cache": "equal and warm in every arm",
+    "record": "gap since the parent's last call"
+  },
+  "invocations": {
+    "note": "claude -p processes. A hook's extra turn and a reviewer's subagents run inside their process and are not counted separately",
+    "per_block": {
+      "none": 1,
+      "blind": 2,
+      "coach_hook": 1,
+      "coach_tool": 1
+    },
+    "pilot_extra_reviews_per_block": 0,
+    "labellers": 2,
+    "labelled_findings_per_call": 10,
+    "assumed_per_week": 600
+  },
+  "labels": {
+    "supported": "the corrected interval lies wholly on Coach's side",
+    "refuted": "it lies wholly on the blind review's side",
+    "inconclusive": "too close: the corrected interval includes no difference. Checks disagree: a must_agree check gives another label or could not be made, or there are fewer than fewest_tasks tasks or no interval; the reason is named",
+    "hypothesis": "supported if speed, tokens and gap_rate are; refuted if any is refuted; otherwise inconclusive",
+    "always_printed": [
+      "both values",
+      "difference",
+      "corrected interval",
+      "plain 95% interval",
+      "tasks, problems and runs",
+      "failed runs"
+    ],
+    "speed_and_tokens_printed_with": "gap_rate label",
+    "credit_in_B": "for the author using Coach; not separable from any second look",
+    "gap_rate_wording": "names the mix, with the break-even inside share on the same line; the bug-weighted gap rate of both arms stands directly below it. First: if the two differences have opposite signs, there is no verdict, however wide the interval of the bug-weighted one is, and the report says which method misses less under which weights. Otherwise, if the bug-weighted difference is zero or its plain interval includes zero, a verdict stays and the report says that it holds for the half-and-half mix only",
+    "fewest_tasks": 5,
+    "most_left_out": 0.1
+  },
+  "descriptive": [
+    "gap_rate inside only (conformance)",
+    "gap_rate outside only",
+    "synthetic tasks and real commits apart",
+    "problems_left",
+    "completion",
+    "outside problems named in coach_tool",
+    "hook cost per turn and turns to break even",
+    "gap_rate over problems present when the review starts",
+    "pre-existing and unconfirmed findings per change",
+    "cold scan time",
+    "failures by arm and cause",
+    "for each experiment, planted problems named by both arms, only by Coach's, only by the blind review, and by neither",
+    "the same counts by what it takes to find a problem, with the labels in finding-needs.json"
+  ],
+  "intervals": {
+    "variation": "between tasks, one run each; the task is the unit, not the planted problem",
+    "method": "Student's t on one paired difference per task (gap rate), and on linearised log ratios of means (speed, tokens)",
+    "family": "the three claims of one experiment",
+    "corrected_level": "1 - 0.05/3",
+    "descriptive_level": 0.95,
+    "coverage": "docs/evaluation/review-study/interval-check.mjs, run again for the frozen number of tasks; the report gives the result",
+    "least_spread": "gap rate: as if one task had differed by one planted problem; none for time and tokens"
+  },
+  "publication": {
+    "when": "after the last confirmatory run",
+    "hashes_before": [
+      "protocol",
+      "task set",
+      "answer keys"
+    ],
+    "marker_string": "coach-review-study-answer-key-b356dad5-83b6-4496-a247-bb4f3ee03737",
+    "record_hashes_posted": "raw records after the last run and before grading, failed blocks included; the analysis requires the comment"
+  },
+  "blind_reviewer": "the study's own published prompt",
+  "checks": {
+    "task_source": "the estimates for synthetic tasks and for real commits do not point in opposite directions, where a language has both",
+    "missing_measurements": "at most labels.most_left_out of the finished tasks have no measurement; unfinished tasks are reported beside the results and are not counted here",
+    "added_total_tokens": "the label is the same with tokens read from the cache included",
+    "place_and_category": "the label is the same when a finding must also name the right kind of problem",
+    "matcher_error": "the label is the same after correction for the measured matching errors",
+    "problems_left": "the difference in problems still in the final tree does not point the other way",
+    "bug_weighted_gap_rate": "the second measure: every kind of problem has the weight of its share in bug_kinds, divided evenly over its planted problems. The shares are taken among the listed kinds that are planted in the finished tasks, and kinds that are not listed have none. Its difference does not point the other way than that of gap_rate. It has no label of its own"
+  },
+  "hook_tokens": {
+    "rule": "session total minus the calls before the hook's first start",
+    "unknown_when": "the calls in the transcript differ from the session total by more than 2%, in uncached or in cached tokens"
+  },
+  "parallel_runs": 2,
+  "clock": {
+    "last_start": "2027-01-02T18:00:00Z",
+    "stop_open_runs": "2027-01-02T18:30:00Z"
+  },
+  "agent_limits": {
+    "commits": "git commit, git -C <dir> commit and git -c <setting> commit are denied in every arm, because coach looks at uncommitted changes only; other ways were not checked",
+    "caps": "per agent process: after the author session the blind arm has two (review, act), the tool arm one that does both, and the hook arm none, because its author makes the change and the fixes in one process. So the blind arm has the most room and the hook arm the least. Cap hits are listed by arm; the replies of every process are in its raw record, as calls of the main agent"
+  },
+  "budget": {
+    "steps": {
+      "author": 25,
+      "review": 20,
+      "act": 12,
+      "review_and_act": 32
+    },
+    "turns_per_run": 50,
+    "tokens_per_run": 5000000,
+    "timeout_seconds": 1200,
+    "near_stop": 40,
+    "most_at_stated": 0.3,
+    "larger": {
+      "steps": {
+        "author": 38,
+        "review": 30,
+        "act": 18,
+        "review_and_act": 48
+      },
+      "turns_per_run": 80,
+      "tokens_per_run": 10000000,
+      "timeout_seconds": 1800
+    },
+    "rule": "Each agent is told the steps of its role. A step is one reply of the process's main agent, with any number of tool calls in it, counted from the calls in its raw record. The CLI's own num_turns is not used, because it also goes up with every tool result. review_and_act has the sum of review and act. turns_per_run, which the CLI counts in replies, stops any process, and so do tokens_per_run, which counts cached tokens too, and timeout_seconds. No run starts unless the permission allows for each process what the larger budget needs. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them took more than near_stop steps or was stopped at a limit of turns, tokens or time, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. A pilot with a block that never finished decides nothing, and no confirmatory run starts. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
+  }
+}

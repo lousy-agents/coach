@@ -1,0 +1,89 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "console",
+      "prefixes": [
+        "internal/console"
+      ]
+    },
+    {
+      "name": "spots",
+      "prefixes": [
+        "internal/spots"
+      ]
+    },
+    {
+      "name": "playlog",
+      "prefixes": [
+        "internal/playlog"
+      ]
+    },
+    {
+      "name": "rota",
+      "prefixes": [
+        "internal/rota"
+      ]
+    },
+    {
+      "name": "music",
+      "prefixes": [
+        "internal/music"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "spots",
+      "to": "console"
+    },
+    {
+      "from": "spots",
+      "to": "playlog"
+    },
+    {
+      "from": "playlog",
+      "to": "console"
+    },
+    {
+      "from": "playlog",
+      "to": "spots"
+    },
+    {
+      "from": "playlog",
+      "to": "music"
+    },
+    {
+      "from": "rota",
+      "to": "console"
+    },
+    {
+      "from": "rota",
+      "to": "spots"
+    },
+    {
+      "from": "rota",
+      "to": "playlog"
+    },
+    {
+      "from": "music",
+      "to": "console"
+    },
+    {
+      "from": "music",
+      "to": "spots"
+    },
+    {
+      "from": "music",
+      "to": "playlog"
+    },
+    {
+      "from": "music",
+      "to": "rota"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+package builtin
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestProofIndexKeepsOutOfTheCallersList(t *testing.T) {
+	kept := append(make([]any, 0, 8), []any{1}, true)
+	u := newUniqIndex(kept)
+	kept = append(kept, "b")
+	u.add("b")
+	u.add([]any{2})
+	u.add(false)
+	if want := []any{[]any{1}, true, "b"}; !reflect.DeepEqual(kept, want) {
+		t.Errorf("the list of the caller is %v, want %v", kept, want)
+	}
+	for _, v := range []any{[]any{1}, true, "b", []any{2}, false} {
+		if !u.has(v) {
+			t.Errorf("%v is missing", v)
+		}
+	}
+}

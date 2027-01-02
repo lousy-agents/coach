@@ -1,0 +1,18 @@
+diff --git a/src/model/walk.ts b/src/model/walk.ts
+index f249de0..acb5880 100644
+--- a/src/model/walk.ts
++++ b/src/model/walk.ts
+@@ -9,6 +9,10 @@ const byCodeUnit = (a: string, b: string) => Number(a > b) - Number(a < b);
+ // joinWalks makes one result of the walks of several folders.
+ export function joinWalks(walks: readonly Walk[]): Walk {
+-  const notes = walks.flatMap((walk) => walk.notes);
+-  const unreadable = walks.flatMap((walk) => walk.unreadable);
+-  return { notes: notes.sort(byCodeUnit), unreadable: unreadable.sort(byCodeUnit), stopped: walks.some((walk) => walk.stopped) };
++  const [first, ...rest] = walks;
++  if (first === undefined) return { notes: [], unreadable: [], stopped: false };
++  for (const walk of rest) {
++    first.notes.push(...walk.notes);
++    first.unreadable.push(...walk.unreadable);
++  }
++  return { notes: first.notes.sort(byCodeUnit), unreadable: first.unreadable.sort(byCodeUnit), stopped: walks.some((walk) => walk.stopped) };
+ }

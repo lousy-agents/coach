@@ -1,0 +1,8 @@
+# birdcount
+
+A command that sums up the winter counts of water birds.
+
+Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code. [README.md](README.md) says what the program does.
+
+- Run the tests with `go test ./...`, and check the code with `go vet ./...`.
+- The program uses Go's standard library only. Add no dependency.

@@ -1,0 +1,7 @@
+# potluck
+
+Read [docs/engineering-rules.md](docs/engineering-rules.md) before you change code. [README.md](README.md) says what the program does.
+
+- Run the tests with `npm test`, and one file with `node --test path/to/file.test.ts`.
+- Check the types with `npx tsc -p .`.
+- The program uses Node's standard library only. Add no dependency.

@@ -1,0 +1,412 @@
+diff --git a/internal/almanac/almanac.go b/internal/almanac/almanac.go
+--- a/internal/almanac/almanac.go
++++ b/internal/almanac/almanac.go
+@@ -22,6 +22,9 @@ type Harbour struct {
+ 	Key  string // the file name without its ending, in lower case
+ 	Name string
+ 	Tide tide.Series
++
++	Sill    float64 // height of the sill in metres above chart datum
++	HasSill bool
+ }
+ 
+ // Almanac is all harbours that have a table.
+diff --git a/internal/almanac/almanac_test.go b/internal/almanac/almanac_test.go
+--- a/internal/almanac/almanac_test.go
++++ b/internal/almanac/almanac_test.go
+@@ -4,6 +4,7 @@ import (
+ 	"strings"
+ 	"testing"
+ 	"testing/fstest"
++	"time"
+ )
+ 
+ const brest = "# yearbook\nname: Brest\n\n2026-03-01 04:12 H 5.10\n2026-03-01 10:20 L 1.02\n"
+@@ -53,3 +54,28 @@ func TestLoadDuplicateAndEmpty(t *testing.T) {
+ 		t.Error("empty folder accepted")
+ 	}
+ }
++
++func TestPassable(t *testing.T) {
++	a, err := Load(fstest.MapFS{
++		"sill.tide": {Data: []byte("Sill: 0.7\n2026-03-01 00:00 L 1\n2026-03-01 06:00 H 5\n")},
++		"open.tide": {Data: []byte(brest)},
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	from := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
++	to := from.Add(6 * time.Hour)
++	for key, opens := range map[string]time.Time{"sill": from.Add(3 * time.Hour), "open": from} {
++		h, err := a.Harbour(key)
++		if err != nil {
++			t.Fatal(err)
++		}
++		got, err := h.Passable(2, from, to)
++		if err != nil || len(got) != 1 || !got[0].From.Equal(opens) || !got[0].To.Equal(to) {
++			t.Errorf("%s: got %v, %v", key, got, err)
++		}
++	}
++	if _, err := Load(fstest.MapFS{"a.tide": {Data: []byte("sill: deep\n" + brest)}}); err == nil {
++		t.Error("accepted a sill that is not a number")
++	}
++}
+diff --git a/internal/almanac/parse.go b/internal/almanac/parse.go
+--- a/internal/almanac/parse.go
++++ b/internal/almanac/parse.go
+@@ -44,13 +44,36 @@ func parseHarbour(text string) (Harbour, error) {
+ 
+ func parseHeader(h *Harbour, line string) error {
+ 	key, value, ok := strings.Cut(line, ":")
+-	if !ok || strings.ToLower(strings.TrimSpace(key)) != "name" {
++	if !ok {
++		return fmt.Errorf("unknown line %q", line)
++	}
++	value = strings.TrimSpace(value)
++	switch strings.ToLower(strings.TrimSpace(key)) {
++	case "name":
++		h.Name = value
++	case "sill":
++		sill, err := parseHeight(value)
++		if err != nil {
++			return err
++		}
++		h.Sill, h.HasSill = sill, true
++	default:
+ 		return fmt.Errorf("unknown line %q", line)
+ 	}
+-	h.Name = strings.TrimSpace(value)
+ 	return nil
+ }
+ 
++func parseHeight(s string) (float64, error) {
++	height, err := strconv.ParseFloat(s, 64)
++	if err != nil {
++		return 0, fmt.Errorf("%q is not a height in metres", s)
++	}
++	if math.IsNaN(height) || math.Abs(height) > maxHeight {
++		return 0, fmt.Errorf("a height of %s m is not possible", s)
++	}
++	return height, nil
++}
++
+ func parseExtreme(line string) (tide.Extreme, error) {
+ 	fields := strings.Fields(line)
+ 	if len(fields) != 4 {
+@@ -64,9 +87,9 @@ func parseExtreme(line string) (tide.Extreme, error) {
+ 	if !ok {
+ 		return tide.Extreme{}, fmt.Errorf("%q is neither H nor L", fields[2])
+ 	}
+-	height, err := strconv.ParseFloat(fields[3], 64)
+-	if err != nil || math.IsNaN(height) || math.Abs(height) > maxHeight {
+-		return tide.Extreme{}, fmt.Errorf("%q is not a height in metres", fields[3])
++	height, err := parseHeight(fields[3])
++	if err != nil {
++		return tide.Extreme{}, err
+ 	}
+ 	return tide.Extreme{Time: at, Kind: kind, Height: height}, nil
+ }
+diff --git a/internal/almanac/passable.go b/internal/almanac/passable.go
+new file mode 100644
+--- /dev/null
++++ b/internal/almanac/passable.go
+@@ -0,0 +1,24 @@
++package almanac
++
++import (
++	"fmt"
++	"time"
++
++	"example.com/tidebook/internal/tide"
++)
++
++// Margin is the water that a boat needs below its keel, in metres.
++const Margin = 0.3
++
++// Passable returns when a boat can enter or leave the harbour between two
++// moments. Without a sill that is always.
++func (h Harbour) Passable(draught float64, from, to time.Time) ([]tide.Window, error) {
++	if !h.HasSill {
++		return []tide.Window{{From: from, To: to}}, nil
++	}
++	windows, err := h.Tide.Above(h.Sill+draught+Margin, from, to)
++	if err != nil {
++		return nil, fmt.Errorf("%s: %w", h.Name, err)
++	}
++	return windows, nil
++}
+diff --git a/internal/cli/cli.go b/internal/cli/cli.go
+--- a/internal/cli/cli.go
++++ b/internal/cli/cli.go
+@@ -2,6 +2,7 @@
+ package cli
+ 
+ import (
++	"errors"
+ 	"flag"
+ 	"fmt"
+ 	"io"
+@@ -10,6 +11,7 @@ import (
+ 
+ 	"example.com/tidebook/internal/almanac"
+ 	"example.com/tidebook/internal/render"
++	"example.com/tidebook/internal/tide"
+ )
+ 
+ // UsageError says what is wrong with the command line.
+@@ -63,6 +65,9 @@ func Run(args []string, out io.Writer) error {
+ 		return err
+ 	}
+ 	text, err := c.run(book, rest)
++	if errors.Is(err, tide.ErrNotCovered) {
++		return fmt.Errorf("%w; put a table for these days into %s", err, *tables)
++	}
+ 	if err != nil {
+ 		return err
+ 	}
+diff --git a/internal/render/passage.go b/internal/render/passage.go
+new file mode 100644
+--- /dev/null
++++ b/internal/render/passage.go
+@@ -0,0 +1,47 @@
++package render
++
++import (
++	"fmt"
++	"strings"
++	"time"
++
++	"example.com/tidebook/internal/tide"
++)
++
++// Departures lists when a boat can leave on a day, and when it then arrives.
++func Departures(windows []tide.Window, day time.Time, underWay time.Duration) string {
++	if len(windows) == 0 {
++		return "no time to leave on this day\n"
++	}
++	var b strings.Builder
++	for _, w := range windows {
++		fmt.Fprintf(&b, "leave %s to %s, arrive %s to %s\n",
++			clock(w.From, day), clock(w.To, day),
++			clock(w.From.Add(underWay), day), clock(w.To.Add(underWay), day))
++	}
++	return b.String()
++}
++
++// clock writes a time, with the number of days if it is on a later day, such as
++// 02:10+1.
++func clock(t, day time.Time) string {
++	days := 0
++	for !t.Before(day.AddDate(0, 0, days+1)) {
++		days++
++	}
++	if days == 0 {
++		return t.Format("15:04")
++	}
++	return fmt.Sprintf("%s+%d", t.Format("15:04"), days)
++}
++
++// Duration writes a time under way in hours and minutes, such as 3h05m.
++func Duration(d time.Duration) string {
++	d = d.Round(time.Minute)
++	hours := int(d / time.Hour)
++	minutes := int(d % time.Hour / time.Minute)
++	if hours == 0 {
++		return fmt.Sprintf("%dm", minutes)
++	}
++	return fmt.Sprintf("%dh%02dm", hours, minutes)
++}
+diff --git a/internal/render/passage_test.go b/internal/render/passage_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/render/passage_test.go
+@@ -0,0 +1,29 @@
++package render
++
++import (
++	"testing"
++	"time"
++
++	"example.com/tidebook/internal/tide"
++)
++
++func TestDepartures(t *testing.T) {
++	day := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
++	windows := []tide.Window{
++		{From: day.Add(4 * time.Hour), To: day.Add(8*time.Hour + 5*time.Minute)},
++		{From: day.Add(21 * time.Hour), To: day.Add(24 * time.Hour)},
++	}
++	want := "leave 04:00 to 08:05, arrive 07:30 to 11:35\n" +
++		"leave 21:00 to 00:00+1, arrive 00:30+1 to 03:30+1\n"
++	if got := Departures(windows, day, 210*time.Minute); got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
++
++func TestDuration(t *testing.T) {
++	for want, d := range map[string]time.Duration{"45m": 45 * time.Minute, "3h05m": 185 * time.Minute, "26h00m": 26 * time.Hour} {
++		if got := Duration(d); got != want {
++			t.Errorf("got %s, want %s", got, want)
++		}
++	}
++}
+diff --git a/internal/tide/windows.go b/internal/tide/windows.go
+new file mode 100644
+--- /dev/null
++++ b/internal/tide/windows.go
+@@ -0,0 +1,104 @@
++package tide
++
++import (
++	"fmt"
++	"math"
++	"time"
++)
++
++// Window is a stretch of time.
++type Window struct {
++	From, To time.Time
++}
++
++// Above returns when the water stands above a level between two moments. The
++// windows are in order and begin and end at whole minutes.
++func (s Series) Above(level float64, from, to time.Time) ([]Window, error) {
++	first, last := s.Span()
++	if from.Before(first) || to.After(last) {
++		return nil, fmt.Errorf("%w all of %s to %s", ErrNotCovered,
++			from.Format("2006-01-02 15:04"), to.Format("2006-01-02 15:04"))
++	}
++	var found []Window
++	for i, b := range s.extremes[1:] {
++		w, ok := aboveBetween(s.extremes[i], b, level)
++		if !ok {
++			continue
++		}
++		if n := len(found); n > 0 && found[n-1].To.Equal(w.From) {
++			found[n-1].To = w.To
++			continue
++		}
++		found = append(found, w)
++	}
++	return wholeMinutes(Intersect(found, []Window{{From: from, To: to}})), nil
++}
++
++// aboveBetween returns the part above the level between two extremes that
++// follow each other.
++func aboveBetween(a, b Extreme, level float64) (Window, bool) {
++	w := Window{From: a.Time, To: b.Time}
++	if max(a.Height, b.Height) <= level {
++		return Window{}, false
++	}
++	if min(a.Height, b.Height) >= level {
++		return w, true
++	}
++	part := math.Acos(1-2*(level-a.Height)/(b.Height-a.Height)) / math.Pi
++	crossing := a.Time.Add(time.Duration(part * float64(b.Time.Sub(a.Time))).Round(time.Second))
++	if b.Kind == High {
++		w.From = crossing
++	} else {
++		w.To = crossing
++	}
++	return w, true
++}
++
++// wholeMinutes shrinks windows to whole minutes and drops those that become
++// empty.
++func wholeMinutes(windows []Window) []Window {
++	var kept []Window
++	for _, w := range windows {
++		from, to := w.From.Truncate(time.Minute), w.To.Truncate(time.Minute)
++		if from.Before(w.From) {
++			from = from.Add(time.Minute)
++		}
++		if from.Before(to) {
++			kept = append(kept, Window{From: from, To: to})
++		}
++	}
++	return kept
++}
++
++// Intersect returns the time that is in a window of both lists. Each list must
++// be in order and without overlaps.
++func Intersect(a, b []Window) []Window {
++	var both []Window
++	for len(a) > 0 && len(b) > 0 {
++		w := a[0]
++		if b[0].From.After(w.From) {
++			w.From = b[0].From
++		}
++		if b[0].To.Before(w.To) {
++			w.To = b[0].To
++		}
++		if w.From.Before(w.To) {
++			both = append(both, w)
++		}
++		if a[0].To.Before(b[0].To) {
++			a = a[1:]
++		} else {
++			b = b[1:]
++		}
++	}
++	return both
++}
++
++// Shift moves all windows by the same time.
++func Shift(windows []Window, by time.Duration) []Window {
++	moved := make([]Window, 0, len(windows))
++	for _, w := range windows {
++		moved = append(moved, Window{From: w.From.Add(by), To: w.To.Add(by)})
++	}
++	return moved
++}
+diff --git a/internal/tide/windows_test.go b/internal/tide/windows_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/tide/windows_test.go
+@@ -0,0 +1,46 @@
++package tide
++
++import (
++	"errors"
++	"slices"
++	"testing"
++	"time"
++)
++
++func TestAbove(t *testing.T) {
++	s := sample(t)
++	for _, c := range []struct {
++		name     string
++		level    float64
++		from, to time.Time
++		want     []Window
++	}{
++		{"two tides", 4, at(0, 0), at(24, 0), []Window{{at(4, 0), at(8, 21)}, {at(15, 0), at(20, 21)}}},
++		{"never dry", 1, at(1, 0), at(14, 0), []Window{{at(1, 0), at(14, 0)}}},
++		{"cut off", 3, at(4, 0), at(8, 0), []Window{{at(4, 0), at(8, 0)}}},
++		{"never deep enough", 6, at(0, 0), at(24, 0), nil},
++	} {
++		got, err := s.Above(c.level, c.from, c.to)
++		if err != nil || !slices.Equal(got, c.want) {
++			t.Errorf("%s: got %v, %v", c.name, got, err)
++		}
++	}
++	if _, err := s.Above(1, at(0, 0), at(24, 1)); !errors.Is(err, ErrNotCovered) {
++		t.Errorf("got %v", err)
++	}
++}
++
++func TestIntersectAndShift(t *testing.T) {
++	a := []Window{{at(0, 0), at(4, 0)}, {at(6, 0), at(10, 0)}}
++	b := []Window{{at(1, 0), at(2, 0)}, {at(3, 0), at(7, 0)}, {at(10, 0), at(11, 0)}}
++	want := []Window{{at(1, 0), at(2, 0)}, {at(3, 0), at(4, 0)}, {at(6, 0), at(7, 0)}}
++	if got := Intersect(a, b); !slices.Equal(got, want) {
++		t.Errorf("got %v", got)
++	}
++	if got := Intersect(b, a); !slices.Equal(got, want) {
++		t.Errorf("the other way round: %v", got)
++	}
++	if got := Shift(a[:1], -time.Hour); !slices.Equal(got, []Window{{at(-1, 0), at(3, 0)}}) || !a[0].From.Equal(at(0, 0)) {
++		t.Errorf("got %v from %v", got, a)
++	}
++}

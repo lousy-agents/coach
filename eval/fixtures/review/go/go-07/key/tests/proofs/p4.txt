@@ -1,0 +1,42 @@
+package files
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+	"testing/fstest"
+)
+
+// proofLocked has a pantry.txt that exists but can't be opened.
+type proofLocked struct{ fstest.MapFS }
+
+func (f proofLocked) Open(name string) (fs.File, error) {
+	if name == "pantry.txt" {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
+	}
+	return f.MapFS.Open(name)
+}
+
+func (f proofLocked) ReadFile(name string) ([]byte, error) {
+	if name == "pantry.txt" {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
+	}
+	return f.MapFS.ReadFile(name)
+}
+
+func TestProofPantryThatCannotBeRead(t *testing.T) {
+	if _, err := Stock(proofLocked{fstest.MapFS{"pantry.txt": {Data: []byte("1 kg rice\n")}}}); err == nil {
+		t.Error("a pantry that can't be opened counts as empty")
+	}
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "pantry.txt"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Stock(os.DirFS(dir)); err == nil {
+		t.Error("a pantry that can't be read counts as empty")
+	}
+	if _, err := Stock(fstest.MapFS{}); err != nil {
+		t.Errorf("without a pantry: %v", err)
+	}
+}

@@ -1,0 +1,24 @@
+diff --git a/internal/web/web.go b/internal/web/web.go
+--- a/internal/web/web.go
++++ b/internal/web/web.go
+@@ -39,6 +39,11 @@ type action func(r *http.Request, who practice.Person) (status int, body any, er
+ 
+ // signedIn finds out who sends a request and writes the answer.
+ func (s *server) signedIn(act action) http.HandlerFunc {
++	var (
++		status int
++		body   any
++		err    error
++	)
+ 	return func(w http.ResponseWriter, r *http.Request) {
+ 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+ 		who, ok := s.people[token]
+@@ -48,7 +53,7 @@ func (s *server) signedIn(act action) http.HandlerFunc {
+ 			return
+ 		}
+ 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+-		status, body, err := act(r, who)
++		status, body, err = act(r, who)
+ 		if err != nil {
+ 			status, body = explain(err)
+ 		}

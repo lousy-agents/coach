@@ -1,0 +1,26 @@
+package food
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestProofTwoChildrenWithDifferentAllergies(t *testing.T) {
+	inDish := []string{"milk", "celery", "nuts"}
+	book := Book{"soup": {Title: "Soup", Serves: 1, Allergens: slices.Clone(inDish)}}
+	for _, c := range []struct {
+		allergens []string
+		want      bool
+	}{{[]string{"nuts"}, true}, {[]string{"eggs"}, false}, {[]string{"eggs", "milk"}, true}, {[]string{"celery"}, true}} {
+		asked := slices.Clone(c.allergens)
+		if got := book["soup"].ContainsAny(c.allergens); got != c.want {
+			t.Errorf("%v: %t, want %t", c.allergens, got, c.want)
+		}
+		if !slices.Equal(c.allergens, asked) {
+			t.Errorf("the allergens of the child were %v and are now %v", asked, c.allergens)
+		}
+	}
+	if got := book["soup"].Allergens; !slices.Equal(got, inDish) {
+		t.Errorf("the allergens in the dish were %v and are now %v", inDish, got)
+	}
+}

@@ -1,0 +1,65 @@
+package storage
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"example.com/choirlib/internal/library"
+)
+
+func TestUpdateFromSeveralPeople(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lib.json")
+	var wg sync.WaitGroup
+	for i := range 10 {
+		wg.Go(func() {
+			err := Open(path, 10*time.Second).Update(func(l *library.Library) error {
+				_, err := l.Add(library.Piece{Title: fmt.Sprint("Song ", i), Composer: "Trad.", Copies: 1})
+				return err
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	lib, err := Open(path, 0).Load()
+	if err != nil || len(lib.Pieces) != 10 {
+		t.Fatalf("%v, %+v", err, lib)
+	}
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil || len(entries) != 1 {
+		t.Errorf("left behind: %v, %v", entries, err)
+	}
+}
+
+func TestFailedUpdateWritesNothing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lib.json")
+	boom := errors.New("boom")
+	if err := Open(path, 0).Update(func(*library.Library) error { return boom }); !errors.Is(err, boom) {
+		t.Errorf("got %v", err)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Error("file was written")
+	}
+}
+
+func TestLockedAndDamaged(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lib.json")
+	if err := os.WriteFile(path+".lock", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Open(path, 0).Update(func(*library.Library) error { return nil }); err == nil {
+		t.Error("changed a locked library")
+	}
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(path, 0).Load(); err == nil {
+		t.Error("loaded a damaged file")
+	}
+}

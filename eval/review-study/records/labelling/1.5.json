@@ -1,0 +1,16 @@
+{
+  "schema_version": "1",
+  "run_id": "review-20270101-223402",
+  "labeller": 1,
+  "batch": 5,
+  "attempt": 1,
+  "started_at": "2027-01-02T00:03:16.056181Z",
+  "ended_at": "2027-01-02T00:03:19.367608Z",
+  "prompt_sha256": "80376e7ec8620320c08b8843a7dbc676f114938b7663b8c3df426ffcb1339ab7",
+  "items_sha256": "3fdc719000e5759bbd33e914e653f9df63bafdbac4d653d06589b11d0bc6fd18",
+  "exit": {
+    "reason": "completed",
+    "code": 0
+  },
+  "answer": "{\"finding\": \"f41\", \"problem\": null}\n{\"finding\": \"f42\", \"problem\": null}\n{\"finding\": \"f43\", \"problem\": null}\n{\"finding\": \"f44\", \"problem\": null}\n{\"finding\": \"f45\", \"problem\": null}\n{\"finding\": \"f46\", \"problem\": null}\n{\"finding\": \"f47\", \"problem\": null}\n{\"finding\": \"f48\", \"problem\": null}\n{\"finding\": \"f49\", \"problem\": null}\n{\"finding\": \"f50\", \"problem\": null}"
+}

@@ -1,0 +1,197 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -15,10 +15,14 @@ today's date, for example to see what will be overdue next week.
+ | `list [WORDS]` | lists all pieces, or those that contain every word |
+ | `lend PIECE SINGER N` | lends copies for 60 days |
+ | `return PIECE SINGER` | takes back all copies that the singer has of the piece |
++| `stocktake [-apply] FILE` | compares the library with a CSV file with the columns piece and counted |
+ | `loans [-overdue] [SINGER]` | lists what is lent, to everybody or to one singer, or only what should have come back before today |
+ 
+ Several people can use the same file
+ from different computers: each change waits up to five seconds for its turn.
+ 
+-The exit code is 0 on success, 1 if something went wrong and 2 if the command
+-was not understood.
++For `stocktake`, a file name of `-` means standard input. `-apply` corrects the
++library and keeps the old version beside it, with the date in its name.
++
++The exit code is 0 on success, 1 if something went wrong, 2 if the command was
++not understood and 3 if a stocktake without `-apply` found differences.
+diff --git a/cmd/choirlib/main.go b/cmd/choirlib/main.go
+--- a/cmd/choirlib/main.go
++++ b/cmd/choirlib/main.go
+@@ -9,6 +9,6 @@ import (
+ )
+ 
+ func main() {
+-	app := command.App{Out: os.Stdout, Err: os.Stderr, Now: time.Now}
++	app := command.App{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Now: time.Now}
+ 	os.Exit(app.Run(os.Args[1:]))
+ }
+diff --git a/internal/command/app.go b/internal/command/app.go
+--- a/internal/command/app.go
++++ b/internal/command/app.go
+@@ -17,8 +17,12 @@ const lockWait = 5 * time.Second
+ // errUsage marks errors in the way the program was called.
+ var errUsage = errors.New("see README.md for the commands")
+ 
++// errDiffers is the result of a stocktake that did not match.
++var errDiffers = errors.New("the shelf differs from the library; -apply corrects the library")
++
+ // App is the program with its surroundings.
+ type App struct {
++	In       io.Reader
+ 	Out, Err io.Writer
+ 	Now      func() time.Time
+ 
+@@ -36,6 +40,9 @@ func (a *App) Run(args []string) int {
+ 	if errors.Is(err, errUsage) {
+ 		code = 2
+ 	}
++	if errors.Is(err, errDiffers) {
++		code = 3
++	}
+ 	// Nothing is left to do if even the message cannot be written.
+ 	_, _ = fmt.Fprintln(a.Err, "choirlib:", err)
+ 	return code
+@@ -60,11 +67,12 @@ func (a *App) run(args []string) error {
+ 
+ 	name, rest := flags.Arg(0), flags.Args()[1:]
+ 	commands := map[string]func([]string) error{
+-		"add":    a.add,
+-		"list":   a.list,
+-		"lend":   a.lend,
+-		"return": a.takeBack,
+-		"loans":  a.loans,
++		"add":       a.add,
++		"list":      a.list,
++		"lend":      a.lend,
++		"return":    a.takeBack,
++		"loans":     a.loans,
++		"stocktake": a.stocktake,
+ 	}
+ 	command, ok := commands[name]
+ 	if !ok {
+diff --git a/internal/command/app_test.go b/internal/command/app_test.go
+--- a/internal/command/app_test.go
++++ b/internal/command/app_test.go
+@@ -21,7 +21,7 @@ func newRunner(t *testing.T) func(args ...string) result {
+ 	return func(args ...string) result {
+ 		var out, err bytes.Buffer
+ 		now := func() time.Time { return time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC) }
+-		app := App{Out: &out, Err: &err, Now: now}
++		app := App{In: strings.NewReader("piece,counted\nP001,4\n"), Out: &out, Err: &err, Now: now}
+ 		code := app.Run(append([]string{"-data", data}, args...))
+ 		return result{code, out.String(), err.String()}
+ 	}
+diff --git a/internal/command/stocktake.go b/internal/command/stocktake.go
+new file mode 100644
+--- /dev/null
++++ b/internal/command/stocktake.go
+@@ -0,0 +1,76 @@
++package command
++
++import (
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++
++	"example.com/choirlib/internal/library"
++	"example.com/choirlib/internal/report"
++	"example.com/choirlib/internal/sheet"
++)
++
++func (a *App) stocktake(args []string) error {
++	flags := newFlags("stocktake")
++	apply := flags.Bool("apply", false, "correct the library")
++	if err := parse(flags, args, 1, 1); err != nil {
++		return err
++	}
++	counts, err := a.readCounts(flags.Arg(0))
++	if err != nil {
++		return err
++	}
++	if *apply {
++		return a.applyCounts(counts)
++	}
++	lib, err := a.file.Load()
++	if err != nil {
++		return err
++	}
++	taken, err := lib.Compare(counts)
++	if err != nil {
++		return err
++	}
++	if len(taken.Differences) > 0 {
++		return errors.Join(a.print(report.Stocktake(taken)), errDiffers)
++	}
++	return a.print(report.Stocktake(taken))
++}
++
++func (a *App) applyCounts(counts []library.Count) error {
++	var text string
++	err := a.file.Update(func(lib *library.Library) error {
++		taken, err := lib.Compare(counts)
++		if err != nil {
++			return err
++		}
++		text = report.Stocktake(taken)
++		if len(taken.Differences) == 0 {
++			return nil
++		}
++		if err := lib.Correct(taken); err != nil {
++			return err
++		}
++		backup, err := a.file.Backup(a.today)
++		text += fmt.Sprintf("library corrected, old version: %s\n", filepath.Base(backup))
++		return err
++	})
++	if err != nil {
++		return err
++	}
++	return a.print(text)
++}
++
++// readCounts reads the named file, or standard input for "-".
++func (a *App) readCounts(name string) (counts []library.Count, err error) {
++	if name == "-" {
++		return sheet.Counts(a.In)
++	}
++	file, err := os.Open(filepath.Clean(name))
++	if err != nil {
++		return nil, err
++	}
++	defer func() { err = errors.Join(err, file.Close()) }()
++	return sheet.Counts(file)
++}
+diff --git a/internal/command/stocktake_test.go b/internal/command/stocktake_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/command/stocktake_test.go
+@@ -0,0 +1,24 @@
++package command
++
++import (
++	"strings"
++	"testing"
++)
++
++func TestStocktake(t *testing.T) {
++	run := newRunner(t)
++	run("add", "-title", "Ave verum", "-composer", "Mozart", "-copies", "10")
++	run("lend", "P001", "Ada", "5")
++	if r := run("stocktake", "-"); r.code != 3 || !strings.Contains(r.out, "P001  Ave verum  5         4        -1\n") {
++		t.Errorf("%+v", r)
++	}
++	if r := run("stocktake", "-apply", "-"); r.code != 0 || !strings.HasSuffix(r.out, "old version: lib-2026-01-10.json\n") {
++		t.Errorf("%+v", r)
++	}
++	if r := run("list"); !strings.Contains(r.out, "4      9\n") {
++		t.Errorf("%+v", r)
++	}
++	if r := run("stocktake", "-apply", "-"); r.code != 0 || strings.Contains(r.out, "corrected") {
++		t.Errorf("%+v", r)
++	}
++}

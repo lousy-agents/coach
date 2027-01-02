@@ -1,0 +1,450 @@
+diff --git a/internal/library/stocktake.go b/internal/library/stocktake.go
+new file mode 100644
+--- /dev/null
++++ b/internal/library/stocktake.go
+@@ -0,0 +1,89 @@
++package library
++
++import "fmt"
++
++// Count is the number of copies that somebody found in one place.
++type Count struct {
++	PieceID string
++	Copies  int
++}
++
++// Difference is a piece of which the shelf has more or fewer copies than it
++// should.
++type Difference struct {
++	Piece             Piece
++	Expected, Counted int
++}
++
++// Stocktake compares the library with the shelf.
++type Stocktake struct {
++	Counted     int // pieces
++	Differences []Difference
++	NotCounted  []Piece
++}
++
++// Compare checks what was counted against what should be on the shelf. Copies
++// of a piece that were counted in several places are added up.
++func (l *Library) Compare(counts []Count) (Stocktake, error) {
++	sums, err := l.sumCounts(counts)
++	if err != nil {
++		return Stocktake{}, err
++	}
++	s := Stocktake{Counted: len(sums)}
++	for _, p := range l.Pieces {
++		counted, ok := sums[p.ID]
++		if !ok {
++			s.NotCounted = append(s.NotCounted, p)
++			continue
++		}
++		if expected := p.Copies - l.Lent(p.ID); counted != expected {
++			s.Differences = append(s.Differences, Difference{Piece: p, Expected: expected, Counted: counted})
++		}
++	}
++	return s, nil
++}
++
++func (l *Library) sumCounts(counts []Count) (map[string]int, error) {
++	sums := make(map[string]int, len(counts))
++	for _, c := range counts {
++		p, err := l.Piece(c.PieceID)
++		if err != nil {
++			return nil, err
++		}
++		sums[p.ID] += c.Copies
++	}
++	return sums, nil
++}
++
++// Totals returns how many copies are missing and how many are too many.
++func (s Stocktake) Totals() (missing, extra int) {
++	for _, d := range s.Differences {
++		if d.Counted < d.Expected {
++			missing += d.Expected - d.Counted
++		} else {
++			extra += d.Counted - d.Expected
++		}
++	}
++	return missing, extra
++}
++
++// Correct sets the copies of each piece that differs to those on the shelf plus
++// those that are lent. It changes either all of them or none.
++func (l *Library) Correct(s Stocktake) error {
++	copies := make(map[int]int, len(s.Differences))
++	for _, d := range s.Differences {
++		i := l.index(d.Piece.ID)
++		if i < 0 {
++			return fmt.Errorf("%w: %s", ErrUnknownPiece, d.Piece.ID)
++		}
++		n := d.Counted + l.Lent(d.Piece.ID)
++		if n > MaxCopies {
++			return fmt.Errorf("%s would have %d copies, more than %d", d.Piece.ID, n, MaxCopies)
++		}
++		copies[i] = n
++	}
++	for i, n := range copies {
++		l.Pieces[i].Copies = n
++	}
++	return nil
++}
+diff --git a/internal/library/stocktake_test.go b/internal/library/stocktake_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/library/stocktake_test.go
+@@ -0,0 +1,49 @@
++package library
++
++import (
++	"errors"
++	"testing"
++)
++
++func TestCompareAndCorrect(t *testing.T) {
++	l := newLibrary(t, 10, 5, 7, 2)
++	if err := l.Lend("P001", "Ada", 4, "2026-02-01"); err != nil {
++		t.Fatal(err)
++	}
++	s, err := l.Compare([]Count{{"p001", 3}, {"P002", 5}, {"P001", 2}, {"P003", 9}})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if s.Counted != 3 || len(s.Differences) != 2 || len(s.NotCounted) != 1 || s.NotCounted[0].ID != "P004" {
++		t.Fatalf("got %+v", s)
++	}
++	if d := s.Differences[0]; d.Piece.ID != "P001" || d.Expected != 6 || d.Counted != 5 {
++		t.Errorf("got %+v", d)
++	}
++	if missing, extra := s.Totals(); missing != 1 || extra != 2 {
++		t.Errorf("missing %d, extra %d", missing, extra)
++	}
++	if err := l.Correct(s); err != nil {
++		t.Fatal(err)
++	}
++	if l.Pieces[0].Copies != 9 || l.Pieces[2].Copies != 9 {
++		t.Errorf("pieces: %+v", l.Pieces)
++	}
++}
++
++func TestCompareUnknownPiece(t *testing.T) {
++	if _, err := newLibrary(t, 1).Compare([]Count{{"P009", 1}}); !errors.Is(err, ErrUnknownPiece) {
++		t.Errorf("got %v", err)
++	}
++}
++
++func TestCorrectAllOrNothing(t *testing.T) {
++	l := newLibrary(t, 10, 10)
++	s, err := l.Compare([]Count{{"P001", 9}, {"P002", MaxCopies}, {"P002", 1}})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err := l.Correct(s); err == nil || l.Pieces[0].Copies != 10 {
++		t.Errorf("got %v, %+v", err, l.Pieces)
++	}
++}
+diff --git a/internal/report/stocktake.go b/internal/report/stocktake.go
+new file mode 100644
+--- /dev/null
++++ b/internal/report/stocktake.go
+@@ -0,0 +1,33 @@
++package report
++
++import (
++	"fmt"
++	"strings"
++
++	"example.com/choirlib/internal/library"
++)
++
++// Stocktake lists the pieces that differ, the totals and what nobody counted.
++func Stocktake(s library.Stocktake) string {
++	var b strings.Builder
++	if len(s.Differences) > 0 {
++		rows := [][]string{{"No", "Title", "Expected", "Counted", "Difference"}}
++		for _, d := range s.Differences {
++			rows = append(rows, []string{
++				d.Piece.ID, d.Piece.Title, fmt.Sprint(d.Expected), fmt.Sprint(d.Counted),
++				fmt.Sprintf("%+d", d.Counted-d.Expected),
++			})
++		}
++		b.WriteString(columns(rows))
++	}
++	missing, extra := s.Totals()
++	fmt.Fprintf(&b, "pieces counted: %d, copies missing: %d, extra: %d\n", s.Counted, missing, extra)
++	if len(s.NotCounted) > 0 {
++		b.WriteString("not counted:")
++		for _, p := range s.NotCounted {
++			b.WriteString(" " + p.ID)
++		}
++		b.WriteByte('\n')
++	}
++	return b.String()
++}
+diff --git a/internal/report/stocktake_test.go b/internal/report/stocktake_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/report/stocktake_test.go
+@@ -0,0 +1,22 @@
++package report
++
++import (
++	"testing"
++
++	"example.com/choirlib/internal/library"
++)
++
++func TestStocktake(t *testing.T) {
++	s := library.Stocktake{
++		Counted:     4,
++		Differences: []library.Difference{{Piece: library.Piece{ID: "P002", Title: "Høst"}, Expected: 9, Counted: 11}},
++		NotCounted:  []library.Piece{{ID: "P001"}, {ID: "P005"}},
++	}
++	want := "No    Title  Expected  Counted  Difference\n" +
++		"P002  Høst   9         11       +2\n" +
++		"pieces counted: 4, copies missing: 0, extra: 2\n" +
++		"not counted: P001 P005\n"
++	if got := Stocktake(s); got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
+diff --git a/internal/sheet/counts.go b/internal/sheet/counts.go
+new file mode 100644
+--- /dev/null
++++ b/internal/sheet/counts.go
+@@ -0,0 +1,77 @@
++// Package sheet reads the CSV files that people prepare in a spreadsheet.
++package sheet
++
++import (
++	"encoding/csv"
++	"errors"
++	"fmt"
++	"io"
++	"strconv"
++	"strings"
++
++	"example.com/choirlib/internal/library"
++)
++
++// Counts reads how many copies somebody found on the shelf. The first row names
++// the columns; piece and counted must be among them.
++func Counts(r io.Reader) ([]library.Count, error) {
++	in := csv.NewReader(r)
++	header, err := in.Read()
++	if errors.Is(err, io.EOF) {
++		return nil, errors.New("the file is empty")
++	}
++	if err != nil {
++		return nil, err
++	}
++	at, err := findColumns(header, "piece", "counted")
++	if err != nil {
++		return nil, err
++	}
++	var counts []library.Count
++	for {
++		record, err := in.Read()
++		if errors.Is(err, io.EOF) {
++			return counts, nil
++		}
++		if err != nil {
++			return nil, err
++		}
++		c, err := parseCount(record[at[0]], record[at[1]])
++		if err != nil {
++			line, _ := in.FieldPos(at[0])
++			return nil, fmt.Errorf("line %d: %w", line, err)
++		}
++		counts = append(counts, c)
++	}
++}
++
++// findColumns returns the position of each name in the header.
++func findColumns(header []string, names ...string) ([]int, error) {
++	position := map[string]int{}
++	for i, cell := range header {
++		// Spreadsheets like to start a file with a byte order mark.
++		cell = strings.TrimPrefix(cell, "\ufeff")
++		position[strings.ToLower(strings.TrimSpace(cell))] = i
++	}
++	var at []int
++	for _, name := range names {
++		i, ok := position[name]
++		if !ok {
++			return nil, fmt.Errorf("the first row has no column %q", name)
++		}
++		at = append(at, i)
++	}
++	return at, nil
++}
++
++func parseCount(piece, counted string) (library.Count, error) {
++	piece, counted = strings.TrimSpace(piece), strings.TrimSpace(counted)
++	if piece == "" {
++		return library.Count{}, errors.New("the number of the piece is missing")
++	}
++	n, err := strconv.Atoi(counted)
++	if err != nil || n < 0 || n > library.MaxCopies {
++		return library.Count{}, fmt.Errorf("%q is not a number of copies", counted)
++	}
++	return library.Count{PieceID: piece, Copies: n}, nil
++}
+diff --git a/internal/sheet/counts_test.go b/internal/sheet/counts_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/sheet/counts_test.go
+@@ -0,0 +1,31 @@
++package sheet
++
++import (
++	"slices"
++	"strings"
++	"testing"
++
++	"example.com/choirlib/internal/library"
++)
++
++func TestCounts(t *testing.T) {
++	got, err := Counts(strings.NewReader("\ufeffCounted,Shelf,Piece\n12,A, P001\n0,B,p002\n"))
++	want := []library.Count{{PieceID: "P001", Copies: 12}, {PieceID: "p002", Copies: 0}}
++	if err != nil || !slices.Equal(got, want) {
++		t.Errorf("got %+v, %v", got, err)
++	}
++}
++
++func TestCountsErrors(t *testing.T) {
++	for in, want := range map[string]string{
++		"":                               "empty",
++		"piece,shelf\n":                  `no column "counted"`,
++		"piece,counted\nP001,1\nP2,-1\n": `line 3: "-1"`,
++		"piece,counted\n,1\n":            "line 2",
++		"piece,counted\nP001\n":          "line 2",
++	} {
++		if _, err := Counts(strings.NewReader(in)); err == nil || !strings.Contains(err.Error(), want) {
++			t.Errorf("%q: got %v, want %q", in, err, want)
++		}
++	}
++}
+diff --git a/internal/storage/backup.go b/internal/storage/backup.go
+new file mode 100644
+--- /dev/null
++++ b/internal/storage/backup.go
+@@ -0,0 +1,62 @@
++package storage
++
++import (
++	"errors"
++	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"strings"
++
++	"example.com/choirlib/internal/library"
++)
++
++const maxBackupsPerDay = 99
++
++// Backup copies the library file to a new file beside it that has the day in
++// its name, and returns that name.
++func (f *File) Backup(day library.Day) (string, error) {
++	data, err := os.ReadFile(f.path)
++	if err != nil {
++		return "", err
++	}
++	for n := 1; n <= maxBackupsPerDay; n++ {
++		name := f.backupName(day, n)
++		err := createFile(name, data)
++		if err == nil {
++			return name, nil
++		}
++		if !errors.Is(err, fs.ErrExist) {
++			return "", fmt.Errorf("backup: %w", err)
++		}
++	}
++	return "", fmt.Errorf("there are too many backups of %s already", day)
++}
++
++// backupName returns the name for the nth backup of a day.
++func (f *File) backupName(day library.Day, n int) string {
++	ext := filepath.Ext(f.path)
++	base := fmt.Sprintf("%s-%s", strings.TrimSuffix(f.path, ext), day)
++	if n == 1 {
++		return base + ext
++	}
++	return fmt.Sprintf("%s-%d%s", base, n, ext)
++}
++
++// createFile writes a new file. It fails if the file exists, and leaves no file
++// behind if it can't write all of it.
++func createFile(name string, data []byte) (err error) {
++	file, err := os.OpenFile(filepath.Clean(name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
++	if err != nil {
++		return err
++	}
++	defer func() {
++		if err = errors.Join(err, file.Close()); err != nil {
++			err = errors.Join(err, os.Remove(name))
++		}
++	}()
++	if _, err := file.Write(data); err != nil {
++		return err
++	}
++	return file.Sync()
++}
+diff --git a/internal/storage/backup_test.go b/internal/storage/backup_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/storage/backup_test.go
+@@ -0,0 +1,47 @@
++package storage
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++)
++
++func TestBackup(t *testing.T) {
++	dir := t.TempDir()
++	f := Open(filepath.Join(dir, "lib.json"), 0)
++	if _, err := f.Backup("2026-01-10"); err == nil {
++		t.Error("backed up a file that does not exist")
++	}
++	for i, want := range []string{"lib-2026-01-10.json", "lib-2026-01-10-2.json", "lib-2026-01-10-3.json"} {
++		content := []byte{byte('a' + i)}
++		if err := os.WriteFile(filepath.Join(dir, "lib.json"), content, 0o600); err != nil {
++			t.Fatal(err)
++		}
++		name, err := f.Backup("2026-01-10")
++		if err != nil || filepath.Base(name) != want {
++			t.Fatalf("got %s, %v, want %s", name, err, want)
++		}
++		if got, err := os.ReadFile(name); err != nil || string(got) != string(content) {
++			t.Errorf("%s contains %q, %v", name, got, err)
++		}
++	}
++}
++
++func TestBackupsOfOneDay(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "lib.json")
++	if err := os.WriteFile(path, []byte("new"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	f := Open(path, 0)
++	for n := 1; n <= 99; n++ {
++		if _, err := f.Backup("2026-01-10"); err != nil {
++			t.Fatalf("backup %d: %v", n, err)
++		}
++	}
++	if name, err := f.Backup("2026-01-10"); err == nil {
++		t.Errorf("backup 100 is %s", name)
++	}
++	if _, err := f.Backup("2026-01-11"); err != nil {
++		t.Error(err)
++	}
++}

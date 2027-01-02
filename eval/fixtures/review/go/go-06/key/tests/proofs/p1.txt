@@ -1,0 +1,19 @@
+package race
+
+import (
+	"slices"
+	"testing"
+	"time"
+)
+
+func TestProofTeamsLeavesTheRulesAlone(t *testing.T) {
+	r := &Race{Results: []Result{{Runner: Runner{Bib: 1, Club: "Hare", Category: "W"}, Splits: []time.Duration{time.Hour}}}}
+	guests := []string{"Police Runners", "ÅRE Visitors"}
+	rules := TeamRules{Scorers: 1, Guests: slices.Clone(guests)}
+	if _, _, err := r.Teams(rules); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(rules.Guests, guests) {
+		t.Errorf("the rules of the caller had the guests %q and now have %q", guests, rules.Guests)
+	}
+}

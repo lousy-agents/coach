@@ -1,0 +1,22 @@
+package sheet
+
+import (
+	"strings"
+	"testing"
+)
+
+// A cell without a number is no count. Refusing the row and leaving the piece
+// out are both fine.
+func TestProofBlankCellIsNoCount(t *testing.T) {
+	for _, in := range []string{"piece,counted\nP001,\n", "piece,counted\nP002,3\nP001,  \n"} {
+		counts, err := Counts(strings.NewReader(in))
+		if err != nil {
+			continue
+		}
+		for _, c := range counts {
+			if c.PieceID == "P001" {
+				t.Errorf("%q: a blank cell became a count of %d", in, c.Copies)
+			}
+		}
+	}
+}

@@ -1,0 +1,28 @@
+diff --git a/internal/output/table.go b/internal/output/table.go
+--- a/internal/output/table.go
++++ b/internal/output/table.go
+@@ -55,16 +55,17 @@ func (t *Table) Print(w io.Writer) error {
+ 
+ // SaveCSV writes the table to a new file. It fails if the file exists, and
+ // leaves no file behind if it can't write all of it.
+-func (t *Table) SaveCSV(name string) (err error) {
++func (t *Table) SaveCSV(name string) error {
+ 	name = filepath.Clean(name)
+ 	file, err := os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+ 	if err != nil {
+ 		return err
+ 	}
+-	defer func() {
+-		if err = errors.Join(err, file.Close()); err != nil {
+-			err = errors.Join(err, os.Remove(name))
+-		}
+-	}()
+-	return csv.NewWriter(file).WriteAll(t.rows)
++	if err := csv.NewWriter(file).WriteAll(t.rows); err != nil {
++		return errors.Join(err, os.Remove(name))
++	}
++	if err := file.Close(); err != nil {
++		return errors.Join(err, os.Remove(name))
++	}
++	return nil
+ }

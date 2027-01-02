@@ -1,0 +1,159 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -7,6 +7,7 @@ on the air.
+     airlog DIR plan DATE HOUR      a plan for an hour, such as 2026-05-04 14
+     airlog DIR record DATE HOUR    the same plan, which then counts as played
+     airlog DIR played FROM TO      how often each song was played on some days
++    airlog DIR spots DATE          how often each sponsor was on the air
+ 
+ DIR is the folder of the station. Its `songs.csv` has the columns id, title,
+ artist and length, with lengths such as `3:45`. What was played is in `log/`, with
+@@ -19,6 +20,10 @@ these rules:
+ - no artist again within the hour before,
+ - nothing that is still playing when the next hour begins.
+ 
++If there is a `spots.csv` with the columns id, title, length, plays, hours, from
++and to, plans have breaks for the sponsors, at the first change of songs after 20
++and after 40 minutes. `plays` is for each day, and `hours` are such as `6-10`.
++
+ An hour can be recorded only once. To plan it again, delete its file in `log/`.
+ 
+ The exit code is 0 on success, 1 on failure and 2 if the command line is wrong.
+diff --git a/internal/console/console.go b/internal/console/console.go
+--- a/internal/console/console.go
++++ b/internal/console/console.go
+@@ -17,7 +17,7 @@ import (
+ // memory is how far back a plan looks for what was played.
+ const memory = 14 * 24 * time.Hour
+ 
+-var errUsage = errors.New("usage: airlog DIR songs|plan|record|played [ARGUMENTS]")
++var errUsage = errors.New("usage: airlog DIR songs|plan|record|played|spots [ARGUMENTS]")
+ 
+ // Main executes a command and returns the exit code.
+ func Main(args []string, out, errOut io.Writer) int {
+@@ -67,6 +67,8 @@ func execute(args []string) (text string, err error) {
+ 		return s.record(rest[0], rest[1])
+ 	case command == "played" && len(rest) == 2:
+ 		return s.played(rest[0], rest[1])
++	case command == "spots" && len(rest) == 1:
++		return s.spots(rest[0])
+ 	}
+ 	return "", fmt.Errorf("unknown command or wrong number of arguments: %s; %w", command, errUsage)
+ }
+@@ -102,7 +104,15 @@ func (s *station) plan(date, clock string) (hour time.Time, plan []rota.Entry, e
+ 	if err != nil {
+ 		return hour, nil, err
+ 	}
+-	return hour, rota.Plan(s.songs, history, hour, time.Hour), nil
++	breaks, err := s.breaks(hour)
++	if err != nil {
++		return hour, nil, err
++	}
++	forMusic := time.Hour
++	for _, b := range breaks {
++		forMusic -= b.Length()
++	}
++	return hour, rota.Weave(hour, rota.Plan(s.songs, history, hour, forMusic), breaks), nil
+ }
+ 
+ func (s *station) record(date, clock string) (string, error) {
+diff --git a/internal/console/console_test.go b/internal/console/console_test.go
+--- a/internal/console/console_test.go
++++ b/internal/console/console_test.go
+@@ -15,9 +15,14 @@ S3,Snow,Larks,10:00
+ S4,Wind,Emil,14:00
+ `
+ 
+-func newStation(t *testing.T) func(args ...string) (code int, out, errOut string) {
++func newStation(t *testing.T, campaigns string) func(args ...string) (code int, out, errOut string) {
+ 	t.Helper()
+ 	dir := t.TempDir()
++	if campaigns != "" {
++		if err := os.WriteFile(filepath.Join(dir, "spots.csv"), []byte(campaigns), 0o600); err != nil {
++			t.Fatal(err)
++		}
++	}
+ 	if err := os.WriteFile(filepath.Join(dir, "songs.csv"), []byte(songs), 0o600); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -29,7 +34,7 @@ func newStation(t *testing.T) func(args ...string) (code int, out, errOut string
+ }
+ 
+ func TestPlanRecordPlayed(t *testing.T) {
+-	airlog := newStation(t)
++	airlog := newStation(t, "")
+ 	first := "14:00:00 20:00  S1       Blue Sky, Larks\n14:20:00 25:30  S2       Rain, Dora\n14:45:30 14:00  S4       Wind, Emil\n"
+ 	for range 2 {
+ 		if code, out, errOut := airlog("plan", "2026-05-04", "14"); code != 0 || out != first {
+@@ -51,7 +56,7 @@ func TestPlanRecordPlayed(t *testing.T) {
+ }
+ 
+ func TestUsage(t *testing.T) {
+-	airlog := newStation(t)
++	airlog := newStation(t, "")
+ 	for _, args := range [][]string{
+ 		nil, {"dance"}, {"plan", "2026-05-04"}, {"plan", "2026-05-04", "24"}, {"plan", "May", "1"}, {"played", "2026-05-04", "x"},
+ 		{"played", "2026-05-04", "2026-05-03"},
+diff --git a/internal/console/spots.go b/internal/console/spots.go
+--- a/internal/console/spots.go
++++ b/internal/console/spots.go
+@@ -7,6 +7,7 @@ import (
+ 	"strings"
+ 	"time"
+ 
++	"example.com/airlog/internal/rota"
+ 	"example.com/airlog/internal/spots"
+ )
+ 
+@@ -42,3 +43,31 @@ func formatSpots(campaigns []spots.Campaign, day time.Time, aired map[string]int
+ 	}
+ 	return b.String()
+ }
++
++func (s *station) breaks(hour time.Time) ([]rota.Break, error) {
++	campaigns, err := s.campaigns()
++	if err != nil {
++		return nil, err
++	}
++	aired, err := s.log.Aired(hour)
++	if err != nil {
++		return nil, err
++	}
++	return spots.Choose(campaigns, hour, aired), nil
++}
++
++func (s *station) spots(date string) (string, error) {
++	day, err := parseDay(date)
++	if err != nil {
++		return "", err
++	}
++	campaigns, err := s.campaigns()
++	if err != nil {
++		return "", err
++	}
++	aired, err := s.log.Aired(day.Add(24*time.Hour - 1))
++	if err != nil {
++		return "", err
++	}
++	return formatSpots(campaigns, day, aired), nil
++}
+diff --git a/internal/console/spots_test.go b/internal/console/spots_test.go
+--- a/internal/console/spots_test.go
++++ b/internal/console/spots_test.go
+@@ -19,3 +19,15 @@ func TestFormatSpots(t *testing.T) {
+ 		t.Errorf("got\n%s", got)
+ 	}
+ }
++
++func TestPlanWithSpots(t *testing.T) {
++	airlog := newStation(t, "id,title,length,plays,hours,from,to\nbakery,Fresh rolls,0:30,2,14-16,2026-05-04,2026-05-04\n")
++	want := "14:00:00 20:00  S1       Blue Sky, Larks\n14:20:00  0:30  ad:bakery Fresh rolls\n" +
++		"14:20:30 25:30  S2       Rain, Dora\n14:46:00 14:00  S4       Wind, Emil\n"
++	if code, out, errOut := airlog("record", "2026-05-04", "14"); code != 0 || out != want {
++		t.Errorf("%d %s\n%s", code, errOut, out)
++	}
++	if code, out, _ := airlog("spots", "2026-05-04"); code != 0 || out != "  1 of  2  bakery   Fresh rolls, 1 missing\n" {
++		t.Errorf("%d\n%s", code, out)
++	}
++}

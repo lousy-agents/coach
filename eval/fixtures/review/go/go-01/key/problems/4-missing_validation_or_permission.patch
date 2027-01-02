@@ -1,0 +1,19 @@
+diff --git a/internal/sheet/counts.go b/internal/sheet/counts.go
+--- a/internal/sheet/counts.go
++++ b/internal/sheet/counts.go
+@@ -69,9 +69,12 @@ func parseCount(piece, counted string) (library.Count, error) {
+ 	if piece == "" {
+ 		return library.Count{}, errors.New("the number of the piece is missing")
+ 	}
+-	n, err := strconv.Atoi(counted)
+-	if err != nil || n < 0 || n > library.MaxCopies {
+-		return library.Count{}, fmt.Errorf("%q is not a number of copies", counted)
++	n := 0
++	if counted != "" {
++		var err error
++		if n, err = strconv.Atoi(counted); err != nil || n < 0 || n > library.MaxCopies {
++			return library.Count{}, fmt.Errorf("%q is not a number of copies", counted)
++		}
+ 	}
+ 	return library.Count{PieceID: piece, Copies: n}, nil
+ }

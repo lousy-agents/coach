@@ -1,0 +1,132 @@
+diff --git a/test/fields/fields_test.go b/test/fields/fields_test.go
+--- a/test/fields/fields_test.go
++++ b/test/fields/fields_test.go
+@@ -209,6 +209,10 @@ func TestFieldNames(t *testing.T) {
+ 					require.NoError(t, err)
+ 					require.Equal(t, want, out)
+ 				}
++
++				in, err := expr.Eval(fmt.Sprintf("%q in s", name), env)
++				require.NoError(t, err)
++				require.Equal(t, want != nil, in)
+ 			})
+ 		}
+ 	}
+@@ -277,8 +281,22 @@ func checkName(t *testing.T, value any, name string) {
+ 		require.Equal(t, typedOut, out)
+ 	}
+ 
++	// "in" asks whether the field exists, typed or untyped.
++	for _, code := range []string{quoted + " in s"} {
++		out, err := expr.Eval(code, env)
++		require.NoError(t, err)
++		require.Equal(t, exists, out, code)
++
++		out, err = evalTyped(code, env)
++		require.NoError(t, err)
++		require.Equal(t, exists, out, code)
++	}
++	out, err := expr.Eval(quoted+" in $env", value)
++	require.NoError(t, err)
++	require.Equal(t, exists, out)
++
+ 	// get() returns the field, or nil if it can't be read.
+-	out, err := expr.Eval("get(s, "+quoted+")", env)
++	out, err = expr.Eval("get(s, "+quoted+")", env)
+ 	require.NoError(t, err)
+ 	if typedErr == nil && exists {
+ 		require.Equal(t, typedOut, out)
+diff --git a/test/issues/990/issue_test.go b/test/issues/990/issue_test.go
+--- a/test/issues/990/issue_test.go
++++ b/test/issues/990/issue_test.go
+@@ -23,6 +23,7 @@ func TestInRespectsExprTags(t *testing.T) {
+ 		want bool
+ 	}{
+ 		{`"bar" in foo`, true},
++		{`"Inner" in foo`, false},
+ 		{`"Plain" in foo`, true},
+ 		{`"Hidden" in foo`, false},
+ 		{`"missing" in foo`, false},
+diff --git a/vm/runtime/runtime.go b/vm/runtime/runtime.go
+--- a/vm/runtime/runtime.go
++++ b/vm/runtime/runtime.go
+@@ -219,26 +219,18 @@ func fieldByIndex(v reflect.Value, field *Field) reflect.Value {
+ 	return v
+ }
+ 
+-func findStructField(v reflect.Value, fieldName string) (reflect.Value, reflect.StructField, bool) {
+-	t := v.Type()
+-	field, ok := t.FieldByNameFunc(func(name string) bool {
+-		sf, _ := t.FieldByName(name)
+-		switch sf.Tag.Get("expr") {
+-		case "-":
+-			return false
+-		case fieldName:
+-			return true
+-		default:
+-			return name == fieldName
+-		}
+-	})
+-	if ok && field.IsExported() {
+-		value := v.FieldByIndex(field.Index)
+-		if value.IsValid() {
+-			return value, field, true
+-		}
++// ownField reads the field of struct v that has the given expr name. It reports
++// false if there is none, or if it is behind a nil embedded pointer.
++func ownField(v reflect.Value, name string) (any, bool) {
++	index, ok := structFieldIndex(v.Type(), name)
++	if !ok {
++		return nil, false
++	}
++	value, ok := readField(v, index)
++	if !ok {
++		return nil, false
+ 	}
+-	return reflect.Value{}, reflect.StructField{}, false
++	return value.Interface(), true
+ }
+ 
+ // FetchFromEmbeddedInterfaces looks up fieldName on the concrete types held by
+@@ -257,12 +249,12 @@ func FetchFromEmbeddedInterfaces(v reflect.Value, fieldName string) (any, bool)
+ 			continue
+ 		}
+ 		// Embedded interfaces need an explicit field lookup on the concrete
+-		// value. Embedded structs are already covered by Go's standard field
+-		// promotion, so we only recurse into them to find further embedded
++		// value. Embedded structs are already covered by structFieldIndex,
++		// so we only recurse into them to find further embedded
+ 		// interfaces.
+ 		if deref.Type(f.Type).Kind() == reflect.Interface {
+-			if value, _, ok := findStructField(fv, fieldName); ok {
+-				return value.Interface(), true
++			if value, ok := ownField(fv, fieldName); ok {
++				return value, true
+ 			}
+ 		}
+ 		if result, found := FetchFromEmbeddedInterfaces(fv, fieldName); found {
+@@ -371,7 +363,12 @@ func In(needle any, array any) bool {
+ 		if !n.IsValid() || n.Kind() != reflect.String {
+ 			panic(fmt.Sprintf("cannot use %T as field name of %T", needle, array))
+ 		}
+-		_, ok := StructField(v, n.String())
++		// Like "in" on a map, this asks whether the field exists, so it
++		// doesn't read the field (which may be behind a nil pointer).
++		if _, ok := structFieldIndex(v.Type(), n.String()); ok {
++			return true
++		}
++		_, ok := FetchFromEmbeddedInterfaces(v, n.String())
+ 		return ok
+ 
+ 	case reflect.Ptr:
+diff --git a/vm/runtime/runtime_test.go b/vm/runtime/runtime_test.go
+--- a/vm/runtime/runtime_test.go
++++ b/vm/runtime/runtime_test.go
+@@ -181,6 +181,7 @@ func TestStructField_nilEmbeddedPointer(t *testing.T) {
+ 	require.True(t, In("Deep", nilEmbeddedOuter{&nilEmbeddedInner{Deep: 1}}))
+ 	require.Equal(t, 1, Fetch(nilEmbeddedOuter{&nilEmbeddedInner{Deep: 1}}, "Deep"))
+ 
++	require.True(t, In("Deep", nilEmbeddedOuter{}))
+ 	func() {
+ 		defer func() {
+ 			require.Equal(t, "cannot fetch Deep from runtime.nilEmbeddedOuter", recover())

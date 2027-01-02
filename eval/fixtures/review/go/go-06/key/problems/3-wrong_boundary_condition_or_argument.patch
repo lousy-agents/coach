@@ -1,0 +1,50 @@
+diff --git a/internal/race/team.go b/internal/race/team.go
+--- a/internal/race/team.go
++++ b/internal/race/team.go
+@@ -113,18 +113,35 @@ func groupByClub(finishers []Placed, rules TeamRules) map[string][]Placed {
+ // pickScorers returns the fastest members that make a team, and what is missing.
+ // There must be at least one member, and they must be in order.
+ func pickScorers(members []Placed, rules TeamRules) ([]Placed, Shortage) {
+-	var scorers []Placed
+-	missing := Shortage{Club: members[0].Runner.Club, Women: rules.Women, Runners: rules.Scorers - rules.Women}
+-	for _, m := range members {
+-		switch {
+-		case missing.Women > 0 && strings.HasPrefix(m.Runner.Category, "W"):
+-			missing.Women--
+-		case missing.Runners > 0:
+-			missing.Runners--
+-		default:
+-			continue
++	var women, men []int // positions in members
++	for i, m := range members {
++		if strings.HasPrefix(m.Runner.Category, "W") {
++			women = append(women, i)
++		} else {
++			men = append(men, i)
++		}
++	}
++	missing := Shortage{
++		Club:    members[0].Runner.Club,
++		Women:   max(rules.Women-len(women), 0),
++		Runners: max(rules.Scorers-rules.Women-len(men)-max(len(women)-rules.Women, 0), 0),
++	}
++	if missing.Women+missing.Runners > 0 {
++		return nil, missing
++	}
++	scorers := slices.Clone(members[:rules.Scorers])
++	isBehind := func(i int) bool { return i >= rules.Scorers }
++	if first := slices.IndexFunc(women, isBehind); first >= 0 && first < rules.Women {
++		// The next women take the places of the slowest men.
++		if end := slices.IndexFunc(men, isBehind); end >= 0 {
++			men = men[:end]
++		}
++		for _, i := range men[len(men)-(rules.Women-first):] {
++			scorers = slices.Delete(scorers, i, i+1)
++		}
++		for _, i := range women[first:rules.Women] {
++			scorers = append(scorers, members[i])
+ 		}
+-		scorers = append(scorers, m)
+ 	}
+ 	return scorers, missing
+ }

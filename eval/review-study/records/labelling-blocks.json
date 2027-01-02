@@ -1,0 +1,195 @@
+{
+  "schema_version": "1",
+  "run_id": "review-20270101-223402",
+  "phase": "labelling",
+  "records_sha256": "29f1c2c931796ae1e6fbe23f8f48d98637982a031ad1815ccd915dc806086b41",
+  "files": [
+    {
+      "name": "1.1.json",
+      "sha256": "7c711cf93d671fd545bde4afb2c31f9dc075c7369b0b8d552bba20db75c3e363"
+    },
+    {
+      "name": "1.2.json",
+      "sha256": "10225ed7908642f4f56e3f590795043669c6662049bdfa16354928f241d0e0d0"
+    },
+    {
+      "name": "1.3.json",
+      "sha256": "a8197189ae731d121ef819a9233aaad99d68e12868c2727e4defd871740a367e"
+    },
+    {
+      "name": "1.4.json",
+      "sha256": "7f722e815e8a3e4c68cd913cb9a39eb220201b73fa20d36e5bb6022fe26c3d29"
+    },
+    {
+      "name": "1.5.json",
+      "sha256": "1dcf3a9a0d1b62d658b48b3c7cf12f01b68affcbcc6cdcc1a1715c9dcf8729b9"
+    },
+    {
+      "name": "2.1.json",
+      "sha256": "6d2d251ecc7fca98361957f9745e01658d875461f4a96d9db4e3e317419f8c86"
+    },
+    {
+      "name": "2.2.json",
+      "sha256": "fbcf363a6382dd0f3b3f162115b875e546d12de6232c04a6b14745f1dfbb6a5e"
+    },
+    {
+      "name": "2.3.json",
+      "sha256": "db63511ac5eb1f23eec0d277f4802c6b140c7977dea9d5f4a691579959f2dd7b"
+    },
+    {
+      "name": "2.4.json",
+      "sha256": "379e04a13483a99c7e44be0d70ce8abdedcaa687d603362e0bac165526e21769"
+    },
+    {
+      "name": "2.5.json",
+      "sha256": "af1812b2b5ffbe85701b609845e731994892690c3c061f129429c21eccca7bb4"
+    },
+    {
+      "name": "sample.json",
+      "sha256": "2ac5e977f3e1a4e3114052fb31024cdddada95545865edfd81353337c5cdc04e"
+    }
+  ],
+  "held_back": {},
+  "blocks": [
+    {
+      "block_id": "1.1",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:02:57.643365Z",
+          "ended_at": "2027-01-02T00:03:03.429456Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 23105
+        }
+      ]
+    },
+    {
+      "block_id": "1.2",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:02:57.64862Z",
+          "ended_at": "2027-01-02T00:03:02.877487Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 23974
+        }
+      ]
+    },
+    {
+      "block_id": "1.3",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:05.999458Z",
+          "ended_at": "2027-01-02T00:03:12.511384Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 22883
+        }
+      ]
+    },
+    {
+      "block_id": "1.4",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:09.258746Z",
+          "ended_at": "2027-01-02T00:03:12.385523Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 21974
+        }
+      ]
+    },
+    {
+      "block_id": "1.5",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:15.507895Z",
+          "ended_at": "2027-01-02T00:03:19.709342Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 26143
+        }
+      ]
+    },
+    {
+      "block_id": "2.1",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:18.742111Z",
+          "ended_at": "2027-01-02T00:03:23.337782Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 23079
+        }
+      ]
+    },
+    {
+      "block_id": "2.2",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:23.051076Z",
+          "ended_at": "2027-01-02T00:03:28.533771Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 24020
+        }
+      ]
+    },
+    {
+      "block_id": "2.3",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:26.485247Z",
+          "ended_at": "2027-01-02T00:03:34.926998Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 23087
+        }
+      ]
+    },
+    {
+      "block_id": "2.4",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:31.884377Z",
+          "ended_at": "2027-01-02T00:03:35.104869Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 21974
+        }
+      ]
+    },
+    {
+      "block_id": "2.5",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:38.099762Z",
+          "ended_at": "2027-01-02T00:03:42.887013Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 26164
+        }
+      ]
+    }
+  ]
+}

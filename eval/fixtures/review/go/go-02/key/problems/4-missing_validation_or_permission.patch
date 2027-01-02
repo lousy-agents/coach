@@ -1,0 +1,13 @@
+diff --git a/internal/almanac/parse.go b/internal/almanac/parse.go
+--- a/internal/almanac/parse.go
++++ b/internal/almanac/parse.go
+@@ -48,6 +48,9 @@ func parseHeader(h *Harbour, line string) error {
+ 		return fmt.Errorf("unknown line %q", line)
+ 	}
+ 	value = strings.TrimSpace(value)
++	if value == "" {
++		return nil
++	}
+ 	switch strings.ToLower(strings.TrimSpace(key)) {
+ 	case "name":
+ 		h.Name = value

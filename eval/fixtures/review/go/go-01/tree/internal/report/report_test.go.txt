@@ -1,0 +1,23 @@
+package report
+
+import (
+	"testing"
+
+	"example.com/choirlib/internal/library"
+)
+
+func TestPieces(t *testing.T) {
+	lib := &library.Library{
+		Pieces: []library.Piece{{ID: "P001", Title: "Høst", Composer: "Grieg", Copies: 9}},
+		Loans:  []library.Loan{{PieceID: "P001", Singer: "Ada", Copies: 2, Due: "2026-01-01"}},
+	}
+	want := "No    Composer  Title  Shelf  Copies\n" +
+		"P001  Grieg     Høst   7      9\n"
+	if got := Pieces(lib, lib.Pieces); got != want {
+		t.Errorf("got\n%s", got)
+	}
+	want = "Due         Singer  No    Title  Copies\n2026-01-01  Ada     P001  Høst   2\n"
+	if got := Loans(lib, lib.Loans); got != want {
+		t.Errorf("got\n%s", got)
+	}
+}

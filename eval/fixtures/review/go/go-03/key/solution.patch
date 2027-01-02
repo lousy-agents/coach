@@ -1,0 +1,150 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -6,8 +6,15 @@ file for each visit to a site; birdcount reads a folder with all of them.
+     birdcount species [-site SITE] DIR   species with their highest counts
+     birdcount sites DIR                  sites with their visits
+     birdcount export DIR FILE            all counts as CSV
++    birdcount compare [-least N] [-csv FILE] DIR WINTER WINTER
++                                         how species did between two winters
+ 
+-`export` never replaces a file that exists.
++A winter is written as `2025/26` and lasts from October to March. `compare` uses
++only sites that were visited in both winters. A change of a quarter or more is
++an increase or a decline, but species with fewer than 10 birds (or `-least`) in
++both winters get no verdict. `-csv` also saves the table.
++
++`export` never replaces a file that exists, and neither does `-csv`.
+ 
+ A list is a file that ends in `.txt`, at any depth below DIR:
+ 
+diff --git a/cmd/birdcount/compare.go b/cmd/birdcount/compare.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/birdcount/compare.go
+@@ -0,0 +1,72 @@
++package main
++
++import (
++	"context"
++	"errors"
++	"flag"
++	"fmt"
++	"io"
++	"strings"
++
++	"example.com/birdcount/internal/checklist"
++	"example.com/birdcount/internal/output"
++	"example.com/birdcount/internal/tally"
++)
++
++func compare(ctx context.Context, args []string, out io.Writer) error {
++	flags := flag.NewFlagSet("compare", flag.ContinueOnError)
++	least := flags.Int("least", 10, "birds that a species needs in one of the winters for a verdict")
++	file := flags.String("csv", "", "also save the table as CSV")
++	if err := parseArgs(flags, args, 3); err != nil {
++		return err
++	}
++	older, newer, err := parseWinters(flags.Arg(1), flags.Arg(2))
++	if err != nil {
++		return fmt.Errorf("compare: %w; %w", err, errUsage)
++	}
++	before, after := tally.New(), tally.New()
++	err = scan(ctx, flags.Arg(0), func(l checklist.List) error {
++		switch {
++		case older.Contains(l.Date):
++			before.Add(l)
++		case newer.Contains(l.Date):
++			after.Add(l)
++		}
++		return nil
++	})
++	if err != nil {
++		return err
++	}
++	c := tally.Compare(before, after, *least)
++	if c.Sites == 0 {
++		return fmt.Errorf("no site was visited in both %s and %s", older, newer)
++	}
++	table := output.Trends(older.String(), newer.String(), c.Trends)
++	if *file != "" {
++		if err := table.SaveCSV(*file); err != nil {
++			return fmt.Errorf("compare: %w", err)
++		}
++	}
++	if err := table.Print(out); err != nil {
++		return err
++	}
++	text := fmt.Sprintf("%s\nsites visited in both winters: %d\n", output.Summary(c.Trends), c.Sites)
++	if len(c.LeftOut) > 0 {
++		text += "left out: " + strings.Join(c.LeftOut, ", ") + "\n"
++	}
++	_, err = io.WriteString(out, text)
++	return err
++}
++
++func parseWinters(first, second string) (older, newer checklist.Season, err error) {
++	if older, err = checklist.ParseSeason(first); err != nil {
++		return older, newer, err
++	}
++	if newer, err = checklist.ParseSeason(second); err != nil {
++		return older, newer, err
++	}
++	if !older.Before(newer) {
++		return older, newer, errors.New("the earlier winter comes first")
++	}
++	return older, newer, nil
++}
+diff --git a/cmd/birdcount/compare_test.go b/cmd/birdcount/compare_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/birdcount/compare_test.go
+@@ -0,0 +1,27 @@
++package main
++
++import (
++	"bytes"
++	"errors"
++	"testing"
++)
++
++func TestCompare(t *testing.T) {
++	dir := folder(t, map[string]string{
++		"a.txt": "site: Weir\ndate: 2024-10-05\nMallard 12\n",
++		"b.txt": "site: Weir\ndate: 2025-12-06\nMallard 3\n",
++		"c.txt": "site: Weir\ndate: 2025-07-06\nMallard 300\n",
++	})
++	var out bytes.Buffer
++	if err := run(t.Context(), []string{"compare", dir, "2024/25", "2025/26"}, &out); err != nil {
++		t.Fatal(err)
++	}
++	want := "Species  2024/25  2025/26  Change  Trend\nMallard  12       3        -75%    decline\n" +
++		"1 species: 1 decline\nsites visited in both winters: 1\n"
++	if out.String() != want {
++		t.Errorf("got\n%s", out.String())
++	}
++	if err := run(t.Context(), []string{"compare", dir, "2025/26", "2024/25"}, &out); !errors.Is(err, errUsage) {
++		t.Errorf("got %v", err)
++	}
++}
+diff --git a/cmd/birdcount/main.go b/cmd/birdcount/main.go
+--- a/cmd/birdcount/main.go
++++ b/cmd/birdcount/main.go
+@@ -14,7 +14,7 @@ import (
+ 	"example.com/birdcount/internal/checklist"
+ )
+ 
+-var errUsage = errors.New("usage: birdcount species|sites|export [OPTIONS] DIR [FILE]")
++var errUsage = errors.New("usage: birdcount species|sites|export|compare [OPTIONS] DIR [ARGUMENTS]")
+ 
+ func main() {
+ 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+@@ -41,6 +41,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
+ 		return listSites(ctx, args[1:], out)
+ 	case "export":
+ 		return export(ctx, args[1:])
++	case "compare":
++		return compare(ctx, args[1:], out)
+ 	}
+ 	return fmt.Errorf("unknown command %q; %w", args[0], errUsage)
+ }

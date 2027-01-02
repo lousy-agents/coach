@@ -1,0 +1,134 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -22,6 +22,12 @@ Every request needs the header `Authorization: Bearer TOKEN`.
+ | `POST /appointments` with `{"doctor", "start"}` | 201 and the new appointment; the desk adds `"patient"` |
+ | `GET /appointments` | the appointments of the patient or doctor, or all for the desk |
+ | `DELETE /appointments/ID` | 204; patients can cancel up to 24 hours before |
++| `POST /waiting` with `{"doctor", "from", "to"}` | 201 and a place on the waiting list; the desk adds `"patient"` |
++| `GET /waiting` | the places of the patient, for the doctor, or all for the desk |
++| `DELETE /waiting/ID` | 204; patients and the desk can give up a place |
++
++If an appointment is cancelled at least 24 hours before, the first on the waiting
++list who has time gets it, marked with `"from_waiting_list": true`.
+ 
+ Times are written as `2026-05-04T09:30:00+02:00`. Errors are answered with a
+ fitting status and `{"error": "..."}`. Nobody learns about the appointments of
+diff --git a/cmd/clinicd/waiting_test.go b/cmd/clinicd/waiting_test.go
+--- a/cmd/clinicd/waiting_test.go
++++ b/cmd/clinicd/waiting_test.go
+@@ -73,3 +73,21 @@ func TestJoinErrors(t *testing.T) {
+ 		t.Errorf("sixth wish: %v", err)
+ 	}
+ }
++
++func TestGapGoesToTheFirstWithTime(t *testing.T) {
++	c := newClinic(t, at(0, 0).AddDate(0, 0, -3))
++	gap := book(t, c, ada, at(9, 0))
++	join(t, c, ada, wish("2026-05-04", "2026-05-04"))
++	join(t, c, ben, wish("2026-05-05", "2026-05-11"))
++	late := join(t, c, practice.Person{Name: "eve", Role: practice.Patient}, wish("2026-05-01", "2026-05-04"))
++	if err := c.Cancel(ada, gap.ID); err != nil {
++		t.Fatal(err)
++	}
++	all, err := c.AppointmentsOf(desk)
++	if err != nil || len(all) != 1 || all[0].Patient != late.Patient || !all[0].FromWaitingList {
++		t.Errorf("got %+v, %v", all, err)
++	}
++	if left, err := c.WaitingList(desk); err != nil || len(left) != 2 {
++		t.Errorf("still waiting: %+v, %v", left, err)
++	}
++}
+diff --git a/internal/practice/clinic.go b/internal/practice/clinic.go
+--- a/internal/practice/clinic.go
++++ b/internal/practice/clinic.go
+@@ -184,7 +184,7 @@ func maySee(who Person, patient, doctor string) bool {
+ 	return who.Role == Desk || who.Role == Patient && patient == who.Name || who.Role == Medic && doctor == who.Name
+ }
+ 
+-// Cancel removes an appointment.
++// Cancel removes an appointment and offers its time to the waiting list.
+ func (c *Clinic) Cancel(who Person, id int) error {
+ 	return c.store.Update(func(w Writer) error {
+ 		found := w.Appointments(func(a Appointment) bool { return a.ID == id && maySee(who, a.Patient, a.Doctor) })
+@@ -195,6 +195,7 @@ func (c *Clinic) Cancel(who Person, id int) error {
+ 			return fmt.Errorf("%w: it is too late to cancel, please call the front desk", ErrConflict)
+ 		}
+ 		w.RemoveAppointment(id)
++		c.fillGap(w, found[0])
+ 		return nil
+ 	})
+ }
+diff --git a/internal/web/waiting.go b/internal/web/waiting.go
+--- a/internal/web/waiting.go
++++ b/internal/web/waiting.go
+@@ -2,6 +2,7 @@ package web
+ 
+ import (
+ 	"net/http"
++	"strconv"
+ 
+ 	"example.com/clinicd/internal/practice"
+ )
+@@ -18,3 +19,16 @@ func (s *server) joinWaitingList(r *http.Request, who practice.Person) (int, any
+ 	})
+ 	return http.StatusCreated, made, err
+ }
++
++func (s *server) waitingList(_ *http.Request, who practice.Person) (int, any, error) {
++	places, err := s.clinic.WaitingList(who)
++	return http.StatusOK, places, err
++}
++
++func (s *server) leaveWaitingList(r *http.Request, who practice.Person) (int, any, error) {
++	id, err := strconv.Atoi(r.PathValue("id"))
++	if err != nil {
++		return 0, nil, practice.ErrNotFound
++	}
++	return http.StatusNoContent, nil, s.clinic.Leave(who, id)
++}
+diff --git a/internal/web/waiting_test.go b/internal/web/waiting_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/web/waiting_test.go
+@@ -0,0 +1,27 @@
++package web
++
++import "testing"
++
++func TestWaitingListOverHTTP(t *testing.T) {
++	call := newCall(t)
++	made := `{"id":2,"patient":"ben","doctor":"lee","from":"2026-05-01","to":"2026-05-08"`
++	for _, step := range []struct {
++		token, method, path, body string
++		status                    int
++		answer                    string
++	}{
++		{"token-ada", "POST", "/appointments", `{"doctor":"lee","start":"2026-05-04T09:30:00Z"}`, 201,
++			`{"id":1,"patient":"ada","doctor":"lee","start":"2026-05-04T09:30:00Z"}`},
++		{"token-ben", "POST", "/waiting", `{"doctor":"lee","from":"2026-05-01","to":"2026-05-08"}`, 201, made + "}"},
++		{"token-ben", "GET", "/waiting", "", 200, "[" + made + `,"position":1}]`},
++		{"token-ada", "DELETE", "/waiting/2", "", 404, `{"error":"not found: wish 2"}`},
++		{"token-ada", "DELETE", "/appointments/1", "", 204, ""},
++		{"token-ben", "GET", "/waiting", "", 200, "[]"},
++		{"token-ben", "GET", "/appointments", "", 200,
++			`[{"id":3,"patient":"ben","doctor":"lee","start":"2026-05-04T09:30:00Z","from_waiting_list":true}]`},
++	} {
++		if status, answer := call(step.token, step.method, step.path, step.body); status != step.status || answer != step.answer {
++			t.Errorf("%s %s: %d %s", step.method, step.path, status, answer)
++		}
++	}
++}
+diff --git a/internal/web/web.go b/internal/web/web.go
+--- a/internal/web/web.go
++++ b/internal/web/web.go
+@@ -30,6 +30,9 @@ func Handler(clinic *practice.Clinic, people map[string]practice.Person) http.Ha
+ 	mux.HandleFunc("GET /appointments", s.signedIn(s.listAppointments))
+ 	mux.HandleFunc("POST /appointments", s.signedIn(s.book))
+ 	mux.HandleFunc("DELETE /appointments/{id}", s.signedIn(s.cancel))
++	mux.HandleFunc("GET /waiting", s.signedIn(s.waitingList))
++	mux.HandleFunc("POST /waiting", s.signedIn(s.joinWaitingList))
++	mux.HandleFunc("DELETE /waiting/{id}", s.signedIn(s.leaveWaitingList))
+ 	return mux
+ }
+ 

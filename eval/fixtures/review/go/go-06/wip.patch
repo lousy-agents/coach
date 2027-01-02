@@ -1,0 +1,403 @@
+diff --git a/internal/race/team.go b/internal/race/team.go
+new file mode 100644
+--- /dev/null
++++ b/internal/race/team.go
+@@ -0,0 +1,143 @@
++package race
++
++import (
++	"cmp"
++	"errors"
++	"fmt"
++	"maps"
++	"slices"
++	"strconv"
++	"strings"
++	"time"
++)
++
++// TeamRules says how the clubs compete.
++type TeamRules struct {
++	Scorers int      // runners whose times count
++	Women   int      // how many of them must be women
++	Age     int      // the youngest age group that counts, or 0 for everybody
++	Guests  []string // clubs that run out of competition
++}
++
++// Check reports rules that no team can follow.
++func (t TeamRules) Check() error {
++	if t.Scorers < 1 {
++		return errors.New("a team needs at least one scorer")
++	}
++	if t.Women < 0 || t.Women > t.Scorers {
++		return fmt.Errorf("%d of %d scorers cannot be women", t.Women, t.Scorers)
++	}
++	return nil
++}
++
++// allows tells whether a runner can score.
++func (t TeamRules) allows(r Runner) bool {
++	if r.Club == "" || r.ageGroup() < t.Age {
++		return false
++	}
++	return !slices.ContainsFunc(t.Guests, func(guest string) bool {
++		return strings.EqualFold(guest, r.Club)
++	})
++}
++
++// ageGroup returns 45 for the category W45, and 0 for W.
++func (r Runner) ageGroup() int {
++	if len(r.Category) < 2 {
++		return 0
++	}
++	age, err := strconv.Atoi(r.Category[1:])
++	if err != nil {
++		return 0
++	}
++	return age
++}
++
++// Team is the scorers of a club, the fastest first.
++type Team struct {
++	Club    string
++	Place   int
++	Total   time.Duration
++	Scorers []Placed
++}
++
++// last returns the time of the slowest scorer.
++func (t Team) last() time.Duration {
++	return t.Scorers[len(t.Scorers)-1].Time()
++}
++
++// Shortage is what a club lacks for a team.
++type Shortage struct {
++	Club           string
++	Women, Runners int // women, and others of either sex
++}
++
++// Teams returns the teams in order, and the clubs whose finishers are not
++// enough for a team. Of teams with the same total, the one whose last scorer
++// came first is better; if that is also the same, they share a place.
++func (r *Race) Teams(rules TeamRules) (teams []Team, short []Shortage, err error) {
++	if err := rules.Check(); err != nil {
++		return nil, nil, err
++	}
++	clubs := groupByClub(r.Finishers(func(Runner) bool { return true }), rules)
++	for _, key := range slices.Sorted(maps.Keys(clubs)) {
++		members := clubs[key]
++		scorers, missing := pickScorers(members, rules)
++		if missing.Women+missing.Runners > 0 {
++			short = append(short, missing)
++			continue
++		}
++		team := Team{Club: members[0].Runner.Club, Scorers: scorers}
++		for _, s := range scorers {
++			team.Total += s.Time()
++		}
++		teams = append(teams, team)
++	}
++	placeTeams(teams)
++	return teams, short, nil
++}
++
++// groupByClub returns the finishers of each club who can score, in their order.
++// Clubs are found by their names in lower case.
++func groupByClub(finishers []Placed, rules TeamRules) map[string][]Placed {
++	clubs := map[string][]Placed{}
++	for _, f := range finishers {
++		if !rules.allows(f.Runner) {
++			continue
++		}
++		key := strings.ToLower(f.Runner.Club)
++		clubs[key] = append(clubs[key], f)
++	}
++	return clubs
++}
++
++// pickScorers returns the fastest members that make a team, and what is missing.
++// There must be at least one member, and they must be in order.
++func pickScorers(members []Placed, rules TeamRules) ([]Placed, Shortage) {
++	var scorers []Placed
++	missing := Shortage{Club: members[0].Runner.Club, Women: rules.Women, Runners: rules.Scorers - rules.Women}
++	for _, m := range members {
++		switch {
++		case missing.Women > 0 && strings.HasPrefix(m.Runner.Category, "W"):
++			missing.Women--
++		case missing.Runners > 0:
++			missing.Runners--
++		default:
++			continue
++		}
++		scorers = append(scorers, m)
++	}
++	return scorers, missing
++}
++
++func placeTeams(teams []Team) {
++	compare := func(a, b Team) int {
++		return cmp.Or(cmp.Compare(a.Total, b.Total), cmp.Compare(a.last(), b.last()))
++	}
++	slices.SortStableFunc(teams, compare)
++	for i := range teams {
++		teams[i].Place = i + 1
++		if i > 0 && compare(teams[i], teams[i-1]) == 0 {
++			teams[i].Place = teams[i-1].Place
++		}
++	}
++}
+diff --git a/internal/race/team_test.go b/internal/race/team_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/race/team_test.go
+@@ -0,0 +1,68 @@
++package race
++
++import (
++	"slices"
++	"testing"
++	"time"
++)
++
++// newRace has a runner for each time in minutes, with bibs from 1.
++func newRace(runners []Runner, minutes []int) *Race {
++	r := &Race{}
++	for i, runner := range runners {
++		runner.Bib = i + 1
++		r.Results = append(r.Results, Result{Runner: runner, Splits: []time.Duration{time.Duration(minutes[i]) * time.Minute}})
++	}
++	return r
++}
++
++func bibs(team Team) []int {
++	var all []int
++	for _, s := range team.Scorers {
++		all = append(all, s.Runner.Bib)
++	}
++	return all
++}
++
++func TestTeams(t *testing.T) {
++	man := func(club string) Runner { return Runner{Club: club, Category: "M40"} }
++	woman := func(club string) Runner { return Runner{Club: club, Category: "W"} }
++	r := newRace(
++		[]Runner{man("Hare"), man("hare"), man("Hare"), woman("Hare"), man("Tortoise"), woman("Tortoise"), man("Snail"), man("Snail"), man("Guest"), woman("Guest"), man("")},
++		[]int{30, 31, 32, 50, 39, 41, 20, 20, 10, 10, 5},
++	)
++	teams, short, err := r.Teams(TeamRules{Scorers: 2, Women: 1, Guests: []string{"GUEST"}})
++	if err != nil || len(teams) != 2 || !slices.Equal(short, []Shortage{{Club: "Snail", Women: 1}}) {
++		t.Fatalf("got %+v, %+v, %v", teams, short, err)
++	}
++	if first := teams[0]; first.Club != "Tortoise" || first.Total != 80*time.Minute || first.Place != 1 {
++		t.Errorf("with the same total, the last scorer counts: %+v", teams)
++	}
++	if second := teams[1]; second.Place != 2 || !slices.Equal(bibs(second), []int{1, 4}) {
++		t.Errorf("got %+v", second)
++	}
++}
++
++func TestTeamsShareAPlace(t *testing.T) {
++	r := newRace([]Runner{{Club: "B"}, {Club: "A"}, {Club: "C"}}, []int{30, 30, 31})
++	teams, _, err := r.Teams(TeamRules{Scorers: 1})
++	if err != nil || len(teams) != 3 || teams[0].Club != "A" || teams[1].Place != 1 || teams[2].Place != 3 {
++		t.Errorf("got %+v, %v", teams, err)
++	}
++}
++
++func TestTeamsOfAnAgeGroup(t *testing.T) {
++	r := newRace([]Runner{{Club: "A", Category: "W"}, {Club: "A", Category: "M45"}, {Club: "B", Category: "M35"}}, []int{30, 40, 20})
++	teams, short, err := r.Teams(TeamRules{Scorers: 1, Age: 40})
++	if err != nil || len(teams) != 1 || teams[0].Total != 40*time.Minute || len(short) != 0 {
++		t.Errorf("got %+v, %+v, %v", teams, short, err)
++	}
++}
++
++func TestCheck(t *testing.T) {
++	for _, bad := range []TeamRules{{}, {Scorers: 2, Women: 3}, {Scorers: 2, Women: -1}} {
++		if bad.Check() == nil {
++			t.Errorf("%+v accepted", bad)
++		}
++	}
++}
+diff --git a/internal/sheet/teams.go b/internal/sheet/teams.go
+new file mode 100644
+--- /dev/null
++++ b/internal/sheet/teams.go
+@@ -0,0 +1,43 @@
++package sheet
++
++import (
++	"fmt"
++	"strings"
++
++	"example.com/racebook/internal/race"
++)
++
++// Teams lists teams with place, club, total time and scorers.
++func Teams(teams []race.Team) string {
++	club := width(len(teams), func(i int) string { return teams[i].Club })
++	var b strings.Builder
++	for _, team := range teams {
++		fmt.Fprintf(&b, "%3d  %-*s  %8s  %s\n", team.Place, club, team.Club, clock(team.Total), scorers(team))
++	}
++	return b.String()
++}
++
++// Shortages lists the clubs without a team and what they lack.
++func Shortages(all []race.Shortage) string {
++	var b strings.Builder
++	for _, s := range all {
++		var parts []string
++		if s.Women > 0 {
++			parts = append(parts, fmt.Sprintf("women: %d", s.Women))
++		}
++		if s.Runners > 0 {
++			parts = append(parts, fmt.Sprintf("runners: %d", s.Runners))
++		}
++		fmt.Fprintf(&b, "no team: %s, missing %s\n", s.Club, strings.Join(parts, ", "))
++	}
++	return b.String()
++}
++
++// scorers names the runners of a team with their places in the race.
++func scorers(team race.Team) string {
++	names := make([]string, 0, len(team.Scorers))
++	for _, s := range team.Scorers {
++		names = append(names, fmt.Sprintf("%s (%d)", s.Runner.Name, s.Place))
++	}
++	return strings.Join(names, ", ")
++}
+diff --git a/internal/sheet/teams_test.go b/internal/sheet/teams_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/sheet/teams_test.go
+@@ -0,0 +1,28 @@
++package sheet
++
++import (
++	"testing"
++	"time"
++
++	"example.com/racebook/internal/race"
++)
++
++func TestTeams(t *testing.T) {
++	ada := race.Placed{Result: race.Result{Runner: race.Runner{Name: "Ada"}}, Place: 3}
++	eve := race.Placed{Result: race.Result{Runner: race.Runner{Name: "Eve"}}, Place: 12}
++	got := Teams([]race.Team{
++		{Club: "Harriers", Place: 1, Total: 2 * time.Hour, Scorers: []race.Placed{ada, eve}},
++		{Club: "Åre", Place: 2, Total: 11 * time.Hour, Scorers: []race.Placed{eve}},
++	})
++	want := "  1  Harriers   2:00:00  Ada (3), Eve (12)\n  2  Åre       11:00:00  Eve (12)\n"
++	if got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
++
++func TestShortages(t *testing.T) {
++	got := Shortages([]race.Shortage{{Club: "Snails", Women: 1, Runners: 2}, {Club: "Hares", Runners: 1}})
++	if want := "no team: Snails, missing women: 1, runners: 2\nno team: Hares, missing runners: 1\n"; got != want {
++		t.Errorf("got\n%s", got)
++	}
++}
+diff --git a/internal/timing/teams.go b/internal/timing/teams.go
+new file mode 100644
+--- /dev/null
++++ b/internal/timing/teams.go
+@@ -0,0 +1,58 @@
++package timing
++
++import (
++	"errors"
++	"fmt"
++	"io"
++	"io/fs"
++	"strconv"
++	"strings"
++
++	"example.com/racebook/internal/race"
++)
++
++// LoadTeamRules reads the rules for the clubs.
++func LoadTeamRules(files fs.FS) (race.TeamRules, error) {
++	return readFile(files, "teams.txt", parseTeamRules)
++}
++
++// parseTeamRules reads lines like "scorers 4", "women 1", "age 40" and, for each club
++// that is out of competition, "guest Police Runners".
++func parseTeamRules(r io.Reader) (race.TeamRules, error) {
++	var rules race.TeamRules
++	err := eachLine(r, func(fields []string) (err error) {
++		if len(fields) < 2 {
++			return errors.New("want a rule and its value")
++		}
++		value := strings.Join(fields[1:], " ")
++		switch strings.ToLower(fields[0]) {
++		case "scorers":
++			rules.Scorers, err = smallNumber(value)
++		case "women":
++			rules.Women, err = smallNumber(value)
++		case "age":
++			rules.Age, err = smallNumber(value)
++		case "guest":
++			rules.Guests = append(rules.Guests, value)
++		default:
++			err = fmt.Errorf("unknown rule %q", fields[0])
++		}
++		return err
++	})
++	if err != nil {
++		return race.TeamRules{}, err
++	}
++	return rules, rules.Check()
++}
++
++func smallNumber(s string) (int, error) {
++	const most = 100
++	n, err := strconv.Atoi(s)
++	if err != nil {
++		return 0, fmt.Errorf("%q is not a number", s)
++	}
++	if n < 0 || n > most {
++		return 0, fmt.Errorf("%d is not between 0 and %d", n, most)
++	}
++	return n, nil
++}
+diff --git a/internal/timing/timing_test.go b/internal/timing/timing_test.go
+--- a/internal/timing/timing_test.go
++++ b/internal/timing/timing_test.go
+@@ -5,6 +5,8 @@ import (
+ 	"testing"
+ 	"testing/fstest"
+ 	"time"
++
++	"example.com/racebook/internal/race"
+ )
+ 
+ func files(changes map[string]string) fstest.MapFS {
+@@ -54,3 +56,25 @@ func TestLoadErrors(t *testing.T) {
+ 		}
+ 	}
+ }
++
++func TestLoadTeamRules(t *testing.T) {
++	load := func(text string) (race.TeamRules, error) {
++		return LoadTeamRules(fstest.MapFS{"teams.txt": {Data: []byte(text)}})
++	}
++	got, err := load("Scorers 4\n\nwomen 1\nguest Police  Runners\nguest Visitors\n")
++	if err != nil || got.Scorers != 4 || got.Women != 1 || len(got.Guests) != 2 || got.Guests[0] != "Police Runners" {
++		t.Errorf("got %+v, %v", got, err)
++	}
++	for text, want := range map[string]string{
++		"":                       "at least one scorer",
++		"scorers 2\nwomen 3\n":   "cannot be women",
++		"scorers 2\nwomen all\n": "line 2",
++		"scorers 200\n":          "line 1",
++		"men 2\n":                "unknown rule",
++		"guest\n":                "line 1",
++	} {
++		if _, err := load(text); err == nil || !strings.Contains(err.Error(), want) {
++			t.Errorf("%q: got %v, want %q", text, err, want)
++		}
++	}
++}

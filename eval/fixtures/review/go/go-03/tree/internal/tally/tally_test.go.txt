@@ -1,0 +1,39 @@
+package tally
+
+import (
+	"sync"
+	"testing"
+	"time"
+
+	"example.com/birdcount/internal/checklist"
+)
+
+func list(site string, day int, counts map[string]int) checklist.List {
+	return checklist.List{Site: site, Date: time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC), Counts: counts}
+}
+
+func TestSpecies(t *testing.T) {
+	c := New()
+	c.Add(list("B", 5, map[string]int{"Teal": 7}))
+	c.Add(list("A", 4, map[string]int{"Teal": 7, "Smew": 0}))
+	c.Add(list("A", 3, map[string]int{"Teal": 7}))
+	got := c.Species()
+	if len(got) != 1 || got[0].Birds != 14 || got[0].Sites != 2 || got[0].BestSite != "A" || got[0].BestDay.Day() != 3 {
+		t.Errorf("got %+v", got)
+	}
+	if sites := c.Sites(); len(sites) != 2 || sites[0].Visits != 2 || sites[0].Species != 1 || sites[0].First.Day() != 3 {
+		t.Errorf("got %+v", sites)
+	}
+}
+
+func TestAddFromManyGoroutines(t *testing.T) {
+	c := New()
+	var wg sync.WaitGroup
+	for day := 1; day <= 31; day++ {
+		wg.Go(func() { c.Add(list("A", day, map[string]int{"Teal": day})) })
+	}
+	wg.Wait()
+	if s := c.Species(); c.Sites()[0].Visits != 31 || s[0].Birds != 31 || s[0].BestDay.Day() != 31 {
+		t.Errorf("got %+v, %+v", c.Sites(), s)
+	}
+}

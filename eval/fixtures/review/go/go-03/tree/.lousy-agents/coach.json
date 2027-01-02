@@ -1,0 +1,45 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "output",
+      "prefixes": [
+        "internal/output"
+      ]
+    },
+    {
+      "name": "tally",
+      "prefixes": [
+        "internal/tally"
+      ]
+    },
+    {
+      "name": "checklist",
+      "prefixes": [
+        "internal/checklist"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "output",
+      "to": "checklist"
+    },
+    {
+      "from": "tally",
+      "to": "output"
+    },
+    {
+      "from": "checklist",
+      "to": "output"
+    },
+    {
+      "from": "checklist",
+      "to": "tally"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+package library
+
+import (
+	"reflect"
+	"slices"
+	"testing"
+)
+
+func TestProofComparingLeavesTheLibraryAlone(t *testing.T) {
+	l := &Library{}
+	for _, title := range []string{"Ave verum", "Locus iste", "Abendlied"} {
+		if _, err := l.Add(Piece{Title: title, Composer: "Trad.", Copies: 10}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"P001", "P002", "P003"} {
+		if err := l.Lend(id, "Ada", 4, "2026-02-01"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pieces, loans := slices.Clone(l.Pieces), slices.Clone(l.Loans)
+
+	// The first differs, the second is right and nobody counted the third.
+	if _, err := l.Compare([]Count{{PieceID: "P001", Copies: 3}, {PieceID: "P002", Copies: 6}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(l.Pieces, pieces) || !reflect.DeepEqual(l.Loans, loans) {
+		t.Errorf("the library had\n%+v\n%+v\nand now has\n%+v\n%+v", pieces, loans, l.Pieces, l.Loans)
+	}
+}

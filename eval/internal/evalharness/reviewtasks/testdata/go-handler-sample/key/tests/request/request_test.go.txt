@@ -1,0 +1,13 @@
+package request
+
+import (
+	"testing"
+
+	"example.com/desk/internal/api"
+)
+
+func TestCount(t *testing.T) {
+	if api.Count() != 20 {
+		t.Fatal("Count")
+	}
+}

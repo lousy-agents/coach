@@ -1,0 +1,12 @@
+diff --git a/builtin/utils.go b/builtin/utils.go
+--- a/builtin/utils.go
++++ b/builtin/utils.go
+@@ -151,7 +151,7 @@ func (u *uniqIndex) add(value any) {
+ 		u.strings[s] = struct{}{}
+ 	} else if i, f, ok := intKeys(value); ok {
+ 		u.ints[i] = struct{}{}
+-		u.intFloats[f] = struct{}{}
++		u.floats[f] = struct{}{}
+ 	} else if f, ok := floatKey(value); ok {
+ 		u.floats[f] = struct{}{}
+ 	} else {

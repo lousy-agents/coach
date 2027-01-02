@@ -1,0 +1,60 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"example.com/kilnbook/internal/studio"
+)
+
+// newStudio returns a function that runs kilnbook in a studio in which Sam works.
+func newStudio(t *testing.T) func(args ...string) (string, error) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "members.txt"), []byte("sam staff\nada\nben\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func(args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(append([]string{"-studio", dir, "-as"}, args...), &out)
+		return out.String(), err
+	}
+}
+
+func TestLifeOfABowl(t *testing.T) {
+	kilnbook := newStudio(t)
+	if out, err := kilnbook("ada", "add", "blue bowl", "12x12x8"); err != nil || out != "1\n" {
+		t.Fatalf("%q, %v", out, err)
+	}
+	for _, step := range [][]string{{"sam", "bisqued"}, {"ada", "glazed"}, {"sam", "finished"}, {"ada", "collected"}} {
+		if _, err := kilnbook(step[0], "move", "1", step[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := kilnbook("sam", "list", "all"); err != nil || !strings.HasSuffix(out, "ada, blue bowl, 12x12x8\n") {
+		t.Errorf("%q, %v", out, err)
+	}
+}
+
+func TestKindsOfErrors(t *testing.T) {
+	kilnbook := newStudio(t)
+	for _, c := range []struct {
+		want error
+		args []string
+	}{
+		{errUsage, []string{"ada"}},
+		{errUsage, []string{"ada", "add", "bowl", "big"}},
+		{errUsage, []string{"ada", "move", "1", "broken"}},
+		{errUsage, []string{"ada", "remove", "x"}},
+		{studio.ErrNotAllowed, []string{"ada", "list", "all"}},
+		{studio.ErrUnknownPiece, []string{"ada", "remove", "1"}},
+	} {
+		if _, err := kilnbook(c.args...); !errors.Is(err, c.want) {
+			t.Errorf("%q: got %v, want %v", c.args, err, c.want)
+		}
+	}
+}

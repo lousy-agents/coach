@@ -1,0 +1,137 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -11,6 +11,7 @@ high water, how high is the water at some moment, what were the extremes.
+ | `day HARBOUR DATE` | high and low waters of one day |
+ | `height HARBOUR DATE TIME` | the height of the water and whether it rises or falls |
+ | `extremes HARBOUR FROM TO` | the highest and the lowest water between two days |
++| `passage FROM TO DATE DURATION DRAUGHT` | when a boat can leave so that both harbours are deep enough |
+ 
+ Dates are written as `2026-03-01`, times as `14:05`. `-tables` is `tables` in the
+ current folder unless given.
+@@ -23,6 +24,11 @@ without the ending is the name for the commands. All tables use the same clock.
+     2026-03-01 04:12 H 5.10
+     2026-03-01 10:20 L 1.02
+ 
++A line `sill: 1.2` gives the height of a sill at the entrance. For a passage of
++`3h30m` with a draught of `1.8` metres, the water above the sills must be deep
++enough for the draught and another 0.3 m at departure and at arrival. Times on
++a later day are written as `02:10+1`.
++
+ Heights are metres above chart datum. Between the listed moments the height
+ follows a cosine curve.
+ 
+diff --git a/internal/cli/cli.go b/internal/cli/cli.go
+--- a/internal/cli/cli.go
++++ b/internal/cli/cli.go
+@@ -38,6 +38,7 @@ func commands() map[string]command {
+ 		"day":      {"HARBOUR DATE", 2, day},
+ 		"height":   {"HARBOUR DATE TIME", 3, height},
+ 		"extremes": {"HARBOUR FROM TO", 3, extremes},
++		"passage":  {"FROM TO DATE DURATION DRAUGHT", 5, passage},
+ 	}
+ }
+ 
+@@ -50,7 +51,7 @@ func Run(args []string, out io.Writer) error {
+ 		return usagef("%v", err)
+ 	}
+ 	if flags.NArg() == 0 {
+-		return usagef("a command is missing: harbours, day, height or extremes")
++		return usagef("a command is missing: harbours, day, height, extremes or passage")
+ 	}
+ 	name, rest := flags.Arg(0), flags.Args()[1:]
+ 	c, ok := commands()[name]
+diff --git a/internal/cli/cli_test.go b/internal/cli/cli_test.go
+--- a/internal/cli/cli_test.go
++++ b/internal/cli/cli_test.go
+@@ -30,10 +30,11 @@ func ask(t *testing.T, args ...string) (string, error) {
+ 
+ func TestAnswers(t *testing.T) {
+ 	for want, args := range map[string][]string{
+-		"haliguen  Port Haliguen  2026-03-01 to 2026-03-02\n": {"harbours"},
+-		"18:00  high   6.00 m\n":                              {"day", "haliguen", "2026-03-01"},
+-		"09:00: 3.50 m, falling\n":                            {"height", "Haliguen", "2026-03-01", "09:00"},
+-		"lowest    1.00 m  Sunday 1 March 2026, 00:00\n":      {"extremes", "haliguen", "2026-03-01", "2026-03-01"},
++		"haliguen  Port Haliguen  2026-03-01 to 2026-03-02\n":               {"harbours"},
++		"18:00  high   6.00 m\n":                                            {"day", "haliguen", "2026-03-01"},
++		"09:00: 3.50 m, falling\n":                                          {"height", "Haliguen", "2026-03-01", "09:00"},
++		"draught 3.70 m\nleave 00:00 to 00:00+1, arrive 00:30 to 00:30+1\n": {"passage", "haliguen", "haliguen", "2026-03-01", "30m", "3.7"},
++		"lowest    1.00 m  Sunday 1 March 2026, 00:00\n":                    {"extremes", "haliguen", "2026-03-01", "2026-03-01"},
+ 	} {
+ 		if got, err := ask(t, args...); err != nil || !strings.HasSuffix(got, want) {
+ 			t.Errorf("%q: got %q, %v", args, got, err)
+@@ -50,6 +51,8 @@ func TestErrors(t *testing.T) {
+ 		{true, []string{"swim"}},
+ 		{true, []string{"day", "haliguen"}},
+ 		{true, []string{"day", "haliguen", "1 March"}},
++		{true, []string{"passage", "haliguen", "haliguen", "2026-03-01", "soon", "1"}},
++		{true, []string{"passage", "haliguen", "haliguen", "2026-03-01", "1h", "NaN"}},
+ 		{true, []string{"extremes", "haliguen", "2026-03-02", "2026-03-01"}},
+ 		{false, []string{"day", "ostend", "2026-03-01"}},
+ 		{false, []string{"height", "haliguen", "2026-03-04", "12:00"}},
+diff --git a/internal/cli/passage.go b/internal/cli/passage.go
+new file mode 100644
+--- /dev/null
++++ b/internal/cli/passage.go
+@@ -0,0 +1,61 @@
++package cli
++
++import (
++	"fmt"
++	"strconv"
++	"time"
++
++	"example.com/tidebook/internal/almanac"
++	"example.com/tidebook/internal/render"
++	"example.com/tidebook/internal/tide"
++)
++
++const (
++	maxDraught  = 20 // metres
++	maxUnderWay = 7 * 24 * time.Hour
++)
++
++func passage(book *almanac.Almanac, args []string) (string, error) {
++	from, err := book.Harbour(args[0])
++	if err != nil {
++		return "", err
++	}
++	to, err := book.Harbour(args[1])
++	if err != nil {
++		return "", err
++	}
++	day, err := parseDate(args[2])
++	if err != nil {
++		return "", err
++	}
++	underWay, err := time.ParseDuration(args[3])
++	if err != nil || underWay < time.Minute || underWay > maxUnderWay || underWay%time.Minute != 0 {
++		return "", usagef("%q is not a duration like 3h30m", args[3])
++	}
++	draught, err := strconv.ParseFloat(args[4], 64)
++	if err != nil || !(draught > 0 && draught <= maxDraught) {
++		return "", usagef("%q is not a draught in metres", args[4])
++	}
++	windows, err := departures(from, to, day, underWay, draught)
++	if err != nil {
++		return "", err
++	}
++	title := fmt.Sprintf("%s to %s, %s, %s under way, draught %.2f m\n",
++		from.Name, to.Name, day.Format(time.DateOnly), render.Duration(underWay), draught)
++	return title + render.Departures(windows, day, underWay), nil
++}
++
++// departures returns when a boat can leave on a day so that it can also enter
++// the other harbour when it arrives.
++func departures(from, to almanac.Harbour, day time.Time, underWay time.Duration, draught float64) ([]tide.Window, error) {
++	end := day.AddDate(0, 0, 1)
++	leave, err := from.Passable(draught, day, end)
++	if err != nil {
++		return nil, err
++	}
++	arrive, err := to.Passable(draught, day.Add(underWay), end.Add(underWay))
++	if err != nil {
++		return nil, err
++	}
++	return tide.Intersect(leave, tide.Shift(arrive, -underWay)), nil
++}

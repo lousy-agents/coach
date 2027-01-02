@@ -1,0 +1,67 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "journal",
+      "prefixes": [
+        "internal/journal"
+      ]
+    },
+    {
+      "name": "studio",
+      "prefixes": [
+        "internal/studio"
+      ]
+    },
+    {
+      "name": "loading",
+      "prefixes": [
+        "internal/loading"
+      ]
+    },
+    {
+      "name": "pottery",
+      "prefixes": [
+        "internal/pottery"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "journal",
+      "to": "loading"
+    },
+    {
+      "from": "studio",
+      "to": "journal"
+    },
+    {
+      "from": "studio",
+      "to": "loading"
+    },
+    {
+      "from": "loading",
+      "to": "journal"
+    },
+    {
+      "from": "loading",
+      "to": "studio"
+    },
+    {
+      "from": "pottery",
+      "to": "journal"
+    },
+    {
+      "from": "pottery",
+      "to": "studio"
+    },
+    {
+      "from": "pottery",
+      "to": "loading"
+    }
+  ]
+}

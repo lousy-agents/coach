@@ -1,0 +1,12 @@
+diff --git a/internal/tally/trend.go b/internal/tally/trend.go
+--- a/internal/tally/trend.go
++++ b/internal/tally/trend.go
+@@ -93,8 +93,6 @@ func (t *Tally) otherSites(common []stri
+ 
+ // birdsAt adds up the best counts at some sites for each species seen there.
+ func (t *Tally) birdsAt(sites []string) map[string]int {
+-	t.mu.Lock()
+-	defer t.mu.Unlock()
+ 	birds := map[string]int{}
+ 	for _, name := range sites {
+ 		s, ok := t.sites[name]

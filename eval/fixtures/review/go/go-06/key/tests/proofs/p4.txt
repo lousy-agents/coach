@@ -1,0 +1,24 @@
+package timing
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+// Needs -race.
+func TestProofSeveralGatesFail(t *testing.T) {
+	folder := fstest.MapFS{"runners.csv": {Data: []byte("bib,name,club,category\n7,Ada,Harriers,W\n")}}
+	var course strings.Builder
+	for i := range 16 {
+		fmt.Fprintf(&course, "%d gate%d.txt Gate %d\n", i, i, i)
+		folder[fmt.Sprintf("gate%d.txt", i)] = &fstest.MapFile{Data: []byte("7 noon\n")}
+	}
+	folder["course.txt"] = &fstest.MapFile{Data: []byte(course.String())}
+	for range 20 {
+		if _, err := Load(folder); err == nil {
+			t.Error("no error for gates that can't be read")
+		}
+	}
+}

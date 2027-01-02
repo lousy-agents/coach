@@ -1,0 +1,66 @@
+diff --git a/builtin/size.go b/builtin/size.go
+--- a/builtin/size.go
++++ b/builtin/size.go
+@@ -253,41 +253,34 @@ func (s *sizer) info(t reflect.Type) *typeInfo {
+ 	}
+ 	if t.Kind() == reflect.Struct {
+ 		for i := 0; i < t.NumField(); i++ {
+-			if field, ok := s.field(t, i); ok {
+-				info.fields = append(info.fields, field)
++			field := fieldInfo{index: i}
++			if s.mode == sizeJSON {
++				// encoding/json writes exported fields and the fields of
++				// embedded structs.
++				f := t.Field(i)
++				if !f.IsExported() && (!f.Anonymous || deref.Type(f.Type).Kind() != reflect.Struct) {
++					continue
++				}
++				tag := f.Tag.Get("json")
++				if tag == "-" {
++					continue
++				}
++				for _, opt := range strings.Split(tag, ",")[1:] {
++					if opt == "omitempty" {
++						field.omitEmpty = true
++					}
++					if opt == "omitzero" {
++						field.omitZero = true
++					}
++				}
+ 			}
++			info.fields = append(info.fields, field)
+ 		}
+ 	}
+ 	typeInfos.Store(key, info)
+ 	return info
+ }
+ 
+-// field describes field i of struct type t, or reports false if the encoder
+-// does not write it.
+-func (s *sizer) field(t reflect.Type, i int) (fieldInfo, bool) {
+-	field := fieldInfo{index: i}
+-	if s.mode == sizePrint {
+-		return field, true
+-	}
+-	// encoding/json writes exported fields and the fields of embedded structs.
+-	f := t.Field(i)
+-	if !f.IsExported() && (!f.Anonymous || deref.Type(f.Type).Kind() != reflect.Struct) {
+-		return fieldInfo{}, false
+-	}
+-	tag := f.Tag.Get("json")
+-	if tag == "-" {
+-		return fieldInfo{}, false
+-	}
+-	_, opts, _ := strings.Cut(tag, ",")
+-	for opts != "" {
+-		var opt string
+-		opt, opts, _ = strings.Cut(opts, ",")
+-		field.omitEmpty = field.omitEmpty || opt == "omitempty"
+-		field.omitZero = field.omitZero || opt == "omitzero"
+-	}
+-	return field, true
+-}
+-
+ // isEmptyValue reports whether encoding/json treats v as empty for omitempty.
+ func isEmptyValue(v reflect.Value) bool {
+ 	switch v.Kind() {

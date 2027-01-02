@@ -1,0 +1,11 @@
+package pottery
+
+import "testing"
+
+func TestProofNumberOfShelvesThatIsNoNumber(t *testing.T) {
+	for _, text := range []string{"40x50x20 x3\n", "40x50x20 three\n"} {
+		if shelves, err := ParseKiln(text); err == nil {
+			t.Errorf("%q: no error, and a kiln with %d shelves", text, len(shelves))
+		}
+	}
+}

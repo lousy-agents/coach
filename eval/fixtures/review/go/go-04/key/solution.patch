@@ -1,0 +1,223 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -10,6 +10,7 @@ bowl is it, is it ready for the kiln, did its owner take it home.
+ | `add NAME SIZE` | adds a raw piece, with its size in cm as `WIDTHxDEPTHxHEIGHT`, and prints its number |
+ | `list [all]` | lists your pieces; the staff can list `all` |
+ | `move NUMBER STAGE` | moves a piece to its next stage |
++| `fire STAGE [start]` | shows how to load the kiln with all pieces that wait for the stage bisqued or finished; with `start` they move there |
+ | `remove NUMBER` | removes a piece, for example a broken one |
+ 
+ A piece goes through the stages raw, bisqued, glazed, finished and collected,
+@@ -19,7 +20,9 @@ move the pieces of others. Owners can remove a piece as long as it is raw.
+ 
+ The folder DIR is the current one unless given. It needs a file `members.txt`
+ with a name in each line, and the word `staff` after the name of those who work
+-there. kilnbook writes everything that happens to `journal.jsonl` beside it and
++there. For `fire` it also needs `kiln.txt` with the room on each shelf from the
++bottom up, such as `40x50x20`, or `40x50x20 3` for three of them. Pieces that wait
++longest choose first. kilnbook writes everything that happens to `journal.jsonl` beside it and
+ never changes what is there.
+ 
+ The exit code is 0 on success, 1 on failure, 2 if the command line is wrong and
+diff --git a/cmd/kilnbook/commands.go b/cmd/kilnbook/commands.go
+--- a/cmd/kilnbook/commands.go
++++ b/cmd/kilnbook/commands.go
+@@ -4,16 +4,24 @@ import (
+ 	"fmt"
+ 	"strconv"
+ 
++	"example.com/kilnbook/internal/journal"
+ 	"example.com/kilnbook/internal/pottery"
+ 	"example.com/kilnbook/internal/studio"
+ )
+ 
+-// commands execute what a member wants and return the text to print.
+-var commands = map[string]func(desk *studio.Desk, args []string) (string, error){
+-	"add":    add,
+-	"list":   list,
+-	"move":   move,
+-	"remove": remove,
++// command executes what a member wants and returns the text to print.
++type command func(desk *studio.Desk, args []string) (string, error)
++
++func commands(folder *journal.Folder) map[string]command {
++	return map[string]command{
++		"add":    add,
++		"list":   list,
++		"move":   move,
++		"remove": remove,
++		"fire": func(desk *studio.Desk, args []string) (string, error) {
++			return fire(desk, folder, args)
++		},
++	}
+ }
+ 
+ func add(desk *studio.Desk, args []string) (string, error) {
+diff --git a/cmd/kilnbook/fire.go b/cmd/kilnbook/fire.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/kilnbook/fire.go
+@@ -0,0 +1,54 @@
++package main
++
++import (
++	"errors"
++	"fmt"
++
++	"example.com/kilnbook/internal/journal"
++	"example.com/kilnbook/internal/loading"
++	"example.com/kilnbook/internal/pottery"
++	"example.com/kilnbook/internal/studio"
++)
++
++// fire shows how to load the kiln with the pieces that wait for a firing. With
++// the word start it also moves them to their new stage.
++func fire(desk *studio.Desk, folder *journal.Folder, args []string) (string, error) {
++	start := len(args) == 2 && args[1] == "start"
++	if len(args) != 1 && !start {
++		return "", errUsage
++	}
++	stage, err := pottery.ParseStage(args[0])
++	if err == nil && !stage.NeedsKiln() {
++		err = fmt.Errorf("the kiln makes pieces %s or %s", pottery.Bisqued, pottery.Finished)
++	}
++	if err != nil {
++		return "", fmt.Errorf("%w; %w", err, errUsage)
++	}
++	waiting, err := desk.Waiting(stage)
++	if err != nil {
++		return "", err
++	}
++	if len(waiting) == 0 {
++		return "nothing to fire\n", nil
++	}
++	shelves, err := folder.Kiln()
++	if err != nil {
++		return "", err
++	}
++	load := loading.Fill(waiting, shelves)
++	text := formatLoad(load, shelves)
++	if !start {
++		return text, nil
++	}
++	return startFiring(desk, load.Numbers(), stage, text)
++}
++
++func startFiring(desk *studio.Desk, numbers []int, stage pottery.Stage, text string) (string, error) {
++	if len(numbers) == 0 {
++		return "", errors.New("no piece fits into the kiln")
++	}
++	if err := desk.Fire(numbers, stage); err != nil {
++		return "", err
++	}
++	return text + fmt.Sprintf("pieces now %s: %d\n", stage, len(numbers)), nil
++}
+diff --git a/cmd/kilnbook/fire_test.go b/cmd/kilnbook/fire_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/kilnbook/fire_test.go
+@@ -0,0 +1,41 @@
++package main
++
++import (
++	"errors"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"example.com/kilnbook/internal/studio"
++)
++
++func TestFire(t *testing.T) {
++	kilnbook, dir := newStudio(t)
++	if err := os.WriteFile(filepath.Join(dir, "kiln.txt"), []byte("20x20x20\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	for _, size := range []string{"10x10x21", "10x10x20"} {
++		if _, err := kilnbook("ada", "add", "vase", size); err != nil {
++			t.Fatal(err)
++		}
++	}
++	plan := "shelf 1, 20x20x20: 2 vase (ada)\nno room: 1 vase (ada)\n"
++	if out, err := kilnbook("sam", "fire", "bisqued"); err != nil || out != plan {
++		t.Errorf("%q, %v", out, err)
++	}
++	if out, err := kilnbook("sam", "fire", "bisqued", "start"); err != nil || out != plan+"pieces now bisqued: 1\n" {
++		t.Errorf("%q, %v", out, err)
++	}
++	if _, err := kilnbook("sam", "fire", "bisqued", "start"); err == nil {
++		t.Error("fired a piece that doesn't fit")
++	}
++	if out, err := kilnbook("sam", "fire", "finished"); err != nil || out != "nothing to fire\n" {
++		t.Errorf("%q, %v", out, err)
++	}
++	if _, err := kilnbook("ada", "fire", "bisqued"); !errors.Is(err, studio.ErrNotAllowed) {
++		t.Errorf("got %v", err)
++	}
++	if _, err := kilnbook("sam", "fire", "glazed"); !errors.Is(err, errUsage) {
++		t.Errorf("got %v", err)
++	}
++}
+diff --git a/cmd/kilnbook/main.go b/cmd/kilnbook/main.go
+--- a/cmd/kilnbook/main.go
++++ b/cmd/kilnbook/main.go
+@@ -13,7 +13,7 @@ import (
+ 	"example.com/kilnbook/internal/studio"
+ )
+ 
+-var errUsage = errors.New("usage: kilnbook [-studio DIR] -as MEMBER add|list|move|remove [ARGUMENTS]")
++var errUsage = errors.New("usage: kilnbook [-studio DIR] -as MEMBER add|list|move|remove|fire [ARGUMENTS]")
+ 
+ func main() {
+ 	err := run(os.Args[1:], os.Stdout)
+@@ -55,7 +55,7 @@ func run(args []string, out io.Writer) (err error) {
+ 	if err != nil {
+ 		return err
+ 	}
+-	command, ok := commands[flags.Arg(0)]
++	command, ok := commands(folder)[flags.Arg(0)]
+ 	if !ok {
+ 		return fmt.Errorf("unknown command %q; %w", flags.Arg(0), errUsage)
+ 	}
+diff --git a/cmd/kilnbook/main_test.go b/cmd/kilnbook/main_test.go
+--- a/cmd/kilnbook/main_test.go
++++ b/cmd/kilnbook/main_test.go
+@@ -11,10 +11,11 @@ import (
+ 	"example.com/kilnbook/internal/studio"
+ )
+ 
+-// newStudio returns a function that runs kilnbook in a studio in which Sam works.
+-func newStudio(t *testing.T) func(args ...string) (string, error) {
++// newStudio returns a function that runs kilnbook in a studio in which Sam works,
++// and the folder of the studio.
++func newStudio(t *testing.T) (kilnbook func(args ...string) (string, error), dir string) {
+ 	t.Helper()
+-	dir := t.TempDir()
++	dir = t.TempDir()
+ 	if err := os.WriteFile(filepath.Join(dir, "members.txt"), []byte("sam staff\nada\nben\n"), 0o600); err != nil {
+ 		t.Fatal(err)
+ 	}
+@@ -22,11 +23,11 @@ func newStudio(t *testing.T) func(args ...string) (string, error) {
+ 		var out bytes.Buffer
+ 		err := run(append([]string{"-studio", dir, "-as"}, args...), &out)
+ 		return out.String(), err
+-	}
++	}, dir
+ }
+ 
+ func TestLifeOfABowl(t *testing.T) {
+-	kilnbook := newStudio(t)
++	kilnbook, _ := newStudio(t)
+ 	if out, err := kilnbook("ada", "add", "blue bowl", "12x12x8"); err != nil || out != "1\n" {
+ 		t.Fatalf("%q, %v", out, err)
+ 	}
+@@ -41,7 +42,7 @@ func TestLifeOfABowl(t *testing.T) {
+ }
+ 
+ func TestKindsOfErrors(t *testing.T) {
+-	kilnbook := newStudio(t)
++	kilnbook, _ := newStudio(t)
+ 	for _, c := range []struct {
+ 		want error
+ 		args []string

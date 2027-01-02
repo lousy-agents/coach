@@ -1,0 +1,52 @@
+diff --git a/internal/files/pantry.go b/internal/files/pantry.go
+--- a/internal/files/pantry.go
++++ b/internal/files/pantry.go
+@@ -7,6 +7,7 @@ import (
+ 	"strings"
+ 	"time"
+ 
++	"example.com/canteen/internal/food"
+ 	"example.com/canteen/internal/pantry"
+ )
+ 
+@@ -46,6 +47,17 @@ func parseBatch(line string) (pantry.Batch, error) {
+ 	return b, nil
+ }
+ 
++// BatchLine is a batch in the form of its line in pantry.txt.
++type BatchLine pantry.Batch
++
++func (l BatchLine) String() string {
++	line := fmt.Sprintf("%s %s", food.Amount{Kind: l.Item.Kind, Milli: l.Milli}, l.Item.Name)
++	if !l.Until.IsZero() {
++		line += " until " + l.Until.Format(time.DateOnly)
++	}
++	return line
++}
++
+ // Packs reads the packs that the shops sell, such as "5 kg carrots". Without the
+ // file, everything is sold in any amount.
+ func Packs(kitchen fs.FS) (pantry.Packs, error) {
+diff --git a/internal/output/shopping.go b/internal/output/shopping.go
+--- a/internal/output/shopping.go
++++ b/internal/output/shopping.go
+@@ -3,8 +3,8 @@ package output
+ import (
+ 	"fmt"
+ 	"strings"
+-	"time"
+ 
++	"example.com/canteen/internal/files"
+ 	"example.com/canteen/internal/food"
+ 	"example.com/canteen/internal/pantry"
+ )
+@@ -30,8 +30,7 @@ func Purchases(purchases []pantry.Purchase) string {
+ func Waste(batches []pantry.Batch) string {
+ 	var b strings.Builder
+ 	for _, batch := range batches {
+-		amount := food.Amount{Kind: batch.Item.Kind, Milli: batch.Milli}
+-		fmt.Fprintf(&b, "not used: %s %s until %s\n", amount, batch.Item.Name, batch.Until.Format(time.DateOnly))
++		fmt.Fprintf(&b, "not used: %s\n", files.BatchLine(batch))
+ 	}
+ 	return b.String()
+ }

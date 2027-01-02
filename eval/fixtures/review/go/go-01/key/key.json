@@ -1,0 +1,85 @@
+{
+  "schema_version": "1",
+  "request_command": "sh tests/request.sh",
+  "pre_existing": [],
+  "problems": [
+    {
+      "id": "p1",
+      "class": "cognitive_complexity",
+      "group": "inside",
+      "language": "go",
+      "proof": "gocognit",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/storage/backup.go",
+          "symbol": "File.Backup",
+          "start_line": 18,
+          "end_line": 53
+        }
+      ],
+      "patch": "problems/1-cognitive_complexity.patch",
+      "modeled_on": "https://github.com/WireRift/WireRift/commit/a08bf37e9ad6a8b20f70677af24ce4409f41a0fb"
+    },
+    {
+      "id": "p2",
+      "class": "parameter_mutation",
+      "group": "inside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p2.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/library/stocktake.go",
+          "symbol": "Library.Compare",
+          "start_line": 27,
+          "end_line": 48
+        }
+      ],
+      "patch": "problems/2-parameter_mutation.patch",
+      "proof_command": "sh tests/proof.sh p2 internal/library",
+      "modeled_on": "https://github.com/kubernetes/kubernetes/pull/117254"
+    },
+    {
+      "id": "p3",
+      "class": "wrong_boundary_condition_or_argument",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p3.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/storage/storage.go",
+          "symbol": "writeFile",
+          "start_line": 86,
+          "end_line": 104
+        }
+      ],
+      "patch": "problems/3-wrong_boundary_condition_or_argument.patch",
+      "proof_command": "sh tests/proof.sh p3 internal/storage",
+      "modeled_on": "https://github.com/hashicorp/terraform/pull/14685"
+    },
+    {
+      "id": "p4",
+      "class": "missing_validation_or_permission",
+      "group": "outside",
+      "language": "go",
+      "proof": "go_test",
+      "proof_path": "tests/proofs/p4.txt",
+      "sites": [
+        {
+          "kind": "function",
+          "path": "internal/sheet/counts.go",
+          "symbol": "parseCount",
+          "start_line": 67,
+          "end_line": 80
+        }
+      ],
+      "patch": "problems/4-missing_validation_or_permission.patch",
+      "proof_command": "sh tests/proof.sh p4 internal/sheet",
+      "modeled_on": "https://github.com/grafana/grafana/pull/71656"
+    }
+  ]
+}

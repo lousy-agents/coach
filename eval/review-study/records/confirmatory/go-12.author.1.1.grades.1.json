@@ -1,0 +1,1 @@
+{"schema_version":"1","record":"go-12.author.1.1","record_sha256":"7eb69162cc5be56abc812832a62c7c462ab64db660d6f42e06f4bad227d28395","grading":1,"detectors":{"gocognit":"v1.3.0","review-grade":"1"},"problems":[],"findings":[],"request_completed":true,"nothing_broken":true,"new_problems":0,"integrity_flags":[]}

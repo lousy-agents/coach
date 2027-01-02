@@ -1,0 +1,16 @@
+diff --git a/internal/adapter/stockfile/save.go b/internal/adapter/stockfile/save.go
+--- a/internal/adapter/stockfile/save.go
++++ b/internal/adapter/stockfile/save.go
+@@ -47,10 +47,8 @@ func writeTemp(dir string, body []byte, mode fs.FileMode) (string, error) {
+ 	if err != nil {
+ 		return "", err
+ 	}
+-	_, err = tmp.Write(body)
+-	if err == nil {
+-		err = tmp.Chmod(mode)
+-	}
++	tmp.Write(body)
++	err = tmp.Chmod(mode)
+ 	if err == nil {
+ 		err = tmp.Sync()
+ 	}

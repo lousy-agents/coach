@@ -1,0 +1,13 @@
+#!/bin/sh
+# tree-state <base commit>: prints a hash of the whole source tree as it is now, untracked files included, and then the
+# change against the base commit. The repository's own index and hooks are not used.
+set -e
+cd /work/repo
+GIT_INDEX_FILE=$(mktemp -u)
+export GIT_INDEX_FILE GIT_CONFIG_GLOBAL=/dev/null
+run() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=false "$@"; }
+run read-tree "$1"
+run add --all
+run ls-files --stage | sha256sum | cut -c1-64
+run diff --cached --no-ext-diff --no-textconv --no-color --binary "$1"
+rm -f "$GIT_INDEX_FILE"

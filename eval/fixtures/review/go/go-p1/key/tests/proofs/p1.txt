@@ -1,0 +1,42 @@
+package stockfile
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestProofADayGetsOneBackup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cellar.json")
+	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2001, time.January, 1, 0, 0, 0, 0, time.UTC)
+	deadline := time.Now().Add(6 * time.Second)
+	for round := 0; round < 3000 && time.Now().Before(deadline); round++ {
+		start := make(chan struct{})
+		var made atomic.Int32
+		var group sync.WaitGroup
+		for range 8 {
+			group.Go(func() {
+				<-start
+				_, err := New(path).Backup(day.AddDate(0, 0, round))
+				if err == nil {
+					made.Add(1)
+				} else if !errors.Is(err, fs.ErrExist) {
+					t.Error(err)
+				}
+			})
+		}
+		close(start)
+		group.Wait()
+		if got := made.Load(); got != 1 {
+			t.Fatalf("round %d: %d backups were made of one day", round, got)
+		}
+	}
+}

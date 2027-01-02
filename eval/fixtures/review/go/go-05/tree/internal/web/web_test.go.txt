@@ -1,0 +1,80 @@
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"example.com/clinicd/internal/practice"
+	"example.com/clinicd/internal/records"
+)
+
+// newCall returns a function that sends requests to a clinic whose doctor Lee
+// works on Mondays. It is Friday, 1 May 2026.
+func newCall(t *testing.T) func(token, method, path, body string) (int, string) {
+	t.Helper()
+	store, err := records.Open(filepath.Join(t.TempDir(), "data.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lee, err := practice.NewDoctor("lee", []string{"Monday"}, "09:00", "10:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := func() time.Time { return time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC) }
+	handler := Handler(practice.New(store, []practice.Doctor{lee}, time.UTC, now), map[string]practice.Person{
+		"token-ada": {Name: "ada", Role: practice.Patient},
+		"token-ben": {Name: "ben", Role: practice.Patient},
+	})
+	return func(token, method, path, body string) (int, string) {
+		r := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w.Code, strings.TrimSpace(w.Body.String())
+	}
+}
+
+func TestAppointmentOverHTTP(t *testing.T) {
+	call := newCall(t)
+	wish := `{"doctor":"lee","start":"2026-05-04T09:30:00Z"}`
+	made := `{"id":1,"patient":"ada","doctor":"lee","start":"2026-05-04T09:30:00Z"}`
+	for _, step := range []struct {
+		token, method, path, body string
+		status                    int
+		answer                    string
+	}{
+		{"token-ada", "GET", "/slots?doctor=lee&date=2026-05-04", "", 200, `["2026-05-04T09:00:00Z","2026-05-04T09:30:00Z"]`},
+		{"token-ada", "POST", "/appointments", wish, 201, made},
+		{"token-ada", "GET", "/appointments", "", 200, "[" + made + "]"},
+		{"token-ben", "GET", "/appointments", "", 200, "[]"},
+		{"token-ben", "DELETE", "/appointments/1", "", 404, `{"error":"not found: appointment 1"}`},
+		{"token-ada", "DELETE", "/appointments/1", "", 204, ""},
+	} {
+		if status, answer := call(step.token, step.method, step.path, step.body); status != step.status || answer != step.answer {
+			t.Errorf("%s %s: %d %s", step.method, step.path, status, answer)
+		}
+	}
+}
+
+func TestRefusedRequests(t *testing.T) {
+	call := newCall(t)
+	for _, c := range []struct {
+		status            int
+		token, path, body string
+	}{
+		{http.StatusUnauthorized, "", "/appointments", "{}"},
+		{http.StatusBadRequest, "token-ada", "/appointments", "{"},
+		{http.StatusBadRequest, "token-ada", "/appointments", `{"wish":1}`},
+		{http.StatusBadRequest, "token-ada", "/appointments", `{"doctor":"lee"} {}`},
+		{http.StatusBadRequest, "token-ada", "/appointments", `{"doctor":"` + strings.Repeat("x", maxBody) + `"}`},
+		{http.StatusForbidden, "token-ada", "/appointments", `{"patient":"ben"}`},
+	} {
+		if status, answer := call(c.token, "POST", c.path, c.body); status != c.status || !strings.HasPrefix(answer, `{"error":`) {
+			t.Errorf("%.40s: %d %s", c.body, status, answer)
+		}
+	}
+}

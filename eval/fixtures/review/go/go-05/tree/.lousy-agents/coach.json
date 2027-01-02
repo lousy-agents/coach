@@ -1,0 +1,42 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "web",
+      "prefixes": [
+        "internal/web"
+      ]
+    },
+    {
+      "name": "records",
+      "prefixes": [
+        "internal/records"
+      ]
+    },
+    {
+      "name": "practice",
+      "prefixes": [
+        "internal/practice"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "records",
+      "to": "web"
+    },
+    {
+      "from": "practice",
+      "to": "web"
+    },
+    {
+      "from": "practice",
+      "to": "records"
+    }
+  ],
+  "required_layer": "practice"
+}

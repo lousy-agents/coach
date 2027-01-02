@@ -1,5 +1,16 @@
 package evaldetect
 
+// RequiredLayerStandsAlone says whether the policy forbids its required layer to import any other layer. Then the data
+// layer implements what the required layer declares, no layer is below it, and GoLayerBypass has nothing to search.
+func (p Policy) RequiredLayerStandsAlone() bool {
+	for _, layer := range p.layers {
+		if layer.Name != p.requiredLayer && !p.forbidden[[2]string{p.requiredLayer, layer.Name}] {
+			return false
+		}
+	}
+	return p.requiredLayer != ""
+}
+
 // bypassLayers splits the policy's layers around the required layer R: a
 // layer is upstream when it may import R but R may not import it, and
 // downstream when R may import it but it may not import R. A layer that is

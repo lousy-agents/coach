@@ -1,0 +1,25 @@
+package almanac
+
+import (
+	"errors"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"example.com/tidebook/internal/tide"
+)
+
+func TestProofCallerLearnsThatTheTableEnds(t *testing.T) {
+	a, err := Load(fstest.MapFS{"a.tide": {Data: []byte("sill: 0.7\n2026-03-01 00:00 L 1\n2026-03-01 06:00 H 5\n")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := a.Harbour("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := h.Passable(2, day, day.Add(time.Hour)); !errors.Is(err, tide.ErrNotCovered) {
+		t.Errorf("the cause is lost: %v", err)
+	}
+}

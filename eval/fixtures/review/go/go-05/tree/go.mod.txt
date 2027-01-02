@@ -1,0 +1,3 @@
+module example.com/clinicd
+
+go 1.27

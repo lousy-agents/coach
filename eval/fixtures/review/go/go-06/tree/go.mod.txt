@@ -1,0 +1,3 @@
+module example.com/racebook
+
+go 1.27

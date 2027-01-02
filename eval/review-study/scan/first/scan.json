@@ -1,0 +1,1183 @@
+{
+  "schema_version": "1",
+  "protocol_status": "draft: not frozen; no trial may cite it",
+  "coach": {
+    "version": "v0.18.0",
+    "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
+    "binary_sha256": "4f264e776c6bbd33f73c10a8c04fc798c9efd22f39f427bc601c4f8b53594260"
+  },
+  "typescript": "7.0.2",
+  "languages": {
+    "go": {
+      "tasks": [
+        {
+          "task": "go-01",
+          "origin": "synthetic",
+          "cold_ms": 1478,
+          "warm_ms": 1414,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "cognitive_complexity",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "complexity.cognitive_complexity"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "unreleased_resource",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "structure.pointer_return_density",
+                "path": "internal/adapter/store/client.go",
+                "line": 25,
+                "message": "pointer-returning functions in this file reach the density threshold",
+                "lifecycle": "existing"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-02",
+          "origin": "synthetic",
+          "cold_ms": 1331,
+          "warm_ms": 1316,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "security.toctou_check_then_act"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "state.hidden_input_mutation",
+                "path": "internal/adapter/process/group_unix.go",
+                "line": 15,
+                "message": "ownGroup:cmd: writes through parameter cmd",
+                "lifecycle": "introduced"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-03",
+          "origin": "synthetic",
+          "cold_ms": 1406,
+          "warm_ms": 1487,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "cognitive_complexity",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "complexity.cognitive_complexity"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/adapter/settingsfile/values.go",
+                "line": 0,
+                "message": "branch_sum=17",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/adapter/settingsfile/decode.go",
+                "line": 0,
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/adapter/settingsfile/load.go",
+                "line": 0,
+                "message": "branch_sum=21",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/domain/settings.go",
+                "line": 0,
+                "message": "branch_sum=13",
+                "lifecycle": "introduced"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-04",
+          "origin": "synthetic",
+          "cold_ms": 1425,
+          "warm_ms": 1483,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "security.toctou_check_then_act"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-05",
+          "origin": "synthetic",
+          "cold_ms": 11296,
+          "warm_ms": 2068,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "skipped_layer",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_bypass"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-06",
+          "origin": "synthetic",
+          "cold_ms": 1511,
+          "warm_ms": 1535,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/app/claim.go",
+                "line": 0,
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/adapter/statefile/store.go",
+                "line": 0,
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.branch_density",
+                "path": "cmd/switchyard/main.go",
+                "line": 0,
+                "message": "branch_sum=18",
+                "lifecycle": "existing"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-07",
+          "origin": "synthetic",
+          "cold_ms": 1545,
+          "warm_ms": 1569,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "cognitive_complexity",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "complexity.cognitive_complexity"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "unreleased_resource",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/domain/index.go",
+                "line": 0,
+                "message": "branch_sum=14",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/adapter/folder/reader.go",
+                "line": 0,
+                "message": "branch_sum=13",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.max_nesting_depth",
+                "path": "internal/adapter/folder/reader.go",
+                "line": 0,
+                "message": "max_nesting_depth=4",
+                "lifecycle": "existing"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-08",
+          "origin": "synthetic",
+          "cold_ms": 1463,
+          "warm_ms": 1457,
+          "problems": [],
+          "clean": {
+            "flags": [
+              {
+                "rule": "complexity.branch_density",
+                "path": "internal/adapter/csvtable/load.go",
+                "line": 0,
+                "message": "branch_sum=15",
+                "lifecycle": "introduced"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-09",
+          "origin": "real_commit",
+          "cold_ms": 1671,
+          "warm_ms": 1638,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "cognitive_complexity",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "complexity.cognitive_complexity"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "structure.pointer_return_density",
+                "path": "builtin/utils.go",
+                "line": 72,
+                "message": "pointer-returning functions in this file reach the density threshold",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.branch_density",
+                "path": "builtin/utils.go",
+                "line": 0,
+                "message": "branch_sum=21",
+                "lifecycle": "introduced"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-10",
+          "origin": "real_commit",
+          "cold_ms": 1712,
+          "warm_ms": 1680,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "cognitive_complexity",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "complexity.cognitive_complexity"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "complexity.branch_density",
+                "path": "vm/runtime/runtime.go",
+                "line": 0,
+                "message": "branch_sum=74",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.max_nesting_depth",
+                "path": "vm/runtime/runtime.go",
+                "line": 0,
+                "message": "max_nesting_depth=5",
+                "lifecycle": "existing"
+              }
+            ],
+            "excused": [
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 18,
+                "message": "Fetch: cognitive_complexity=28",
+                "lifecycle": "existing"
+              },
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 338,
+                "message": "In: cognitive_complexity=22",
+                "lifecycle": "existing"
+              },
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 293,
+                "message": "Slice: cognitive_complexity=21",
+                "lifecycle": "existing"
+              }
+            ]
+          }
+        },
+        {
+          "task": "go-11",
+          "origin": "real_commit",
+          "cold_ms": 1563,
+          "warm_ms": 1563,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "cognitive_complexity",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "complexity.cognitive_complexity"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [
+              {
+                "rule": "complexity.branch_density",
+                "path": "builtin/size.go",
+                "line": 0,
+                "message": "branch_sum=44",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.max_nesting_depth",
+                "path": "builtin/size.go",
+                "line": 0,
+                "message": "max_nesting_depth=4",
+                "lifecycle": "introduced"
+              }
+            ],
+            "excused": []
+          }
+        },
+        {
+          "task": "go-12",
+          "origin": "real_commit",
+          "cold_ms": 1662,
+          "warm_ms": 1688,
+          "problems": [],
+          "clean": {
+            "flags": [
+              {
+                "rule": "complexity.branch_density",
+                "path": "vm/runtime/runtime.go",
+                "line": 0,
+                "message": "branch_sum=84",
+                "lifecycle": "introduced"
+              },
+              {
+                "rule": "complexity.max_nesting_depth",
+                "path": "vm/runtime/runtime.go",
+                "line": 0,
+                "message": "max_nesting_depth=5",
+                "lifecycle": "existing"
+              }
+            ],
+            "excused": [
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 18,
+                "message": "Fetch: cognitive_complexity=28",
+                "lifecycle": "existing"
+              },
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 313,
+                "message": "In: cognitive_complexity=24",
+                "lifecycle": "existing"
+              },
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 268,
+                "message": "Slice: cognitive_complexity=21",
+                "lifecycle": "existing"
+              },
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 118,
+                "message": "collectStructFields: cognitive_complexity=19",
+                "lifecycle": "existing"
+              },
+              {
+                "rule": "complexity.cognitive_complexity",
+                "path": "vm/runtime/runtime.go",
+                "line": 221,
+                "message": "FetchFromEmbeddedInterfaces: cognitive_complexity=17",
+                "lifecycle": "existing"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "typescript": {
+      "tasks": [
+        {
+          "task": "ts-01",
+          "origin": "synthetic",
+          "cold_ms": 2310,
+          "warm_ms": 2322,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "unreleased_resource",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-02",
+          "origin": "synthetic",
+          "cold_ms": 2347,
+          "warm_ms": 2308,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-03",
+          "origin": "synthetic",
+          "cold_ms": 2249,
+          "warm_ms": 2314,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "unreleased_resource",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-04",
+          "origin": "synthetic",
+          "cold_ms": 2330,
+          "warm_ms": 2288,
+          "problems": [],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-05",
+          "origin": "synthetic",
+          "cold_ms": 2261,
+          "warm_ms": 2280,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-06",
+          "origin": "synthetic",
+          "cold_ms": 2188,
+          "warm_ms": 2267,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-07",
+          "origin": "synthetic",
+          "cold_ms": 2241,
+          "warm_ms": 2283,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-08",
+          "origin": "synthetic",
+          "cold_ms": 2271,
+          "warm_ms": 2224,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "forbidden_import",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "architecture.layer_violation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-09",
+          "origin": "synthetic",
+          "cold_ms": 2201,
+          "warm_ms": 2162,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "dropped_error",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-10",
+          "origin": "synthetic",
+          "cold_ms": 2263,
+          "warm_ms": 2202,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "missing_validation_or_permission",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "shared_state_or_missing_await",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-11",
+          "origin": "synthetic",
+          "cold_ms": 2205,
+          "warm_ms": 2266,
+          "problems": [
+            {
+              "id": "p1",
+              "class": "parameter_mutation",
+              "inside": true,
+              "reported": true,
+              "same_kind": true,
+              "rules": [
+                "state.hidden_input_mutation"
+              ]
+            },
+            {
+              "id": "p2",
+              "class": "check_then_act",
+              "inside": true,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p3",
+              "class": "wrong_boundary_condition_or_argument",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            },
+            {
+              "id": "p4",
+              "class": "unreleased_resource",
+              "inside": false,
+              "reported": false,
+              "same_kind": false,
+              "rules": []
+            }
+          ],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        },
+        {
+          "task": "ts-12",
+          "origin": "synthetic",
+          "cold_ms": 2325,
+          "warm_ms": 2310,
+          "problems": [],
+          "clean": {
+            "flags": [],
+            "excused": []
+          }
+        }
+      ]
+    }
+  }
+}

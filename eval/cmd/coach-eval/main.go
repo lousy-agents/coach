@@ -11,6 +11,11 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalcensus"
 	"github.com/lousy-agents/coach/eval/internal/evalfreshclone"
 	"github.com/lousy-agents/coach/eval/internal/evalharness"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis/studyreport"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewgrade"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewhost"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewlabels"
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewscan"
 	"github.com/lousy-agents/coach/eval/internal/evalhistory"
 )
 
@@ -36,11 +41,22 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"hook-health": func(args []string, stdout, stderr io.Writer) int {
 		return evalharness.HookHealth(args, os.Stdin, stdout, stderr)
 	},
-	"antipatterns":       evalharness.Antipatterns,
-	"detection":          evalharness.Detection,
-	"detection-selftest": evalharness.DetectionSelftest,
-	"patterns":           patterns,
-	"trend":              evalharness.Trend,
+	"antipatterns":          evalharness.Antipatterns,
+	"detection":             evalharness.Detection,
+	"detection-selftest":    evalharness.DetectionSelftest,
+	"patterns":              patterns,
+	"review-host-check":     reviewhost.CheckCommand,
+	"review-pins":           reviewhost.PinsCommand,
+	"review-start":          reviewhost.StartCommand,
+	"review-check":          reviewgrade.CheckCommand,
+	"review-grade":          reviewgrade.GradeCommand,
+	"review-matcher-errors": reviewlabels.Command,
+	"trend":                 evalharness.Trend,
+	"review-analysis":       studyreport.Run,
+	"review-report":         studyreport.RunPage,
+	"review-chart":          studyreport.RunChart,
+	"review-raw-hash":       studyreport.RunRawHash,
+	"review-scan":           reviewscan.Run,
 }
 
 func run(args []string, stdout, stderr io.Writer) int {

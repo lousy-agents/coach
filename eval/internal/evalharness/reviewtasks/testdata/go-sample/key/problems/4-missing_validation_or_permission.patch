@@ -1,0 +1,21 @@
+diff --git a/internal/service/split.go b/internal/service/split.go
+new file mode 100644
+index 0000000..2cc961a
+--- /dev/null
++++ b/internal/service/split.go
+@@ -0,0 +1,15 @@
++package service
++
++import "errors"
++
++// ErrParts is returned for a number of parts that cannot be made.
++var ErrParts = errors.New("a parcel splits into one part or more")
++
++// Split divides a weight over parts.
++func Split(weight, parts int) ([]int, error) {
++	split := []int{}
++	for range parts {
++		split = append(split, weight/parts)
++	}
++	return split, nil
++}

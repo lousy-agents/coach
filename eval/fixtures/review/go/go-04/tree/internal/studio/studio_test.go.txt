@@ -1,0 +1,93 @@
+package studio
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"example.com/kilnbook/internal/pottery"
+)
+
+type memory []Event
+
+func (m *memory) Events() ([]Event, error) { return *m, nil }
+
+func (m *memory) Append(next func([]Event) (Event, error)) error {
+	e, err := next(*m)
+	if err == nil {
+		*m = append(*m, e)
+	}
+	return err
+}
+
+// desks returns the desks of Sam, who works here, and of Ada and Ben.
+func desks(t *testing.T) (sam, ada, ben *Desk) {
+	t.Helper()
+	clock := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
+	s := New([]pottery.Member{{Name: "sam", Staff: true}, {Name: "ada"}, {Name: "ben"}}, &memory{}, func() time.Time {
+		clock = clock.Add(time.Hour)
+		return clock
+	})
+	var all [3]*Desk
+	for i, name := range []string{"Sam", "ada", "ben"} {
+		d, err := s.Desk(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all[i] = d
+	}
+	return all[0], all[1], all[2]
+}
+
+func add(t *testing.T, d *Desk, name string, size pottery.Size) int {
+	t.Helper()
+	p, err := d.Add(name, size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.Number
+}
+
+func TestOwnership(t *testing.T) {
+	sam, ada, ben := desks(t)
+	bowl := add(t, ada, "bowl", pottery.Size{Width: 9, Depth: 9, Height: 9})
+	for name, err := range map[string]error{
+		"another member removes": ben.Remove(bowl),
+		"the owner fires":        ada.Move(bowl, pottery.Bisqued),
+		"another member moves":   ben.Move(bowl, pottery.Glazed),
+	} {
+		if !errors.Is(err, ErrNotAllowed) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := sam.Move(bowl, pottery.Finished); err == nil {
+		t.Error("skipped two stages")
+	}
+	if err := sam.Move(bowl, pottery.Bisqued); err != nil {
+		t.Fatal(err)
+	}
+	if err := ada.Remove(bowl); !errors.Is(err, ErrNotAllowed) {
+		t.Errorf("owner removes a fired piece: %v", err)
+	}
+	if err := sam.Remove(bowl); err != nil {
+		t.Error(err)
+	}
+	if next := add(t, ada, "cup", pottery.Size{}); next != bowl+1 {
+		t.Errorf("number %d was used again", next)
+	}
+}
+
+func TestPieces(t *testing.T) {
+	sam, ada, ben := desks(t)
+	add(t, ada, "bowl", pottery.Size{})
+	add(t, ben, "cup", pottery.Size{})
+	if got, err := ada.Pieces(false); err != nil || len(got) != 1 || got[0].Name != "bowl" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	if got, err := sam.Pieces(true); err != nil || len(got) != 2 || got[1].Name != "cup" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	if _, err := ada.Pieces(true); !errors.Is(err, ErrNotAllowed) {
+		t.Errorf("got %v", err)
+	}
+}

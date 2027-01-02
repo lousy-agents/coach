@@ -1,0 +1,45 @@
+{
+  "schema_version": "1",
+  "language": "go",
+  "roots": [
+    "."
+  ],
+  "layers": [
+    {
+      "name": "timing",
+      "prefixes": [
+        "internal/timing"
+      ]
+    },
+    {
+      "name": "sheet",
+      "prefixes": [
+        "internal/sheet"
+      ]
+    },
+    {
+      "name": "race",
+      "prefixes": [
+        "internal/race"
+      ]
+    }
+  ],
+  "forbidden_imports": [
+    {
+      "from": "timing",
+      "to": "sheet"
+    },
+    {
+      "from": "sheet",
+      "to": "timing"
+    },
+    {
+      "from": "race",
+      "to": "timing"
+    },
+    {
+      "from": "race",
+      "to": "sheet"
+    }
+  ]
+}

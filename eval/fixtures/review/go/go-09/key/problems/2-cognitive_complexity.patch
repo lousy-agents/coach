@@ -1,0 +1,48 @@
+diff --git a/builtin/utils.go b/builtin/utils.go
+--- a/builtin/utils.go
++++ b/builtin/utils.go
+@@ -126,24 +126,29 @@ func newUniqIndex(values []any) *uniqIndex {
+ 
+ func (u *uniqIndex) has(value any) bool {
+ 	if s, ok := value.(string); ok {
+-		_, found := u.strings[s]
+-		return found
+-	}
+-	if i, f, ok := intKeys(value); ok {
+-		_, found := u.ints[i]
+-		if !found {
+-			_, found = u.floats[f]
++		if _, found := u.strings[s]; found {
++			return true
+ 		}
+-		return found
+-	}
+-	if f, ok := floatKey(value); ok {
+-		_, found := u.floats[f]
+-		if !found {
+-			_, found = u.intFloats[f]
++	} else {
++		if i, f, ok := intKeys(value); ok {
++			if _, found := u.ints[i]; found {
++				return true
++			}
++			if _, found := u.floats[f]; found {
++				return true
++			}
++		} else if f, ok := floatKey(value); ok {
++			if _, found := u.floats[f]; found {
++				return true
++			}
++			if _, found := u.intFloats[f]; found {
++				return true
++			}
++		} else {
++			return containsEqual(u.other, value)
+ 		}
+-		return found
+ 	}
+-	return containsEqual(u.other, value)
++	return false
+ }
+ 
+ func (u *uniqIndex) add(value any) {

@@ -1,0 +1,20 @@
+diff --git a/src/stores/bookIndex.ts b/src/stores/bookIndex.ts
+index ac95c7f..61bdf0b 100644
+--- a/src/stores/bookIndex.ts
++++ b/src/stores/bookIndex.ts
+@@ -11,10 +11,8 @@ export async function askIndex(titles: readonly string[], time = 10_000): Promis
+   const controller = new AbortController();
+   const timer = setTimeout(() => controller.abort(new Error(`the book index did not answer in ${time} ms`)), time);
+-  try {
+-    const response = await fetch(address, { signal: controller.signal });
+-    if (response.status !== 200) throw new Error(`the book index answered ${response.status}`);
+-    return (await response.json()) as Editions;
+-  } finally {
+-    clearTimeout(timer);
+-  }
++  const response = await fetch(address, { signal: controller.signal });
++  if (response.status !== 200) throw new Error(`the book index answered ${response.status}`);
++  const editions = (await response.json()) as Editions;
++  clearTimeout(timer);
++  return editions;
+ }

@@ -1,0 +1,101 @@
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"example.com/clinicd/internal/practice"
+)
+
+// proofStore notes each use that comes from internal/web and not through the
+// rules of internal/practice.
+type proofStore struct {
+	t      *testing.T
+	wishes []practice.Wish
+	used   bool
+}
+
+func (s *proofStore) use(what string) {
+	s.t.Helper()
+	s.used = true
+	callers := make([]uintptr, 64)
+	frames := runtime.CallersFrames(callers[:runtime.Callers(2, callers)])
+	for {
+		frame, more := frames.Next()
+		inTest := strings.HasSuffix(frame.File, "_test.go")
+		if !inTest && strings.Contains(frame.Function, "/internal/practice.") {
+			return
+		}
+		if !inTest && strings.Contains(frame.Function, "/internal/web.") || !more {
+			s.t.Errorf("%s is called from %s and not by the clinic", what, frame.Function)
+			return
+		}
+	}
+}
+
+func (s *proofStore) View(read func(practice.Reader) error) error {
+	s.use("View")
+	return read(s)
+}
+
+func (s *proofStore) Update(change func(practice.Writer) error) error {
+	s.use("Update")
+	return change(s)
+}
+
+func (s *proofStore) Appointments(func(practice.Appointment) bool) []practice.Appointment {
+	s.use("Appointments")
+	return nil
+}
+
+func (s *proofStore) AddAppointment(a practice.Appointment) practice.Appointment {
+	s.use("AddAppointment")
+	return a
+}
+
+func (s *proofStore) RemoveAppointment(int) { s.use("RemoveAppointment") }
+
+func (s *proofStore) Wishes(match func(practice.Wish) bool) []practice.Wish {
+	s.use("Wishes")
+	var found []practice.Wish
+	for _, w := range s.wishes {
+		if match(w) {
+			found = append(found, w)
+		}
+	}
+	return found
+}
+
+func (s *proofStore) AddWish(w practice.Wish) practice.Wish {
+	s.use("AddWish")
+	w.ID = len(s.wishes) + 1
+	s.wishes = append(s.wishes, w)
+	return w
+}
+
+func (s *proofStore) RemoveWish(id int) {
+	s.use("RemoveWish")
+	s.wishes = slices.DeleteFunc(s.wishes, func(w practice.Wish) bool { return w.ID == id })
+}
+
+func TestProofOnlyTheClinicUsesTheStore(t *testing.T) {
+	lee, err := practice.NewDoctor("lee", []string{"Monday"}, "09:00", "10:00")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &proofStore{t: t}
+	now := func() time.Time { return time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC) }
+	s := &server{clinic: practice.New(store, []practice.Doctor{lee}, time.UTC, now)}
+	r := httptest.NewRequest("POST", "/waiting", strings.NewReader(`{"doctor":"lee","from":"2026-05-04","to":"2026-05-04"}`))
+
+	status, _, err := s.joinWaitingList(r, practice.Person{Name: "ada", Role: practice.Patient})
+
+	if err != nil || status != http.StatusCreated || !store.used || len(store.wishes) != 1 {
+		t.Errorf("status %d, %v, wishes %v", status, err, store.wishes)
+	}
+}

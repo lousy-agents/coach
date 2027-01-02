@@ -1,0 +1,11 @@
+diff --git a/src/stores/kitFile.ts b/src/stores/kitFile.ts
+index 8a64203..95cef41 100644
+--- a/src/stores/kitFile.ts
++++ b/src/stores/kitFile.ts
+@@ -11,5 +11,5 @@ export const readKitText = (folder: string): Promise<string> => readText(kitPath
+ export async function saveKit(folder: string, kit: Kit): Promise<void> {
+   const path = kitPath(folder);
+-  await copyFile(path, `${path}.bak`);
++  copyFile(path, `${path}.bak`);
+   await writeFile(path, `${JSON.stringify(kit, null, 2)}\n`);
+ }

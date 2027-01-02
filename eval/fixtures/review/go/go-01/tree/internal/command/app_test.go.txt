@@ -1,0 +1,67 @@
+package command
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+type result struct {
+	code     int
+	out, err string
+}
+
+// newRunner returns a function that runs commands on one library file, always
+// on 10 January 2026.
+func newRunner(t *testing.T) func(args ...string) result {
+	t.Helper()
+	data := filepath.Join(t.TempDir(), "lib.json")
+	return func(args ...string) result {
+		var out, err bytes.Buffer
+		now := func() time.Time { return time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC) }
+		app := App{Out: &out, Err: &err, Now: now}
+		code := app.Run(append([]string{"-data", data}, args...))
+		return result{code, out.String(), err.String()}
+	}
+}
+
+func TestLendingRound(t *testing.T) {
+	run := newRunner(t)
+	run("add", "-title", "Ave verum", "-composer", "Mozart", "-copies", "10")
+	if r := run("add", "-title", "Locus iste", "-composer", "Bruckner", "-copies", "8"); r.out != "P002\n" {
+		t.Fatalf("%+v", r)
+	}
+	if r := run("lend", "P002", "Ada", "3"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	if r := run("loans", "ada"); !strings.Contains(r.out, "2026-03-11  Ada     P002  Locus iste  3") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("return", "P002", "Ada"); r.out != "3 copies came back\n" {
+		t.Errorf("%+v", r)
+	}
+	if r := run("list", "bruck"); strings.Count(r.out, "\n") != 2 {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestExitCodes(t *testing.T) {
+	run := newRunner(t)
+	for _, c := range []struct {
+		code int
+		args []string
+	}{
+		{2, nil},
+		{2, []string{"sing"}},
+		{2, []string{"lend", "P001", "Ada", "many"}},
+		{2, []string{"-today", "tomorrow", "loans", "-overdue"}},
+		{1, []string{"lend", "P001", "Ada", "1"}},
+		{0, []string{"loans", "-overdue"}},
+	} {
+		if r := run(c.args...); r.code != c.code || (c.code != 0) != (r.err != "") {
+			t.Errorf("%q: %+v, want code %d", c.args, r, c.code)
+		}
+	}
+}

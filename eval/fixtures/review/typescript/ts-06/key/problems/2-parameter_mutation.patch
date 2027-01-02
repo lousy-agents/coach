@@ -1,0 +1,11 @@
+diff --git a/src/model/kit.ts b/src/model/kit.ts
+index 2e773cd..6730b3b 100644
+--- a/src/model/kit.ts
++++ b/src/model/kit.ts
+@@ -34,4 +34,5 @@ export function missingFrom(kit: Kit, found: readonly Tool[]): Tool[] {
+ // withTools gives a kit that has the tools after its own.
+ export function withTools(kit: Kit, added: readonly Tool[]): Kit {
+-  return { ...kit, tools: [...kit.tools, ...added] };
++  kit.tools.push(...added);
++  return kit;
+ }

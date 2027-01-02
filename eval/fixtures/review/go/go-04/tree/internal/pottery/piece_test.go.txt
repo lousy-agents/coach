@@ -1,0 +1,35 @@
+package pottery
+
+import "testing"
+
+func TestParseSize(t *testing.T) {
+	if s, err := ParseSize("12X100x1"); err != nil || s != (Size{12, 100, 1}) || s.String() != "12x100x1" {
+		t.Errorf("got %v, %v", s, err)
+	}
+	for _, bad := range []string{"", "12", "12x12", "1x1x1x1", "0x1x1", "1x101x1", "1x1x-1", "1 x1x1"} {
+		if _, err := ParseSize(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func TestStages(t *testing.T) {
+	stage, steps := Raw, 0
+	for next, ok := stage.Next(); ok; next, ok = stage.Next() {
+		stage = next
+		steps++
+	}
+	if stage != Collected || steps != 4 {
+		t.Errorf("stopped at %s after %d steps", stage, steps)
+	}
+}
+
+func TestParseMembers(t *testing.T) {
+	got, err := ParseMembers("sam staff\n\nada\n")
+	if err != nil || len(got) != 2 || !got[0].Staff || got[1].Staff {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	if _, err := ParseMembers("ada lovelace"); err == nil {
+		t.Error("accepted a second name")
+	}
+}

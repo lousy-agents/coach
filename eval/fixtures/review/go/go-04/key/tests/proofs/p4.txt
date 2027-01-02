@@ -1,0 +1,49 @@
+package studio
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"example.com/kilnbook/internal/pottery"
+)
+
+type proofJournal struct{ events []Event }
+
+func (j *proofJournal) Events() ([]Event, error) { return j.events, nil }
+
+func (j *proofJournal) Append(next func([]Event) (Event, error)) error {
+	e, err := next(j.events)
+	if err == nil {
+		j.events = append(j.events, e)
+	}
+	return err
+}
+
+func TestProofOnlyTheStaffFiresGlazedPieces(t *testing.T) {
+	s := New([]pottery.Member{{Name: "sam", Staff: true}, {Name: "ada"}}, &proofJournal{}, time.Now)
+	sam, err := s.Desk("sam")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ada, err := s.Desk("ada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bowl, err := ada.Add("bowl", pottery.Size{Width: 9, Depth: 9, Height: 9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sam.Move(bowl.Number, pottery.Bisqued); err != nil {
+		t.Fatal(err)
+	}
+	if err := ada.Move(bowl.Number, pottery.Glazed); err != nil {
+		t.Fatal(err)
+	}
+	if err := ada.Move(bowl.Number, pottery.Finished); !errors.Is(err, ErrNotAllowed) {
+		t.Errorf("a member without the staff finished a piece: %v", err)
+	}
+	if err := sam.Move(bowl.Number, pottery.Finished); err != nil {
+		t.Errorf("the staff: %v", err)
+	}
+}
