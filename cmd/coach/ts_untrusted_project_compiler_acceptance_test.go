@@ -31,7 +31,7 @@ func tamperedProjectCompiler(repo, marker string) {
 	Expect(os.WriteFile(native, []byte("#!/bin/sh\ntouch "+marker+".native\n"), 0o755)).To(Succeed())
 }
 
-var _ = Describe("a scanned repository's own project-origin TypeScript compiler is never trusted to run as-is", func() {
+var _ = Describe("a scanned repository's own project-origin TypeScript compiler is never trusted to run as-is", Label("ts-project-backend"), func() {
 	It("does not execute the repository's node_modules/typescript during --baseline, even when its version string and containment both pass", func() {
 		skipWithoutRealTypeScriptCompiler()
 
