@@ -14,14 +14,15 @@ import (
 type byNameImports struct {
 	snapshot fs.FS
 	dirs     map[string]string
-	followed map[string]bool
-	unseen   map[string]bool
+	// reached is the text of the imports that the model led to a file.
+	reached []string
+	unseen  map[string]bool
 }
 
 // unfollowedImports marks on each file the packages it imports by name where the model does not lead to their source,
 // and returns the packages that a scan would not see imported by name.
 func unfollowedImports(snapshot fs.FS, model projectmodel.Model, files []policyproposal.File, packages map[string]manifest) ([]policyproposal.File, []policyproposal.UnfollowedPackage) {
-	seen := byNameImports{snapshot: snapshot, dirs: map[string]string{}, followed: map[string]bool{}, unseen: map[string]bool{}}
+	seen := byNameImports{snapshot: snapshot, dirs: map[string]string{}, unseen: map[string]bool{}}
 	for dir, found := range packages {
 		seen.dirs[found.Name] = dir
 	}
@@ -33,7 +34,7 @@ func unfollowedImports(snapshot fs.FS, model projectmodel.Model, files []policyp
 	for _, edge := range model.ImportEdges {
 		file := strings.TrimPrefix(edge.From, "file:")
 		if edge.Resolution == "snapshot" {
-			seen.noteFollowed(file, edge.Site)
+			seen.reached = append(seen.reached, seen.statementAt(file, edge.Site))
 		} else if name, ok := seen.named(edge.To); ok {
 			// An example, script, test or declaration file may have settings of its own, and what it cannot reach says
 			// nothing about whether a scan sees the product import a package.
@@ -64,12 +65,12 @@ func namesAsset(specifier string) bool {
 	return slices.Contains([]string{".css", ".scss", ".json", ".svg", ".png"}, path.Ext(specifier))
 }
 
-// unfollowed is the packages that some import by name does not reach, and those no import has shown to be reached
-// whose manifest does not lead to committed source.
+// unfollowed is the packages that some import by name does not reach, and those with an entry point that no import
+// has shown to be reached and that does not lead to committed source.
 func (b byNameImports) unfollowed(packages map[string]manifest) []policyproposal.UnfollowedPackage {
 	var unfollowed []policyproposal.UnfollowedPackage
 	for dir, found := range packages {
-		if b.unseen[found.Name] || !b.followed[found.Name] && !found.leadsToSource(b.snapshot, dir) {
+		if b.unseen[found.Name] || !found.leadsToSource(b.snapshot, dir, b.reaches(found.Name)) {
 			unfollowed = append(unfollowed, policyproposal.UnfollowedPackage{Name: found.Name, Dir: dir, Imported: b.unseen[found.Name]})
 		}
 	}

@@ -7,20 +7,18 @@ import (
 	"strings"
 )
 
-// noteFollowed records the packages whose name is written on the import at site, which the model led to a file.
-func (b byNameImports) noteFollowed(file, site string) {
-	statement := b.statementAt(file, site)
-	for name := range b.dirs {
-		if quotes(statement, name) {
-			b.followed[name] = true
-		}
+// reaches is whether some import of the package's subpath, as its exports write it, was led to a file.
+func (b byNameImports) reaches(name string) func(subpath string) bool {
+	return func(subpath string) bool {
+		specifier := name + strings.TrimPrefix(subpath, ".")
+		return slices.ContainsFunc(b.reached, func(statement string) bool { return quotes(statement, specifier) })
 	}
 }
 
-// quotes is whether statement holds name, or a subpath of it, as a quoted specifier.
-func quotes(statement, name string) bool {
+// quotes is whether statement holds specifier, whole, as a quoted string.
+func quotes(statement, specifier string) bool {
 	return slices.ContainsFunc([]string{`'`, `"`, "`"}, func(quote string) bool {
-		return strings.Contains(statement, quote+name+quote) || strings.Contains(statement, quote+name+"/")
+		return strings.Contains(statement, quote+specifier+quote)
 	})
 }
 

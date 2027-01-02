@@ -11,26 +11,23 @@ import (
 // standardConditions are the export conditions that resolution takes with no setting of the project's.
 var standardConditions = []string{"types", "import", "require", "node", "default"}
 
-// leadsToSource is whether every entry point the manifest names is committed TypeScript. It is strict, because
-// which condition a resolver takes depends on settings that are not read here.
-func (m manifest) leadsToSource(snapshot fs.FS, dir string) bool {
-	entries := []any{m.Main}
-	if m.Main == "" {
+// leadsToSource is whether every entry point the manifest names is committed TypeScript, or is one that reached says
+// an import has been led through. It is strict, because which condition a resolver takes depends on settings that
+// are not read here. A pattern with "*" is never vouched for, since one import shows nothing of the others.
+func (m manifest) leadsToSource(snapshot fs.FS, dir string, reached func(subpath string) bool) bool {
+	if len(m.Exports) > 0 {
+		var exports any
+		return json.Unmarshal(m.Exports, &exports) == nil && allSource(snapshot, dir, subpathsOf(exports), reached)
+	}
+	entry := m.Main
+	if entry == "" {
 		// With no entry field and no index, the package cannot be imported by its bare name at all.
 		if !hasIndex(snapshot, dir) {
-			return len(m.Exports) == 0 || m.exportsLeadToSource(snapshot, dir)
+			return true
 		}
-		entries = []any{"index"}
+		entry = "index"
 	}
-	if len(m.Exports) > 0 {
-		return m.exportsLeadToSource(snapshot, dir)
-	}
-	return allSource(snapshot, dir, entries)
-}
-
-func (m manifest) exportsLeadToSource(snapshot fs.FS, dir string) bool {
-	var exports any
-	return json.Unmarshal(m.Exports, &exports) == nil && allSource(snapshot, dir, subpathsOf(exports))
+	return allSource(snapshot, dir, map[string]any{".": entry}, reached)
 }
 
 func hasIndex(snapshot fs.FS, dir string) bool {
@@ -40,8 +37,11 @@ func hasIndex(snapshot fs.FS, dir string) bool {
 	})
 }
 
-func allSource(snapshot fs.FS, dir string, entries []any) bool {
-	for _, entry := range entries {
+func allSource(snapshot fs.FS, dir string, entries map[string]any, reached func(subpath string) bool) bool {
+	for subpath, entry := range entries {
+		if !strings.Contains(subpath, "*") && reached(subpath) {
+			continue
+		}
 		targets := targetsOf(entry)
 		if len(targets) == 0 || slices.ContainsFunc(targets, func(target string) bool { return !isSource(snapshot, path.Join(dir, target)) }) {
 			return false

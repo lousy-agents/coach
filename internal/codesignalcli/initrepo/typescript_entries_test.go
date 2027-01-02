@@ -27,6 +27,7 @@ func TestManifestLeadsToSource(t *testing.T) {
 		{"one standard condition is build output", "p", `{"exports":{".":{"types":"./types.d.ts","default":"./dist/index.js"}}}`, false},
 		{"only a custom condition", "p", `{"exports":{"@x/source":"./src/index.ts"}}`, false},
 		{"a second subpath is build output", "p", `{"exports":{".":"./src/index.ts","./b":"./dist/b.js"}}`, false},
+		{"a subpath an import has reached", "p", `{"exports":{".":"./src/index.ts","./reached":"./dist/b.js"}}`, true},
 		{"a data subpath is not code", "p", `{"exports":{".":"./src/index.ts","./package.json":"./package.json"}}`, true},
 		{"a wildcard over a committed folder", "p", `{"exports":{"./*":"./src/*.ts"}}`, true},
 		{"a wildcard over build output", "p", `{"exports":{"./*":"./dist/*.js"}}`, false},
@@ -38,7 +39,7 @@ func TestManifestLeadsToSource(t *testing.T) {
 		if err := json.Unmarshal([]byte(c.manifest), &declared); err != nil {
 			t.Fatal(err)
 		}
-		if got := declared.leadsToSource(snapshot, c.dir); got != c.want {
+		if got := declared.leadsToSource(snapshot, c.dir, func(subpath string) bool { return subpath == "./reached" }); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -57,6 +58,15 @@ func TestByNameImportsThatCount(t *testing.T) {
 	} {
 		if _, got := seen.named(c.to); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.to, got, c.want)
+		}
+	}
+}
+
+func TestImportReachesOnlyTheSubpathItNames(t *testing.T) {
+	reaches := byNameImports{reached: []string{"import { q } from '@shop/db/client'"}}.reaches("@shop/db")
+	for subpath, want := range map[string]bool{"./client": true, ".": false, "./clien": false, "./server": false} {
+		if got := reaches(subpath); got != want {
+			t.Errorf("%s: got %v, want %v", subpath, got, want)
 		}
 	}
 }

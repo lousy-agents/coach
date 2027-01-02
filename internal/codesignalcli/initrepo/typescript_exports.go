@@ -5,20 +5,20 @@ import (
 	"strings"
 )
 
-// subpathsOf is one value for each subpath that exports names, leaving out files that are not code.
-func subpathsOf(exports any) []any {
-	object, _ := exports.(map[string]any)
-	var subpaths []any
+// subpathsOf is the value for each subpath that exports names, leaving out files that are not code.
+func subpathsOf(exports any) map[string]any {
+	object, isObject := exports.(map[string]any)
+	subpaths := map[string]any{}
 	for key, value := range object {
 		if !strings.HasPrefix(key, ".") {
-			return []any{exports}
+			return map[string]any{".": exports}
 		}
 		if ext := path.Ext(key); ext != ".json" && ext != ".css" && value != nil {
-			subpaths = append(subpaths, value)
+			subpaths[key] = value
 		}
 	}
-	if object == nil {
-		return []any{exports}
+	if !isObject {
+		return map[string]any{".": exports}
 	}
 	return subpaths
 }
