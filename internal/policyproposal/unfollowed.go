@@ -25,12 +25,7 @@ func (p Proposal) withholding(packages []UnfollowedPackage) (Proposal, []string)
 		if pkg.Imported || slices.ContainsFunc(p.Rules, breakable) {
 			names = append(names, pkg.Name)
 		}
-		for _, rule := range p.Rules {
-			if breakable(rule) {
-				from, to := prefixes[rule.From], prefixes[rule.To]
-				p.NotFollowed.add(min(from, to), max(from, to))
-			}
-		}
+		p.notFollowed(prefixes, breakable)
 		p.Rules = slices.DeleteFunc(slices.Clone(p.Rules), breakable)
 	}
 	p.Layers = layersNamedBy(p.Layers, p.Rules)
@@ -42,6 +37,17 @@ func layersNamedBy(layers []Layer, rules []Rule) []Layer {
 	return slices.DeleteFunc(slices.Clone(layers), func(layer Layer) bool {
 		return !slices.ContainsFunc(rules, func(rule Rule) bool { return rule.From == layer.Name || rule.To == layer.Name })
 	})
+}
+
+// notFollowed counts the pair of each rule that is withheld.
+func (p *Proposal) notFollowed(prefixes map[string]string, withheld func(LayerRule) bool) {
+	for _, rule := range p.Rules {
+		if !withheld(rule) {
+			continue
+		}
+		from, to := prefixes[rule.From], prefixes[rule.To]
+		p.NotFollowed.add(min(from, to), max(from, to))
+	}
 }
 
 // untracedSpecifiers is the specifiers that nothing accounts for, each once.

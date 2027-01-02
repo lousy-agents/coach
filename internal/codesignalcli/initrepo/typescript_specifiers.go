@@ -24,17 +24,23 @@ func (r declarations) suppliedElsewhere(dir, specifier string) bool {
 		return true
 	}
 	for {
-		dependencies := r.manifests[dir].dependencies()
-		for _, declared := range []string{name, "@types/" + strings.Replace(strings.TrimPrefix(name, "@"), "/", "__", 1)} {
-			if spec, ok := dependencies[declared]; ok {
-				return !withinRepository(spec)
-			}
+		if spec, ok := declaredSpec(r.manifests[dir].dependencies(), name); ok {
+			return !withinRepository(spec)
 		}
 		if dir == "." {
 			return false
 		}
 		dir = path.Dir(dir)
 	}
+}
+
+// declaredSpec is the specification a manifest gives a dependency, or its types.
+func declaredSpec(dependencies map[string]string, name string) (string, bool) {
+	if spec, ok := dependencies[name]; ok {
+		return spec, true
+	}
+	spec, ok := dependencies["@types/"+strings.Replace(strings.TrimPrefix(name, "@"), "/", "__", 1)]
+	return spec, ok
 }
 
 // dependencyName is the part of a bare specifier that a manifest lists.

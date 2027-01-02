@@ -44,49 +44,10 @@ func unfollowedImports(snapshot fs.FS, declared declarations, model projectmodel
 			seen.reached = append(seen.reached, seen.statementAt(file, edge.Site))
 		} else if i, product := at[file]; product {
 			_, specifier, _ := strings.Cut(edge.To, ":")
-			seen.note(&marked[i], specifier, packages)
+			marked[i] = seen.note(marked[i], specifier, packages)
 		}
 	}
 	return marked, seen.unfollowed(packages, otherwiseNamed)
-}
-
-// note records on file what an import that reached no file may be of.
-func (b byNameImports) note(file *policyproposal.File, specifier string, packages map[string]manifest) {
-	if namesAsset(specifier) {
-		return
-	}
-	dir, named := b.named(specifier)
-	if strings.HasPrefix(specifier, ".") {
-		dir, named = packageHolding(path.Join(path.Dir(file.Path), specifier), packages)
-		if !named {
-			return
-		}
-	}
-	switch {
-	case !named:
-		if !b.declared.suppliedElsewhere(path.Dir(file.Path), specifier) {
-			file.Untraced = append(file.Untraced, specifier)
-		}
-	case dir != file.Package:
-		file.Unseen = append(file.Unseen, dir)
-		// An example or script may have settings of its own, and what it cannot reach says nothing about whether a
-		// scan sees the product import a package.
-		b.unseen[dir] = b.unseen[dir] || !policyproposal.InSideFolder(path.Dir(file.Path))
-	}
-}
-
-// named is the repository package that a specifier names, directly or by a subpath.
-func (b byNameImports) named(specifier string) (string, bool) {
-	return packageNamed(specifier, b.dirs)
-}
-
-func packageHolding(file string, packages map[string]manifest) (string, bool) {
-	for dir := file; dir != "."; dir = path.Dir(dir) {
-		if _, ok := packages[dir]; ok {
-			return dir, true
-		}
-	}
-	return "", false
 }
 
 // namesAsset is whether an import is of a file that holds no code, which no layer rule is about.

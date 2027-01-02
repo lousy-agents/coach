@@ -22,10 +22,9 @@ func TestPathsTargetsThatNameAPackageByItsBuild(t *testing.T) {
 		"*":                        false,
 		"vendor/dist/index":        false,
 	} {
-		got := map[string]bool{}
-		noteBuilt(snapshot, target, packages, got)
-		if got["packages/core"] != built {
-			t.Errorf("%s: got %v, want %v", target, got["packages/core"], built)
+		got := slices.Contains(builtBy(snapshot, target, packages), "packages/core")
+		if got != built {
+			t.Errorf("%s: got %v, want %v", target, got, built)
 		}
 	}
 }

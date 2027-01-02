@@ -25,12 +25,16 @@ func (h hiddenImports) note(file File, units unitGraph) {
 	h.packageOf[unit] = file.Package
 	h.untraced[unit] = h.untraced[unit] || len(file.Untraced) > 0
 	for _, dir := range file.Unseen {
-		for _, to := range units.nodesNamedBy(dir) {
-			if h.unseen[unit] == nil {
-				h.unseen[unit] = map[string]bool{}
-			}
-			h.unseen[unit][to] = true
-		}
+		h.addUnseen(unit, units.nodesNamedBy(dir))
+	}
+}
+
+func (h hiddenImports) addUnseen(from string, to []string) {
+	if h.unseen[from] == nil {
+		h.unseen[from] = map[string]bool{}
+	}
+	for _, unit := range to {
+		h.unseen[from][unit] = true
 	}
 }
 
