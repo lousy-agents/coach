@@ -112,7 +112,7 @@ Coach did not run on them before the plan was fixed. Two agents who held the ans
 
 ## The runs, and what did not go by the plan
 
-The runs began at 22:34 UTC on 1 January 2027 and ended at 00:03 UTC on 2 January, after [the comment with the plan's hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8292728651). [The comment with the hash of the raw records](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8294357136) came before any grading. Nobody looked at results by method before that.
+On 1 January 2027 (UTC) the pilot ran from 22:34 to 22:40. [The comment with the plan's hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8292728651) was posted at 22:42, and the runs that count began at 22:50. The last try ended at 00:02 on 2 January. The runner then pushed the hash of the raw records to `review-study-results` and started the labellers. [The comment with that hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8294357136) followed at 00:10, after the labelling and before any grading. Nobody looked at results by method before that.
 
 - **`go-08` never finished.** The author agent ended normally in all six tries, and the runner could then not store the record. It is one of the four tasks without planted problems. The cause is not known yet. The records are not in the list of raw records.
 - **`ts-02` is left out.** The privacy scan held back two of its records for something that looks like a token. A block counts whole or not at all.
