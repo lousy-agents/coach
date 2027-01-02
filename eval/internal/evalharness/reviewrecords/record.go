@@ -1,6 +1,9 @@
 package reviewrecords
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Record is the raw record of one author session or one arm of a block. raw_record.schema.json describes every field.
 type Record struct {
@@ -124,4 +127,20 @@ type Tree struct {
 type Finding struct {
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`
+}
+
+// HookStarted is when the hook first ran in the process, and false when it never did.
+func (p Process) HookStarted() (time.Time, bool) {
+	var first time.Time
+	for _, run := range p.CoachRuns {
+		if run.Trigger == "hook" && (first.IsZero() || run.StartedAt.Before(first)) {
+			first = run.StartedAt
+		}
+	}
+	return first, !first.IsZero()
+}
+
+// HookRan says whether the hook ran in any process of the record.
+func (r Record) HookRan() bool {
+	return slices.ContainsFunc(r.Processes, func(p Process) bool { _, ran := p.HookStarted(); return ran })
 }

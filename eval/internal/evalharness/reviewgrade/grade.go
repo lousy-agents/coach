@@ -59,6 +59,12 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 		task = task.WithoutRules()
 	}
 	if g.BeforeHookOnly {
+		if !record.HookRan() {
+			// Without a run of the hook the last code is the code without it.
+			for i := range record.Trees {
+				record.Trees[i].At = "review"
+			}
+		}
 		record.Trees = slices.DeleteFunc(record.Trees, func(tree reviewrecords.Tree) bool { return tree.At == "end" })
 		record.Findings, record.Processes = reviewrecords.Unknown[[]reviewrecords.Finding](notGraded), nil
 	}
