@@ -48,6 +48,8 @@ type initRule struct {
 type initUnproposed struct {
 	Cycle     initPairs `json:"cycle"`
 	Unrelated initPairs `json:"unrelated"`
+	// NotFollowed are pairs with an import between them that was not followed.
+	NotFollowed initPairs `json:"not_followed"`
 }
 
 type initPairs struct {
@@ -87,7 +89,7 @@ func InitJSON(w io.Writer, outcome policyproposal.Outcome) error {
 		Policy:         outcome.Policy,
 		FileRules:      outcome.FileRules,
 		Rules:          initRules(outcome),
-		Unproposed:     initUnproposed{Cycle: initPairsOf(outcome.Cycles), Unrelated: initPairsOf(outcome.Unrelated)},
+		Unproposed:     initUnproposed{Cycle: initPairsOf(outcome.Cycles), Unrelated: initPairsOf(outcome.Unrelated), NotFollowed: initPairsOf(outcome.NotFollowed)},
 		Findings:       initFindings(outcome.Verification),
 		Verification:   initVerificationOf(outcome.Verification),
 

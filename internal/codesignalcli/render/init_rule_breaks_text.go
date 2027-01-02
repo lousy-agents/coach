@@ -19,7 +19,7 @@ func writeRuleBreaksText(out *strings.Builder, outcome policyproposal.Outcome, r
 				shellword.Display(finding.Path), finding.Line, shellword.Display(finding.From), shellword.Display(finding.To), ruleState)
 		}
 		out.WriteString("\n")
-	case verification.Complete && len(outcome.UnfollowedPackages) == 0:
+	case verification.Complete && len(outcome.UnfollowedPackages) == 0 && outcome.NotFollowed.Count == 0:
 		out.WriteString("Rule breaks at this commit: 0. That is expected, because the rules copy today's imports.\n" +
 			"They can forbid an import you want, or miss one you do not want.\n\n")
 	}

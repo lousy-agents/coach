@@ -12,6 +12,9 @@ type File struct {
 	// Unseen holds the package directories that the file imports by name where a scan does not follow the import. No
 	// rule may contradict one, and none may rest on one.
 	Unseen []string
+	// Untraced holds the specifiers the file imports that reach no file and that nothing accounts for, so that they
+	// may name any package.
+	Untraced []string
 	// Package is the repository-relative directory of the npm package below the repository root that holds the file,
 	// "" where none does. A workspace root is not one: it holds packages.
 	Package string
@@ -29,6 +32,9 @@ type Proposal struct {
 	// units, though one may still depend on the other through code in no unit. Neither gets a rule.
 	Cycles    Pairs
 	Unrelated Pairs
+	// NotFollowed are the pairs of different packages with an import between them that a scan does not follow, or
+	// may be one, so that no rule is proposed and neither is said to be free of the other.
+	NotFollowed Pairs
 }
 
 // Layer is a unit that at least one rule names.

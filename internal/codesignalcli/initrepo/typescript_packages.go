@@ -26,7 +26,11 @@ func (r *Repository) withPackages(model projectmodel.Model, files []policypropos
 		file.Package = packages.holding(path.Dir(file.Path))
 		placed[i] = file
 	}
-	marked, unfollowed := unfollowedImports(snapshot, model, placed, packages.manifests)
+	declared, err := readDeclarations(snapshot)
+	if err != nil {
+		return nil, nil, fmt.Errorf("reading the manifests at HEAD: %w", err)
+	}
+	marked, unfollowed := unfollowedImports(snapshot, declared, model, placed, packages.manifests)
 	return marked, unfollowed, nil
 }
 

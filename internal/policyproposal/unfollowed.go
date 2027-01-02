@@ -25,6 +25,12 @@ func (p Proposal) withholding(packages []UnfollowedPackage) (Proposal, []string)
 		if pkg.Imported || slices.ContainsFunc(p.Rules, breakable) {
 			names = append(names, pkg.Name)
 		}
+		for _, rule := range p.Rules {
+			if breakable(rule) {
+				from, to := prefixes[rule.From], prefixes[rule.To]
+				p.NotFollowed.add(min(from, to), max(from, to))
+			}
+		}
 		p.Rules = slices.DeleteFunc(slices.Clone(p.Rules), breakable)
 	}
 	p.Layers = layersNamedBy(p.Layers, p.Rules)
@@ -36,4 +42,14 @@ func layersNamedBy(layers []Layer, rules []Rule) []Layer {
 	return slices.DeleteFunc(slices.Clone(layers), func(layer Layer) bool {
 		return !slices.ContainsFunc(rules, func(rule Rule) bool { return rule.From == layer.Name || rule.To == layer.Name })
 	})
+}
+
+// untracedSpecifiers is the specifiers that nothing accounts for, each once.
+func untracedSpecifiers(files []File) []string {
+	var specifiers []string
+	for _, file := range files {
+		specifiers = append(specifiers, file.Untraced...)
+	}
+	slices.Sort(specifiers)
+	return slices.Compact(specifiers)
 }

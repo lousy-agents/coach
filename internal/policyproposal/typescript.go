@@ -28,9 +28,13 @@ func proposeTypeScript(repository Repository, request Request, outcome Outcome) 
 	}
 	proposal, unfollowed := Derive(sources.Files).withoutCompilerEnforcement().withholding(sources.Unfollowed)
 	outcome.UnfollowedPackages = unfollowed
+	outcome.NotFollowed = proposal.NotFollowed
+	if proposal.NotFollowed.Count > 0 {
+		outcome.UntracedImports = untracedSpecifiers(sources.Files)
+	}
 	outcome.Cycles, outcome.Unrelated = proposal.Cycles, proposal.Unrelated
 	if len(proposal.Rules) == 0 {
-		return noRules(outcome, noRulesReason(unfollowed)), nil
+		return noRules(outcome, noRulesReason(outcome)), nil
 	}
 	policy := proposal.Policy(sources.Roots)
 	policy.Language = languageTypeScript
@@ -60,9 +64,13 @@ func unreadTypeScript(outcome Outcome, sources Sources) Outcome {
 	return noRules(outcome, unreadReason("TypeScript")+"Coach cannot read it yet: "+strings.Join(sources.Unread, " "))
 }
 
-func noRulesReason(unfollowed []string) string {
-	if len(unfollowed) == 0 {
+func noRulesReason(outcome Outcome) string {
+	switch {
+	case len(outcome.UnfollowedPackages) > 0:
+		return "Coach does not follow every name of " + strings.Join(outcome.UnfollowedPackages, ", ") + " to committed source, as where package.json points at build output or gives it another name, and proposes no rule that such an import could break"
+	case outcome.NotFollowed.Count > 0:
+		return "Coach cannot trace the imports of " + strings.Join(outcome.UntracedImports, ", ") + ", which may name any package, and proposes no rule that one could break"
+	default:
 		return noDirection
 	}
-	return "Coach does not follow imports of " + strings.Join(unfollowed, ", ") + " by name to committed source, as where package.json points at build output, and proposes no rule that such an import could break"
 }

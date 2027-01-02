@@ -45,19 +45,18 @@ func TestManifestLeadsToSource(t *testing.T) {
 	}
 }
 
-func TestByNameImportsThatCount(t *testing.T) {
-	seen := byNameImports{dirs: map[string]string{"@shop/db": "packages/db"}}
-	for _, c := range []struct {
-		to   string
-		want bool
-	}{
-		{"external:@shop/db", true},
-		{"unresolved:@shop/db/client", true},
-		{"external:@shop/db-tools", false},
-		{"external:@shop/db/theme.css", false},
+func TestSpecifiersSuppliedElsewhere(t *testing.T) {
+	declared := declarations{manifests: map[string]nameTable{
+		".":            {DevDependencies: map[string]string{"hoisted": "^1.0.0"}},
+		"packages/app": {Dependencies: map[string]string{"zod": "^3", "@s/u": "2.0.0", "kernel": "workspace:@x/core@*", "local": "file:../x"}, DevDependencies: map[string]string{"@types/estree": "1"}},
+	}}
+	for specifier, want := range map[string]bool{
+		"zod": true, "zod/v4": true, "@s/u/sub": true, "hoisted": true, "estree": true,
+		"fs/promises": true, "node:test": true, "bun:test": true,
+		"kernel": false, "local": false, "mystery": false, "virtual:thing": false, "@x/other": false, "#a": false,
 	} {
-		if _, got := seen.named(c.to); got != c.want {
-			t.Errorf("%s: got %v, want %v", c.to, got, c.want)
+		if got := declared.suppliedElsewhere("packages/app/src", specifier); got != want {
+			t.Errorf("%s: got %v, want %v", specifier, got, want)
 		}
 	}
 }

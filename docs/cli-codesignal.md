@@ -289,6 +289,8 @@ A part is a directory of the repository, named by its path. In TypeScript, an np
 
 A scan follows an import of one of these packages by name only where it leads to committed source. Where `exports` or `main` points at build output, it does not, and reads the import as external. `--init` then proposes no rule that forbids importing that package and no rule that such an import already breaks, and names the package: in `unfollowed_packages`, and in the text report in place of a count of zero rule breaks. A package is treated as followed where every entry point its manifest names is either one an import by name already leads to a file through, or, under the standard conditions, committed TypeScript. An import shows nothing about another subpath or a `*` pattern.
 
+A package is also treated as not followed where a manifest depends on it under another name (`workspace:`, `npm:`, `file:` or `link:`), where `package.json` `imports` names it, or where a `tsconfig.json` `paths` target inside it is not committed source. An import that reaches no file, and that is neither a Node module nor a dependency a manifest takes from outside the repository, may name any package: `--init` proposes no rule from the part holding it to another package. Pairs of packages kept from a rule in these ways are listed in `unproposed.not_followed`, not as unrelated.
+
 `--init` takes only `--format`, `--no-interactive`, `--project-language` and `--output`. Any other flag exits `2`.
 
 A run that reports a status exits `0`, and rule breaks or an incomplete check of the proposal do not change that.
@@ -324,7 +326,7 @@ When a policy is already there, `--init` reports `already_configured` and writes
 | `file_rules` | The rule IDs that need no policy. |
 | `rules` | One entry for each rule, with `id` and `state` (`proposed` or `off`). A proposed entry has `from`, `to`, `chain` (the shortest import chain behind it), `weak` (a step of the chain is a single import) and `compiler_enforced`. `compiler_enforced` is `false` for TypeScript. An `off` entry has `reason` and `turn_on`. `rules` is empty for `already_configured`. |
 | `unfollowed_packages` | The names of the repository's packages whose imports by name `--init` could not follow, so that no rule forbids importing them. Else empty. |
-| `unproposed` | `cycle` and `unrelated`, the pairs with no rule, each with `count` and a `sample` of up to five pairs. |
+| `unproposed` | `cycle`, `unrelated` and `not_followed`, the pairs with no rule, each with `count` and a `sample` of up to five pairs. |
 | `findings` | One entry for each proposed rule the code already breaks: `rule_id`, `path`, `line`, `from`, `to`. `findings` is empty unless `status` is `proposed`, so an empty list says nothing about an existing policy. |
 | `verification` | `complete` and `causes` for the check of the proposal, `null` unless `proposed`. |
 | `next_action` | `kind`, `requires_person` and `command`, as above. |
