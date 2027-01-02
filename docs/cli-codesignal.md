@@ -1189,6 +1189,9 @@ An import is left out of the second case when its name ends in `.css`, `.scss`,
 `.webm`, `.wav`, `.html`, `.md`, `.txt`, `.graphql`, `.gql`, `.yaml`, `.yml` or
 `.json`, with or without a query such as `?react`.
 
+A bare import naming nothing committed under `baseUrl` is read as a package, so
+an import into a generated or ignored folder there is not reported.
+
 ### A TypeScript project does not analyse JavaScript
 
 Coach analyses TypeScript only. A `tsconfig.json` with `allowJs` can list
