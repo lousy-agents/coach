@@ -244,7 +244,7 @@ three still require `--baseline`. `--init` is not a scan either, and it does not
 | `--project-config <path>` | `.lousy-agents/coach.json`, else a schema-valid root `project.json` | Which policy the scan reads. An explicit path wins and no other file is consulted. Otherwise `.lousy-agents/coach.json` at the repository root, read from disk, then a schema-valid root `project.json` with a deprecation warning. See [Which policy a scan reads](#which-policy-a-scan-reads---project-config). |
 | `--project-language` | the policy's `language`, else `go` | `go` or `typescript`. Names the language of the project analysis and wins over the policy's `language` key ([The `language` key](#the-language-key)). The language selects the project backend when a policy is selected (explicit path or the discovery order above). With no policy selected, the flag does not start project analysis. For TypeScript, `--check-project`, `--prepare-compiler` and `--suggest-project-config` still need `--project-language typescript` on the command line. The Go form of `--suggest-project-config` takes no `--project-language`, and `--project-language go` with it is a usage error. |
 | `--suggest-project-config` | | Write a candidate policy, `.lousy-agents/coach.json` unless `--output` names another path. Go writes it at once. TypeScript asks you to type `approve`. Needs a person at a terminal. See [Write a policy](#write-a-policy---suggest-project-config). |
-| `--init` | | Propose a policy for a Go or TypeScript repository from its committed imports. Writes nothing without `--output`. See [Propose a policy](#propose-a-policy---init). |
+| `--init` | | Propose a policy for a Go or TypeScript repository from its committed imports. Writes nothing without `--output`. See [Propose a policy](#propose-a-policy---init). TypeScript: after v0.19.0. |
 | `--output <path>` | `.lousy-agents/coach.json` | Create-only path for a suggest candidate or an `--init` proposal. When set, this path wins over `.lousy-agents/coach.json`. `--init` writes nothing without it. |
 | `--check-project` | | Read-only TypeScript readiness. Exits `0` on gaps. Not a scan. See [The readiness check](#the-readiness-check---check-project). |
 | `--prepare-compiler` | | Interactive, consented TypeScript compiler setup through **mise only**. Needs a terminal and refuses otherwise. See [Compiler setup](#compiler-setup---prepare-compiler). |
@@ -279,7 +279,7 @@ A canonical policy that is committed at `HEAD` and deleted on disk is not read f
 
 `--output <path>` writes the proposed policy to a new file and replaces nothing. A scan reads `.lousy-agents/coach.json` or `project.json` by itself; for any other path, pass `--project-config <path>`. A repository that already has a policy gets `already_configured`.
 
-One policy reads one language. `--project-language` names it; without the flag it is the language with more source files, Go on a tie, and a repository with no `go.mod` but with TypeScript gets TypeScript. Test and vendored files are not counted. The report lists the other language in `other_languages`, with the command that proposes it. Where the policy path already holds the first language, the second one goes in `.lousy-agents/coach.<language>.json`.
+One policy reads one language. `--project-language` names it; without the flag it is the language with more source files, Go on a tie, and a repository with no `go.mod` but with TypeScript gets TypeScript. Test and vendored files are not counted. The report lists the other language in `other_languages`, with the command that proposes it. Where the policy path already holds the first language, the second one goes in `.lousy-agents/coach.<language>.json`. Mixed-language choices and listings also need a Coach version after v0.19.0.
 
 A TypeScript proposal needs a Coach version after v0.19.0. It also needs a committed `tsconfig.json`, Node 24 or 26 on `PATH`, and a [supported TypeScript](#typescript-project-readiness) that your project or mise installed, which names the version. Coach runs [its own copy](#the-copy-of-typescript-that-coach-runs) of that version: the first time, it downloads it with npm 8.14.0 or later from `PATH`, which needs a network or registry that serves it, and keeps it in your user cache. Where one of these is missing, the status is `needs_prerequisite`, nothing is written, and the report names one next step: the first of `tsconfig.json`, Node, TypeScript and the download that fails. `next_action.command` is `null` there, and the step is the `turn_on` of the `architecture.layer_violation` entry in `rules`.
 
@@ -332,7 +332,7 @@ Later scans that do not pass `--project-config` read that file, so it turns on p
 
 TypeScript writes the file only after you type `approve`, and does not print it on stdout. `--output` still wins. An `--output` of `.lousy-agents/coach.json` is read by later scans like the default; one of the root `project.json` is read, with a deprecation warning, while `.lousy-agents/coach.json` is absent; any other path is read only through `--project-config <path>`, or after it is moved to `.lousy-agents/coach.json`. Never invents layers.
 
-A text baseline scan of a TypeScript repository that reads no project policy prints one line on stderr naming this flag as the next step; that line is never printed for `--base`, for a `--worktree` scan without `--baseline`, for JSON output, or for `--no-interactive`. It prints only on an interactive terminal, so it is also suppressed when `CI` is set.
+A text baseline scan of a TypeScript repository that reads no project policy prints one line on stderr naming [`--init`](#propose-a-policy---init) as the next step; that line is never printed for `--base`, for a `--worktree` scan without `--baseline`, or for JSON output. It is printed under `--no-interactive`, with `CI` set and without a terminal.
 
 After a TypeScript approval, one line on stderr gives the path written, then `(untracked)` when git holds no entry for it or `(it replaces the committed copy)` when it does, and the next step. For a path other than the default `.lousy-agents/coach.json`, the next step names `--project-config <path>`, because a scan reads that file only with that flag. When git's index cannot be read, the line prints neither clause.
 
@@ -737,7 +737,7 @@ Opt into cross-file layer checks with a committed JSON config. Coach does not gu
 
 ### Write the policy file
 
-Write the policy to `.lousy-agents/coach.json` and commit it. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal, so a coding agent starts from `--init`. This example is a Go service whose HTTP handlers must not import the store and must reach the database through `internal/usecases`:
+Write the policy to `.lousy-agents/coach.json` and commit it. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal, so a coding agent starts from `--init` (TypeScript: after v0.19.0). This example is a Go service whose HTTP handlers must not import the store and must reach the database through `internal/usecases`:
 
 ```json
 {

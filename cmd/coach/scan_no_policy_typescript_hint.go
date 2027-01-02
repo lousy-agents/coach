@@ -9,13 +9,13 @@ import (
 	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
-const noPolicyTypeScriptHintLine = "coach codesignal: this scan checked files one by one. It did not analyze the TypeScript project because no project policy was found. Next, in a terminal: coach codesignal --baseline --project-language typescript --suggest-project-config (it asks you to review and approve a policy). Then commit .lousy-agents/coach.json and rerun: coach codesignal --baseline"
+const noPolicyTypeScriptHintLine = "coach codesignal: this scan checked files one by one. It did not analyze the TypeScript project because no project policy was found. Next: coach codesignal --init --project-language typescript (it writes nothing and proposes a policy for you to review)."
 
 // printNoPolicyTypeScriptHint names the next step after a text-report baseline scan that read no project policy in a
 // repository with tracked TypeScript sources (.ts, .tsx, .mts or .cts, not their declaration files or sources under node_modules or a dot-prefixed directory, which
 // the scan never counts). It is message-only: the report and the exit code are left as they are.
 // A JSON report, which the self-review hook reads, never carries it. A policy committed at HEAD and missing on disk is
-// already warned about in the report. The step the hint names needs a terminal, which the hint says; it is printed under
+// already warned about in the report. It is printed under
 // --no-interactive and under CI as well, because that is where a pipeline's reader most needs to learn the project was not analyzed.
 func printNoPolicyTypeScriptHint(dir string, f codesignalFlags, report *codesignal.Report, stderr *os.File) {
 	if !f.baseline || f.format != "text" || report.Scope.Policy != nil {

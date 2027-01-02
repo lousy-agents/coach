@@ -142,7 +142,7 @@ var _ = Describe("what the CLI contract says about --init outside its own sectio
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(string(contract)).To(ContainSubstring("| `--init` | | Propose a policy for a Go or TypeScript repository from its committed imports."))
-		Expect(string(contract)).To(ContainSubstring("so a coding agent starts from `--init`. This example is a Go service"))
+		Expect(string(contract)).To(ContainSubstring("so a coding agent starts from `--init` (TypeScript: after v0.19.0). This example is a Go service"))
 		Expect(string(contract)).NotTo(ContainSubstring("for TypeScript writes the file by hand"))
 	})
 
@@ -152,5 +152,15 @@ var _ = Describe("what the CLI contract says about --init outside its own sectio
 
 		Expect(initContract()).To(ContainSubstring("A TypeScript proposal needs a Coach version after v0.19.0."))
 		Expect(string(readme)).To(ContainSubstring("A TypeScript proposal needs a Coach version after v0.19.0."))
+	})
+})
+
+var _ = Describe("what the CLI contract says about the versions that propose for TypeScript", func() {
+	It("AC-4.2: qualifies the flags table and the mixed-repository paragraph", func() {
+		contract, err := os.ReadFile(filepath.Join("..", "..", "docs", "cli-codesignal.md"))
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(string(contract)).To(ContainSubstring("[Propose a policy](#propose-a-policy---init). TypeScript: after v0.19.0. |"))
+		Expect(initContract()).To(ContainSubstring("Mixed-language choices and listings also need a Coach version after v0.19.0."))
 	})
 })
