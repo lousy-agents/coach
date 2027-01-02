@@ -40,7 +40,7 @@ func layersNamedBy(layers []Layer, rules []Rule) []Layer {
 }
 
 // notFollowed counts the pair of each rule that is withheld.
-func (p *Proposal) notFollowed(prefixes map[string]string, withheld func(LayerRule) bool) {
+func (p *Proposal) notFollowed(prefixes map[string]string, withheld func(Rule) bool) {
 	for _, rule := range p.Rules {
 		if !withheld(rule) {
 			continue
