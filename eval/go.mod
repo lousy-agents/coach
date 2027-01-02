@@ -6,6 +6,7 @@ go 1.26.0
 ignore ./fixtures
 
 require (
+	github.com/fzipp/gocyclo v0.6.0
 	github.com/onsi/ginkgo/v2 v2.41.2
 	github.com/onsi/gomega v1.47.8
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
@@ -18,7 +19,6 @@ require (
 	github.com/bluekeyes/go-gitdiff v0.9.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
-	github.com/fzipp/gocyclo v0.6.0 // indirect
 	github.com/go-gremlins/gremlins v0.6.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-task/slim-sprig/v3 v3.0.0 // indirect

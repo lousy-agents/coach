@@ -40,13 +40,17 @@ The tasks, hidden tests and answer keys of the first study, unchanged: 12 per la
 | Sonnet without rules | 8 |
 | Opus without rules | 8 |
 
-Opus with rules is not run again in the trial. The first study has those sessions, and they serve for planning only. No session of the trial or of the first study counts in the results.
+Opus with rules is not run again in the trial. The first study has those sessions, and they serve for planning only. They ran with an older version of the hook script, which does not matter here, because only the code before the hook is used. No session of the trial or of the first study counts in the results.
 
 **The trial decides three things, by rules fixed here.** They use only the code before the hook first ran. What the hook changed in the trial is not graded and not looked at until the plan is frozen.
 
 1. *Which setting of the rules the main runs use.* These 8 tasks hold 15 problems of the kinds that Coach has a rule for, 3 of them about layers or imports. If Sonnet with rules leaves at least 4 of the 15, the main runs have rules, because a team that installs Coach has usually written its rules down. If not, and Sonnet without rules leaves at least 4 of the 12 that are not about layers or imports, the main runs have no rules.
 2. *Whether planted problems can be studied at all.* If neither setting leaves 4, the question about planted problems is dropped before the main runs, and the report says so. The main runs then have rules and answer the question about complexity only.
-3. *Whether 200 sessions are enough.* The spread of the trial goes into the calculation in section 6. A question that 200 sessions cannot answer is dropped, or the owner is told the size that it needs.
+3. *Whether 200 sessions are enough.* The trial has one session per task and cell, so its spread mixes two things: differences between tasks, and chance. Five repeats reduce only chance. A question is dropped when 200 sessions could not show "same level" (section 6) even if all of the spread were chance. The report says when the answer depended on that.
+
+A task that lacks a measured session in one of the four cells is left out and named. With fewer than 6 complete tasks there is no decision, and the owner is told.
+
+The program `coach-eval model-trial-decision` applies these rules to the numbers in the plan, and it refuses data from after the hook.
 
 The number 4 is a judgment. With fewer, the 100 Sonnet sessions would be expected to hold less than about one such problem in two sessions. Coach alone found 20 of the 38 problems of its kinds in the first study, so the hook could then act in too few sessions to show an effect.
 
@@ -75,19 +79,23 @@ The unit is the task. Each task gives one number per state: the mean of its 5 re
 
 With 20 tasks and 5 repeats, and if the truth is no difference, 10 points can be shown with 80% probability when the standard deviation of the tasks' differences is at most about 0.14. The trial gives a first idea of it.
 
-If a task has fewer than 3 finished repeats in one of the two cells, it is left out of both and named. Every left-out session is listed with its reason.
+The interval for planted problems is never narrower than if one task had one of four problems left in one repeat. Otherwise tasks that all gave the same result would look like certainty.
+
+If a task has fewer than 3 measured repeats in one of the two cells, it is left out of both and named. Every left-out session is listed with its reason.
 
 ## 7. Measuring
 
-- *Planted problems, completion, nothing broken*: the hidden tests of the first study, on both saved states of each session.
-- *Complexity*: gocognit 1.3.0 and gocyclo 0.6.0 for Go. ESLint 10.17.0 with eslint-plugin-sonarjs 4.2.3 and its own `complexity` rule for TypeScript. Coach's output is never a measure. Tests and test data are left out. A function counts as changed when its text differs from the committed start or is new there. A nested TypeScript function counts inside the one that holds it.
+- *Planted problems, completion, nothing broken*: the hidden tests of the first study, on both saved states of each session. If the hook never ran, the last code stands for both states. If nobody can tell whether a problem is still there, it is left out of that session's share and listed.
+- *Complexity*: gocognit 1.3.0 and gocyclo 0.6.0 for Go. ESLint 10.17.0 with eslint-plugin-sonarjs 4.2.3 and its own `complexity` rule for TypeScript. Coach's output is never a measure. Tests and test data are left out. A function counts as changed when its text differs from the committed start or is new there. A nested TypeScript function counts inside the one that holds it. Each keeps the number that SonarJS gives it, and the numbers are added.
 - **Coach aims at some of these measures.** It has a rule for cognitive complexity, and a better number there shows that the hook does what it was built for. It does not show that the code has fewer bugs.
-- *Cost*: list prices of 2 January 2027 from <https://platform.claude.com/docs/en/about-claude/pricing>, per million tokens. The sessions run on a subscription, so nobody pays these amounts. "Opus alone" and "Sonnet alone" are charged up to the hook's first start.
+- *Cost*: list prices of 2 January 2027 from <https://platform.claude.com/docs/en/about-claude/pricing>, per million tokens. The sessions run on a subscription, so nobody pays these amounts. "Opus alone" and "Sonnet alone" are charged up to the hook's first start. Tokens that no listed call has are charged to the part after it.
 
 | | Input | Cache write, 1 hour | Cache read | Output |
 | --- | --- | --- | --- | --- |
 | Opus 5.6 | $4 | $8 | $0.20 | $20 |
 | Sonnet 5.6 | $2 | $4 | $0.10 | $10 |
+
+A cache write for 5 minutes costs $5 and $2.50. No session of the first study had one.
 
 The cost of writing Coach's settings file for a project is not in these numbers, and the report says so.
 
@@ -96,3 +104,22 @@ The cost of writing Coach's settings file for a project is not in these numbers,
 The owner's record `eval/protocol/decisions/15.15.json` covers Opus at high effort and ends on 3 January 2027. This study needs a new record with both models and efforts, its own caps and a later end. Only the owner writes it. No session runs before.
 
 The plan is frozen after the trial. Its SHA-256 is posted on the pull request before the first main session, and the hash of the raw records before they are graded.
+
+## 9. Commands
+
+The numbers that decide are in [`protocol.draft.json`](protocol.draft.json), and the programs read them from there. The plan is frozen as `eval/protocol/hook-and-model.json`.
+
+```sh
+mise run eval-model-host-check   # checks the computer; calls no model
+mise run eval-model-start        # trial, waits for the frozen plan, main runs
+npm ci --ignore-scripts --prefix eval/model-study/quality
+
+# After the trial, on the code before the hook only. PLAN is the draft, RECORDS the trial's records.
+coach-eval review-grade --tasks eval/fixtures/review --protocol PLAN --records RECORDS --held HELD --before-hook-only
+coach-eval model-measure --plan PLAN --records RECORDS --out trial.json --before-hook-only
+coach-eval model-measure --plan PLAN --records eval/review-study/records/confirmatory --cell opus_rules --out first.json --before-hook-only
+coach-eval model-trial-decision --plan PLAN --sessions trial.json --sessions first.json --out decision.json
+
+# After the main runs, with the frozen plan and without --before-hook-only.
+coach-eval model-analysis --plan PLAN --sessions main.json --out analysis.json
+```

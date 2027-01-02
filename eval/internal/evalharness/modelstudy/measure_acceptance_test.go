@@ -21,7 +21,7 @@ const (
 	someHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	planText = `{
   "cells": [{"id": "sonnet_rules", "model": "claude-sonnet-5-6", "rules": true}],
-  "trial": {"tasks": ["go-01"], "cells": ["sonnet_rules"], "least_left": 4},
+  "trial": {"tasks": ["go-01"], "cells": ["sonnet_rules"], "least_left": 4, "fewest_tasks": 6},
   "main": {"cells": ["undecided", "undecided"], "tasks": 20, "repeats": 5},
   "judging": {"stronger": "claude-opus-5-6", "cheaper": "claude-sonnet-5-6", "need_rules": [], "problems_margin": 0.1, "complexity_margin": 1.1, "level": 0.975, "fewest_repeats": 3},
   "prices_per_million_tokens": {"claude-sonnet-5-6": {"input": 2, "cache_write_5m": 2.5, "cache_write_1h": 4, "cache_read": 0.1, "output": 10}}

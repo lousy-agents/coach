@@ -15,8 +15,10 @@ const power = 0.8
 type Decision struct {
 	PlanSHA256 string `json:"plan_sha256"`
 	// Left is how many problems of Coach's kinds the cheaper model left, in each setting of the rules.
-	Left      map[string]Count  `json:"left"`
-	LeastLeft int               `json:"least_left"`
+	Left      map[string]Count `json:"left"`
+	LeastLeft int              `json:"least_left"`
+	// LeftOut names each task without a measured session in every cell, and says which one is missing.
+	LeftOut   []string          `json:"left_out"`
 	Cells     []string          `json:"cells"`
 	Questions map[string]string `json:"questions"`
 	Spread    map[string]Spread `json:"spread"`
@@ -40,7 +42,7 @@ type Spread struct {
 // after the hook, because then somebody could have seen what the hook does.
 func Decide(plan Plan, sessions []Session) (Decision, error) {
 	decision := Decision{PlanSHA256: plan.sha256, LeastLeft: plan.Trial.LeastLeft, Left: map[string]Count{}, Spread: map[string]Spread{}, Questions: map[string]string{problemsLeft: asked, complexity: asked}}
-	byCell, err := plan.trialSessions(sessions)
+	byCell, tasks, err := plan.trialSessions(sessions, &decision.LeftOut)
 	if err != nil {
 		return decision, err
 	}
@@ -63,7 +65,7 @@ func Decide(plan Plan, sessions []Session) (Decision, error) {
 			decision.Questions[problemsLeft] = dropped
 		}
 	}
-	return decision, plan.spreads(&decision, byCell)
+	return decision, plan.spreads(&decision, byCell, tasks)
 }
 
 func (p Plan) leftOfCoachsKinds(cell string, sessions map[string]Session) Count {
@@ -82,14 +84,14 @@ func (p Plan) leftOfCoachsKinds(cell string, sessions map[string]Session) Count 
 	return count
 }
 
-func (p Plan) spreads(decision *Decision, byCell map[string]map[string]Session) error {
+func (p Plan) spreads(decision *Decision, byCell map[string]map[string]Session, tasks []string) error {
 	counts := p.counts(decision.Cells[0])
 	most := func(margin float64) float64 {
 		degrees := float64(p.Main.Tasks - 1)
 		return margin * math.Sqrt(float64(p.Main.Tasks)) / (reviewanalysis.CriticalT(p.Judging.Level, degrees) + reviewanalysis.CriticalT(2*power-1, degrees))
 	}
 	var shares, logs []float64
-	for _, task := range p.Trial.Tasks {
+	for _, task := range tasks {
 		cheaper, stronger := byCell[decision.Cells[0]][task].Before, byCell[decision.Cells[1]][task].Before
 		shares = append(shares, *cheaper.left(counts)-*stronger.left(counts))
 		if *cheaper.cognitive() == 0 || *stronger.cognitive() == 0 {
@@ -110,32 +112,37 @@ func (p Plan) spreads(decision *Decision, byCell map[string]map[string]Session) 
 	return nil
 }
 
-// trialSessions gives the sessions by cell and task. Every task of the trial has to be there in every cell of the plan.
-func (p Plan) trialSessions(sessions []Session) (map[string]map[string]Session, error) {
-	byCell := map[string]map[string]Session{}
+// trialSessions gives the sessions by cell and task, and the tasks that are complete in every cell of the plan.
+func (p Plan) trialSessions(sessions []Session, leftOut *[]string) (map[string]map[string]Session, []string, error) {
+	every := map[string]map[string]Session{}
 	for _, session := range sessions {
 		if session.End.measured() {
-			return nil, fmt.Errorf("%s was measured after the hook too, and the plan allows that only later", session.Record)
+			return nil, nil, fmt.Errorf("%s was measured after the hook too, and the plan allows that only later", session.Record)
 		}
-		if byCell[session.Cell] == nil {
-			byCell[session.Cell] = map[string]Session{}
+		if every[session.Cell] == nil {
+			every[session.Cell] = map[string]Session{}
 		}
-		byCell[session.Cell][session.Task] = session
+		every[session.Cell][session.Task] = session
 	}
+	byCell, tasks := map[string]map[string]Session{}, []string{}
+	*leftOut = []string{}
 	for _, cell := range p.Cells {
-		for _, task := range p.Trial.Tasks {
-			session, there := byCell[cell.ID][task]
-			if !there || !session.complete() {
-				return nil, fmt.Errorf("there is no session of %s in %s with every problem and the complexity measured", task, cell.ID)
-			}
+		byCell[cell.ID] = map[string]Session{}
+	}
+	for _, task := range p.Trial.Tasks {
+		if i := slices.IndexFunc(p.Cells, func(cell Cell) bool { return !every[cell.ID][task].complete() }); i >= 0 {
+			*leftOut = append(*leftOut, fmt.Sprintf("%s in %s", task, p.Cells[i].ID))
+			continue
 		}
-		for task := range byCell[cell.ID] {
-			if !slices.Contains(p.Trial.Tasks, task) {
-				delete(byCell[cell.ID], task)
-			}
+		tasks = append(tasks, task)
+		for _, cell := range p.Cells {
+			byCell[cell.ID][task] = every[cell.ID][task]
 		}
 	}
-	return byCell, nil
+	if len(tasks) < p.Trial.FewestTasks {
+		return nil, nil, fmt.Errorf("only %d tasks have every problem and the complexity measured in every cell, and the plan asks for %d: missing are %v", len(tasks), p.Trial.FewestTasks, *leftOut)
+	}
+	return byCell, tasks, nil
 }
 
 func (s Session) complete() bool {

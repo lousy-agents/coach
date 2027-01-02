@@ -25,6 +25,8 @@ type Plan struct {
 		Cells []string `json:"cells"`
 		// LeastLeft is how many problems of Coach's kinds the cheaper model has to leave in the trial.
 		LeastLeft int `json:"least_left"`
+		// FewestTasks is how many tasks need a measured session in every cell of the plan.
+		FewestTasks int `json:"fewest_tasks"`
 	} `json:"trial"`
 	Main struct {
 		Cells     []string          `json:"cells"`
@@ -68,7 +70,7 @@ func ReadPlan(path string) (Plan, error) {
 	}
 	plan.sha256 = reviewrecords.SHA256(data)
 	j := plan.Judging
-	if j.Stronger == "" || j.Cheaper == "" || j.ProblemsMargin <= 0 || j.ComplexityMargin <= 1 || j.Level <= 0 || j.Level >= 1 || j.FewestRepeats < 1 || plan.Trial.LeastLeft < 1 {
+	if j.Stronger == "" || j.Cheaper == "" || j.ProblemsMargin <= 0 || j.ComplexityMargin <= 1 || j.Level <= 0 || j.Level >= 1 || j.FewestRepeats < 1 || plan.Trial.LeastLeft < 1 || plan.Trial.FewestTasks < 2 {
 		return plan, errors.New("the plan does not state every number that decides")
 	}
 	return plan, nil
