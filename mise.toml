@@ -246,6 +246,7 @@ description = "Install js/semantics dev dependencies (scripts skipped; js-build 
 run = [
   "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts",
   "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts --prefix compilers/ts-7.1",
+  "{% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts --prefix compilers/ts-5.9",
 ]
 dir = "js/semantics"
 

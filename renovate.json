@@ -123,9 +123,9 @@
             "automerge": false
         },
         {
-            "description": "Keep typescript-5 on TypeScript 5: the sidecar tests compare coach's resolution of baseUrl imports with it",
-            "matchFileNames": ["js/semantics/package.json"],
-            "matchDepNames": ["typescript-5"],
+            "description": "Keep the sidecar tests' comparison compiler on TypeScript 5, which still reads baseUrl",
+            "matchFileNames": ["js/semantics/compilers/ts-5.9/package.json"],
+            "matchDepNames": ["typescript"],
             "allowedVersions": "<6"
         },
         {

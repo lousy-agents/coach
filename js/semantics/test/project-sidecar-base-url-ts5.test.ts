@@ -4,12 +4,22 @@
  */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { describe, test } from "node:test";
-import ts from "typescript-5";
 
 import { file, runSidecar } from "./__tests__/project-sidecar-harness.js";
+
+// TypeScript 5 has an install of its own, as each supported compiler does, so its tsc never shadows the one that builds.
+const ts = createRequire(new URL("../compilers/ts-5.9/package.json", import.meta.url))("typescript") as TypeScript5;
+
+interface TypeScript5 {
+  sys: { readFile(path: string): string | undefined };
+  readConfigFile(path: string, readFile: (path: string) => string | undefined): { config: unknown };
+  parseJsonConfigFileContent(config: unknown, host: unknown, basePath: string): { options: unknown };
+  resolveModuleName(name: string, containingFile: string, options: unknown, host: unknown): { resolvedModule?: { resolvedFileName: string } };
+}
 
 const IMPORTER = "src/domain/a.ts";
 const SOURCE = "export const value = 1;\n";
