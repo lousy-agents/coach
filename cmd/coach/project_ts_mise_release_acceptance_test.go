@@ -13,16 +13,33 @@ import (
 
 const (
 	miseAcceptedPhrase  = "This Coach accepts mise 2026 and 2027"
-	miseSelfUpdateStep  = "run `mise self-update 2027.1.1`"
-	miseReleaseDownload = "https://github.com/jdx/mise/releases/tag/v2027.1.1"
-	miseNewerAdvice     = ", so `mise use` will not change this result. Upgrade Coach if a newer release accepts mise 2028. Otherwise install mise 2027.1.1, then rerun: `"
-	miseOlderAdvice     = ". Install mise 2027.1.1, then rerun: `"
 	misePinStep         = "mise use -g npm:typescript"
 	miseInstallStep     = "mise install npm:typescript"
 	miseNotInstalledSay = "mise is not installed"
 	misePolicyFlag      = "--project-config project.json"
 	miseCheckRerun      = "coach codesignal --baseline --check-project --project-language typescript " + misePolicyFlag
 	miseScanRerun       = "coach codesignal --baseline " + misePolicyFlag + " --project-language typescript"
+)
+
+// provenMiseRelease is the release the real-mise-2027 job pins, which is the one Coach must tell a user to install. It is
+// read from ci.yml so that a Renovate bump of that pin and of Coach's constant needs no edit here.
+var provenMiseRelease = func() string {
+	workflow, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "ci.yml"))
+	if err != nil {
+		panic(err)
+	}
+	pin := regexp.MustCompile(`(?s)\n  real-mise-2027:\n.*?version: "([^"]+)"`).FindSubmatch(workflow)
+	if pin == nil {
+		panic("ci.yml: job real-mise-2027 pins no mise release")
+	}
+	return string(pin[1])
+}()
+
+var (
+	miseSelfUpdateStep  = "run `mise self-update " + provenMiseRelease + "`"
+	miseReleaseDownload = "https://github.com/jdx/mise/releases/tag/v" + provenMiseRelease
+	miseNewerAdvice     = ", so `mise use` will not change this result. Upgrade Coach if a newer release accepts mise 2028. Otherwise install mise " + provenMiseRelease + ", then rerun: `"
+	miseOlderAdvice     = ". Install mise " + provenMiseRelease + ", then rerun: `"
 )
 
 var _ = Describe("coach codesignal with a TypeScript project and the mise release on PATH (MISE-1, MISE-2)", func() {
@@ -118,6 +135,7 @@ var _ = Describe("coach codesignal with a TypeScript project and the mise releas
 
 	DescribeTable("MISE-1: following the printed steps with the real mise reaches a proposed policy", Label("ts-project-backend", "real-mise"),
 		func(declared string) {
+			skipWithoutRealTypeScriptCompiler()
 			repo := declaring(declared)
 			commitFile(repo, "src/db/query.ts", "export const query = 1;\n")
 			commitFile(repo, "src/domain/user.ts", "export const user = 2;\n")

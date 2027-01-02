@@ -70,8 +70,6 @@ func miseScopeDetail(choice projectreadiness.MiseChoice) string {
 		return ""
 	}
 	switch choice.Code {
-	case projectreadiness.GapPackageManagerVersionUnsupported:
-		return refusedScopeMarker
 	case projectreadiness.GapPackageManagerVersionUnverifiable:
 		return "Coach could not run mise, or read its version, to check " + scope + " for TypeScript; this only matters if you use mise for TypeScript. Without mise, Coach uses the TypeScript this project installs."
 	}

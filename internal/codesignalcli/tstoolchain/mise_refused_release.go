@@ -60,9 +60,9 @@ func RefusedMiseVersion(choices []projectreadiness.MiseChoice) string {
 	return ""
 }
 
-// RefusedMiseScopeDetail says what a refused mise release means for one mise scope. wayOut is the refusal in full, for a
+// refusedMiseScopeDetail says what a refused mise release means for one mise scope. wayOut is the refusal in full, for a
 // result whose compiler check does not already carry it.
-func RefusedMiseScopeDetail(version, scope, wayOut string) string {
+func refusedMiseScopeDetail(version, scope, wayOut string) string {
 	if wayOut != "" {
 		return "Coach did not read " + scope + " for TypeScript. " + wayOut
 	}
