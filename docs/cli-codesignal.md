@@ -275,13 +275,17 @@ A canonical policy that is committed at `HEAD` and deleted on disk is not read f
 
 ### Propose a policy (`--init`)
 
-`coach codesignal --init` reads the Go code committed at `HEAD` and reports a proposed policy: layers, and `forbidden_imports` rules for directions the imports already follow. It then runs the proposal once and reports the rule breaks. It counts a rule as already rejected by the Go compiler only where that holds for every build configuration. It opens no prompt, needs no terminal and no `go` on `PATH`, and writes nothing.
+`coach codesignal --init` reads the Go or TypeScript code committed at `HEAD` and reports a proposed policy: layers, and `forbidden_imports` rules for directions the imports already follow. It then runs the proposal once and reports the rule breaks. It counts a rule as already rejected by the Go compiler only where that holds for every build configuration. It opens no prompt, needs no terminal and no `go` on `PATH`, and writes nothing to the repository.
 
 `--output <path>` writes the proposed policy to a new file and replaces nothing. A scan reads `.lousy-agents/coach.json` or `project.json` by itself; for any other path, pass `--project-config <path>`. A repository that already has a policy gets `already_configured`.
 
-No rule is proposed where two parts of the code use each other, or where neither depends on the other. Where part of the Go code cannot be read, no rule is offered and the report names what was not read. `required_layer` is never proposed.
+One policy reads one language. `--project-language` names it; without the flag it is the language with more source files, Go on a tie, and a repository with no `go.mod` but with TypeScript gets TypeScript. Test and vendored files are not counted. The report lists the other language in `other_languages`, with the command that proposes it. Where the policy path already holds the first language, the second one goes in `.lousy-agents/coach.<language>.json`.
 
-`--init` takes only `--format`, `--no-interactive`, `--project-language` and `--output`. Any other flag exits `2`, and so does a TypeScript request, which names the TypeScript authoring command.
+A TypeScript proposal needs a committed `tsconfig.json`, Node 24 or 26 on `PATH`, and a [supported TypeScript](#typescript-project-readiness) that your project or mise installed, which names the version. Coach runs [its own copy](#the-copy-of-typescript-that-coach-runs) of that version: the first time, it downloads it with npm 8.14.0 or later from `PATH`, which needs a network or registry that serves it, and keeps it in your user cache. Where one of these is missing, the status is `needs_prerequisite`, nothing is written, and the report names one next step: the first of `tsconfig.json`, Node, TypeScript and the download that fails.
+
+No rule is proposed where two parts of the code use each other, or where neither depends on the other. Where part of the code cannot be read, no rule is offered and the report names what was not read. `required_layer` is never proposed.
+
+`--init` takes only `--format`, `--no-interactive`, `--project-language` and `--output`. Any other flag exits `2`.
 
 A run that reports a status exits `0`, and rule breaks or an incomplete check of the proposal do not change that.
 
@@ -290,7 +294,8 @@ A run that reports a status exits `0`, and rule breaks or an incomplete check of
 | `proposed` | `0` | `review_and_adopt` | `null` | `true` |
 | `proposed`, with `--output` | `0` | `commit` | `null` | `true` |
 | `no_rules` | `0` | `scan` | `coach codesignal --baseline` | `false` |
-| `no_rules`, part of the Go code unread | `0` | `fix_and_rerun` | `coach codesignal --init` | `false` |
+| `no_rules`, part of the code unread | `0` | `fix_and_rerun` | `coach codesignal --init` | `false` |
+| `needs_prerequisite` | `0` | `add_tsconfig`, `install_node`, `add_compiler` or `fetch_compiler` | `null` | `true` |
 | `already_configured` | `0` | `scan` | the scan that reads the policy | `false` |
 | `already_configured`, the file missing from disk | `0` | `restore_policy` | `git restore` of the file | `false` |
 
@@ -299,7 +304,7 @@ A run with no status prints nothing on standard output and one message on standa
 | Exit | When |
 | --- | --- |
 | `1` | Not a git repository, no commit, or a read or write that fails. |
-| `2` | A flag, flag value or argument that `--init` does not take, `--init=false`, a TypeScript request with no TypeScript policy (`--project-language typescript`, or a repository with TypeScript and no `go.mod` or TypeScript policy), an existing policy that is not valid, or an `--output` path that `--init` will not write: one already on disk or at `HEAD`, outside the repository, under a missing directory when there is a file to write (`--init` creates `.lousy-agents`), or one that would take the place of a policy for another language. |
+| `2` | A flag, flag value or argument that `--init` does not take, `--init=false`, an existing policy that is not valid, or an `--output` path that `--init` will not write: one already on disk or at `HEAD`, outside the repository, under a missing directory when there is a file to write (`--init` creates `.lousy-agents`), or one that would take the place of a policy for another language. |
 
 When a policy is already there, `--init` reports `already_configured` and writes nothing, whatever `--output` names.
 
@@ -308,12 +313,12 @@ When a policy is already there, `--init` reports `already_configured` and writes
 | Field | Value |
 | --- | --- |
 | `schema_version` | `"1"`, the version of this document. |
-| `status`, `revision`, `language` | The status above, the commit read, and `go`, or `typescript` for an existing TypeScript policy. |
-| `other_languages` | Always empty. |
+| `status`, `revision`, `language` | The status above, the commit read, and `go` or `typescript`. |
+| `other_languages` | The language this proposal does not read, if the repository holds it: `language`, `files` and `command`. Else empty. |
 | `policy_path`, `written` | `policy_path` is where the policy for this language is, or would go. `written` is the file this run created, else `null`, and can differ from `policy_path`. |
 | `policy` | The proposed [policy file](#write-the-policy-file), `null` unless `proposed`. |
 | `file_rules` | The rule IDs that need no policy. |
-| `rules` | One entry for each rule, with `id` and `state` (`proposed` or `off`). A proposed entry has `from`, `to`, `chain` (the shortest import chain behind it), `weak` (a step of the chain is a single import) and `compiler_enforced`. An `off` entry has `reason` and `turn_on`. `rules` is empty for `already_configured`. |
+| `rules` | One entry for each rule, with `id` and `state` (`proposed` or `off`). A proposed entry has `from`, `to`, `chain` (the shortest import chain behind it), `weak` (a step of the chain is a single import) and `compiler_enforced`. `compiler_enforced` is `false` for TypeScript. An `off` entry has `reason` and `turn_on`. `rules` is empty for `already_configured`. |
 | `unproposed` | `cycle` and `unrelated`, the pairs with no rule, each with `count` and a `sample` of up to five pairs. |
 | `findings` | One entry for each proposed rule the code already breaks: `rule_id`, `path`, `line`, `from`, `to`. `findings` is empty unless `status` is `proposed`, so an empty list says nothing about an existing policy. |
 | `verification` | `complete` and `causes` for the check of the proposal, `null` unless `proposed`. |
