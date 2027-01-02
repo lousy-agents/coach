@@ -144,7 +144,7 @@ var _ = Describe("what coach codesignal --init installs for a TypeScript project
 
 		report, stderr := unchanged(box)
 
-		Expect(report.Status).To(Equal("proposed"), "stderr: %s", stderr)
+		Expect(report.Status).To(Equal("proposed"), "report: %+v\nstderr: %s", report, stderr)
 		Expect(stderr).To(ContainSubstring("downloading TypeScript"))
 		Expect(filesUnder(box.coachCache())).NotTo(BeEmpty())
 	})
@@ -156,7 +156,7 @@ var _ = Describe("what coach codesignal --init installs for a TypeScript project
 
 			report, stderr := unchanged(box)
 
-			Expect(report.Status).To(Equal("needs_prerequisite"), "stderr: %s", stderr)
+			Expect(report.Status).To(Equal("needs_prerequisite"), "report: %+v\nstderr: %s", report, stderr)
 			Expect(report.NextAction.Kind).To(Equal(next))
 			Expect(box.coachCache()).NotTo(BeADirectory())
 			Expect(filesUnder(box.npmCache)).To(BeEmpty())
