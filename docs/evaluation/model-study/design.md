@@ -48,7 +48,7 @@ Opus with rules is not run again in the trial. The first study has those session
 2. *Whether planted problems can be studied at all.* If neither setting leaves 4, the question about planted problems is dropped before the main runs, and the report says so. The main runs then have rules and answer the question about complexity only.
 3. *Whether 200 sessions are enough.* The trial has one session per task and cell, so its spread mixes two things: differences between tasks, and chance. Five repeats reduce only chance. A question is dropped when 200 sessions could not show "same level" (section 6) even if all of the spread were chance. The report says when the answer depended on that.
 
-If both questions are dropped, no main session starts and the owner is told what size would be needed.
+If both questions are dropped, no main session starts. The owner is told the spread that the trial showed and the largest that 200 sessions allow.
 
 **A fourth decision is about limits, and it does see the whole session.** Each agent is told a number of steps, as in the first study. If the trial's agents used too many, all main sessions of both models get the larger budget in the plan. The runner counts the replies of all trial sessions together, and those include what an agent did after the hook. The published count is one number for all cells, so it does not show what the hook changed in any of them.
 
@@ -85,7 +85,7 @@ With 20 tasks and 5 repeats, and if the truth is no difference, 10 points can be
 
 The interval for planted problems is never narrower than if one task had one of four problems left in one repeat. Otherwise tasks that all gave the same result would look like certainty.
 
-If a task has fewer than 3 measured repeats in one of the two cells, it is left out of both and named. Every planned session without a measurement is listed with its reason. Records that the privacy scan held back can be measured on the owner's computer only, and they are listed if that is not done.
+If a task has fewer than 3 measured repeats in one of the two cells, it is left out of both and named. Every planned session that lacks a measurement, or a part of it, is listed with its reason. Records that the privacy scan held back can be measured on the owner's computer only, and they are listed if that is not done.
 
 ## 7. Measuring
 

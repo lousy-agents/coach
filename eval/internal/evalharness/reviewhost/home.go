@@ -120,7 +120,8 @@ func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys
 // putAside moves an earlier run out of the way, whole. The token, the word list and the caches stay.
 func (h Home) putAside(now time.Time) error {
 	aside := h.path("earlier", now.UTC().Format("20060102-150405"))
-	for _, name := range []string{"state", "records", "held"} {
+	// state is last: while it is there, a start that was cut off in the middle knows that it has to do this again.
+	for _, name := range []string{"records", "held", "state"} {
 		if _, err := os.Stat(h.path(name)); errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

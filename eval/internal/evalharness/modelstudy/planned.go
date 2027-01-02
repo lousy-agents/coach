@@ -20,6 +20,10 @@ type LeftOut struct {
 	Reason  string `json:"reason"`
 }
 
+func blockName(task, cell string, repeat int) string {
+	return fmt.Sprintf("%s_%s.%d", task, cell, repeat)
+}
+
 // planned are the blocks of the trial while the plan has not decided on the main runs, and then those of the main runs.
 func (p Plan) planned(tasks []reviewtasks.Task) []string {
 	names, cells, repeats := p.Trial.Tasks, p.Trial.Cells, 1
@@ -35,7 +39,7 @@ func (p Plan) planned(tasks []reviewtasks.Task) []string {
 	for _, task := range names {
 		for _, cell := range cells {
 			for repeat := 1; repeat <= repeats; repeat++ {
-				blocks = append(blocks, fmt.Sprintf("%s_%s.%d", task, cell, repeat))
+				blocks = append(blocks, blockName(task, cell, repeat))
 			}
 		}
 	}

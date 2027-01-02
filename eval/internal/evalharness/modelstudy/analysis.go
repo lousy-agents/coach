@@ -22,8 +22,10 @@ type Analysis struct {
 	States     map[string]map[string]Means            `json:"states"`
 	ByLanguage map[string]map[string]map[string]Means `json:"by_language"`
 	// SessionsLeftOut names each planned session that is in none of the numbers, and says why.
-	SessionsLeftOut []LeftOut             `json:"sessions_left_out"`
-	Hook            map[string]HookEffect `json:"hook"`
+	SessionsLeftOut []LeftOut `json:"sessions_left_out"`
+	// PartlyMeasured names each session that lacks a measurement in one of its states.
+	PartlyMeasured []LeftOut             `json:"partly_measured"`
+	Hook           map[string]HookEffect `json:"hook"`
 }
 
 // Question compares the cheaper model at the end with the stronger one before its hook. For complexity the interval is a ratio.
@@ -41,7 +43,7 @@ func Analyse(plan Plan, sessions []Session) (Analysis, error) {
 		return Analysis{}, err
 	}
 	cheaper, stronger := plan.Main.Cells[0], plan.Main.Cells[1]
-	made := Analysis{PlanSHA256: plan.sha256, Questions: map[string]Question{}, States: map[string]map[string]Means{}, ByLanguage: map[string]map[string]map[string]Means{}, Hook: map[string]HookEffect{}}
+	made := Analysis{PlanSHA256: plan.sha256, Questions: map[string]Question{}, States: map[string]map[string]Means{}, ByLanguage: map[string]map[string]map[string]Means{}, Hook: map[string]HookEffect{}, PartlyMeasured: partlyMeasured(sessions)}
 	for _, name := range []string{problemsLeft, complexity} {
 		if plan.Main.Questions[name] != asked {
 			continue
@@ -63,6 +65,20 @@ func Analyse(plan Plan, sessions []Session) (Analysis, error) {
 		}
 	}
 	return made, nil
+}
+
+func partlyMeasured(sessions []Session) []LeftOut {
+	found := []LeftOut{}
+	for _, session := range sessions {
+		name := blockName(session.Task, session.Cell, session.Repeat)
+		for _, reason := range session.Before.Unmeasured {
+			found = append(found, LeftOut{Session: name, Reason: "before: " + reason})
+		}
+		for _, reason := range session.End.Unmeasured {
+			found = append(found, LeftOut{Session: name, Reason: "end: " + reason})
+		}
+	}
+	return found
 }
 
 func of(sessions []Session, cell string) []Session {

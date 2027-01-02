@@ -60,7 +60,7 @@
     "tasks_chosen_by": "the first four of each language among those with planted problems, sorted by the SHA-256 of coach-hook-two-models-trial-1/<task>",
     "planning_sessions": "opus_rules comes from the first study: author_with_hook on the same eight tasks, in the state before the hook",
     "rule": "model-trial-decision applies it to the state before the hook. If Sonnet with rules leaves at least least_left problems of the kinds that Coach has a rule for, the main runs have rules. Else, if Sonnet without rules leaves as many that do not need the rules, they have none. Else problems_left is dropped and the main runs have rules. A task without a measured session in every cell is left out and named, and fewer than fewest_tasks complete tasks give no decision. A question is also dropped when the main runs could not show the same level with 80% probability even if all of the spread in the trial were chance",
-    "both_dropped": "no main session starts, and the owner is told the size that would be needed",
+    "both_dropped": "no main session starts, and the owner is told the spread and the largest that this size allows",
     "budget": "the runner chooses between the two budgets by the pooled replies of all trial sessions, which include the replies after the hook; see budget.rule",
     "not_looked_at": "what the hook changed in the trial is not graded and not measured before the plan is frozen: review-grade and model-measure run with --before-hook-only, and model-trial-decision refuses anything else"
   },

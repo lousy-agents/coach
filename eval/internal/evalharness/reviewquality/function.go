@@ -21,8 +21,8 @@ import (
 	"github.com/uudashr/gocognit"
 )
 
-// ErrUnreadable is code that has no numbers because it cannot be parsed.
-var ErrUnreadable = errors.New("the code cannot be parsed")
+// ErrUnreadable is code of which the measuring programs cannot give every number. It makes one session unmeasured.
+var ErrUnreadable = errors.New("the code cannot be measured")
 
 // mostMeasuring ends the parsing of code that an agent wrote and that no parser gets through.
 const mostMeasuring = 2 * time.Minute

@@ -36,10 +36,12 @@ function outermostFunctions(file) {
   const found = [];
   const visit = (node, scope) => {
     if (ts.isFunctionLike(node) && node.body) {
-      const named = node.name ?? node.parent?.name;
+      let holder = node.parent;
+      while (ts.isParenthesizedExpression(holder)) holder = holder.parent;
+      const named = node.name ?? holder.name;
       // ESLint reports such a function at the start of the property that holds it.
-      const held = ts.isPropertyAssignment(node.parent) || ts.isPropertyDeclaration(node.parent);
-      found.push({ name: [...scope, named?.getText(file) ?? "anonymous"].join("."), from: (held ? node.parent : node).getStart(file), end: node.end, text: node.getText(file) });
+      const held = ts.isPropertyAssignment(holder) || ts.isPropertyDeclaration(holder);
+      found.push({ name: [...scope, named?.getText(file) ?? "anonymous"].join("."), from: (held ? holder : node).getStart(file), end: node.end, text: node.getText(file) });
       return;
     }
     const inner = ts.isClassLike(node) && node.name ? [...scope, node.name.text] : scope;
@@ -78,6 +80,9 @@ for (const path of [...sources(root)].sort()) {
     });
   }
   const lost = messages.find((message) => !counted.has(message) && /function|method|getter|setter|constructor/i.test(message.message) && message.ruleId === "complexity");
-  if (lost) throw new Error(`${relative(root, path)}:${lost.line}: this function was not counted: ${lost.message}`);
+  if (lost) {
+    console.error(`${relative(root, path)}:${lost.line}: this function was not counted: ${lost.message}`);
+    process.exit(3);
+  }
 }
 console.log(JSON.stringify(functions));
