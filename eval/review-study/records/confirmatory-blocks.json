@@ -695,6 +695,14 @@
           "step": "",
           "trials": 2,
           "tokens": 137298
+        },
+        {
+          "started_at": "2027-01-01T23:59:58.992497Z",
+          "ended_at": "2027-01-02T00:01:17.126128Z",
+          "outcome": "harness_error",
+          "step": "",
+          "trials": 2,
+          "tokens": 134356
         }
       ]
     },
