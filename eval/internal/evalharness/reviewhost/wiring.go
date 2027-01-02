@@ -360,11 +360,15 @@ func PrintPins(ctx context.Context, checkout string, plan Study, out io.Writer) 
 	if err != nil {
 		return err
 	}
+	order := draft.seededOrder(s.recipe.Tasks)
+	if draft.hasCells() {
+		_, order = draft.units(phasePilot, nil, s.recipe.Tasks)
+	}
 	document := struct {
 		Pins  json.RawMessage `json:"pins"`
 		Seeds map[string]any  `json:"seeds"`
 		Order []string        `json:"order_of_blocks"`
-	}{Order: draft.seededOrder(s.recipe.Tasks), Seeds: map[string]any{"order": draft.Seeds.Order, "tasks_sha256": pins.Tasks, "tasks_without_rules_sha256": pins.TasksWithoutRules, "keys_sha256": pins.Keys}}
+	}{Order: order, Seeds: map[string]any{"order": draft.Seeds.Order, "tasks_sha256": pins.Tasks, "tasks_without_rules_sha256": pins.TasksWithoutRules, "keys_sha256": pins.Keys}}
 	if document.Pins, err = json.Marshal(map[string]any{
 		"coach":              map[string]any{"version": pins.CoachVersion, "commit": pins.CoachCommit, "binary_sha256": pins.CoachBinary},
 		"hook_script_sha256": pins.HookScript, "typescript": pins.TypeScript, "cli_version": pins.CLIVersion,

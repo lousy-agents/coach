@@ -732,6 +732,37 @@ go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
 "$bin_dir/coach-eval" review-pins "$@"
 """
 
+# The same commands for the second study, of a cheaper model with Coach's hook (docs/evaluation/model-study/design.md).
+[tasks.eval-model-host-check]
+description = "Check that this computer can run the model study, with sessions on a stand-in for the model; exit 0 ready, 2 something to repair"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" review-host-check --study=hook-and-model "$@"
+"""
+
+[tasks.eval-model-start]
+description = "Check this computer, then run the model study and push its records; exit 0 done, 1 stopped early, 2 a check failed and nothing started"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" review-start --study=hook-and-model "$@"
+"""
+
+[tasks.eval-model-pins]
+description = "Print the pins, hashes and order that the model study's protocol has to state; exit 0, 2 an input is missing"
+run = """
+set -eu
+bin_dir=$(mktemp -d)
+trap 'rm -rf "$bin_dir"' EXIT
+go -C eval build -o "$bin_dir/coach-eval" ./cmd/coach-eval
+"$bin_dir/coach-eval" review-pins --study=hook-and-model "$@"
+"""
+
 # Extracts a pattern profile (derived statistics only) for each reference in eval/patterns/references.json, reading
 # each from the local clone named on the command line, and writes eval/patterns/profiles/<label>.profile.json.
 # Syntax only and offline: nothing is built from or run in the reference. Arguments after `--` reach the command.
