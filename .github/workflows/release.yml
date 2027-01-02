@@ -48,7 +48,7 @@ jobs:
       - name: Set up Go via mise
         uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go
           experimental: true
 
@@ -151,7 +151,7 @@ jobs:
       - name: Set up Go via mise
         uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go
           cache: false
           experimental: true
@@ -211,7 +211,7 @@ jobs:
       - name: Set up Node via mise
         uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: node
           cache: false
           experimental: true
@@ -257,7 +257,7 @@ jobs:
       - name: Set up Node via mise
         uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: node
           cache: false
           experimental: true
@@ -291,7 +291,7 @@ jobs:
       - name: Set up Node via mise
         uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: node
           cache: false
           experimental: true
@@ -332,7 +332,7 @@ jobs:
       - name: Set up Node via mise
         uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: node
           cache: false
           experimental: true
@@ -368,7 +368,7 @@ jobs:
       - name: Set up Node via mise
         uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: node
           cache: false
           experimental: true
