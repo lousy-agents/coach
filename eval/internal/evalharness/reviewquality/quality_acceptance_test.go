@@ -95,6 +95,16 @@ var _ = Describe("The complexity of what a change edits", func() {
 		Expect(got.Cyclomatic).To(Equal(6))
 	})
 
+	It("counts TypeScript functions in parentheses (R74)", func() {
+		got, err := reviewquality.Change(GinkgoT().Context(), "typescript", tree(nil), tree(map[string]string{
+			"a.ts": "export const table = { f: ((x: number) => (x ? 1 : 2)), g: ((function (x: number) { return x ? 1 : 2; })) };\nexport class C {\n  h = ((x: number) => (x ? 1 : 2));\n}\n",
+		}), typeScriptTools())
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Functions).To(Equal(3))
+		Expect(got.Cyclomatic).To(Equal(6))
+	})
+
 	It("does not count a function without a name again because another one was put above it (R74)", func() {
 		first := "run((x: number) => (x > 1 ? 1 : 0));\n"
 

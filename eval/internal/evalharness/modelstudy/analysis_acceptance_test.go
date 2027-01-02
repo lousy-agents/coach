@@ -100,6 +100,17 @@ var _ = Describe("The analysis of the main runs", func() {
 		Expect(got.Questions).NotTo(HaveKey("problems_left"))
 	})
 
+	It("names a session that could be measured only in part (R73)", func() {
+		sessions := runs(none, none, none, none)
+		sessions[0].End.Unmeasured = []string{"complexity: the code cannot be parsed"}
+
+		made, err := modelstudy.Analyse(plan(), sessions)
+
+		Expect(err).NotTo(HaveOccurred())
+		first := sessions[0]
+		Expect(made.PartlyMeasured).To(Equal([]modelstudy.LeftOut{{Session: fmt.Sprintf("%s_%s.%d", first.Task, first.Cell, first.Repeat), Reason: "end: complexity: the code cannot be parsed"}}))
+	})
+
 	DescribeTable("refuses a plan that would answer another question (R72)", func(change func(*modelstudy.Plan)) {
 		wrong := plan()
 		change(&wrong)
