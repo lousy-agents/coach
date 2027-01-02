@@ -10,6 +10,9 @@ import "strings"
 // across different absolute snapshot roots -- mirroring relCallSitePath's
 // tempDir stripping for call-site paths.
 func stripTempDir(msg, tempDir string) string {
+	if tempDir == "" {
+		return msg
+	}
 	var stripped strings.Builder
 	for {
 		at := strings.Index(msg, tempDir)

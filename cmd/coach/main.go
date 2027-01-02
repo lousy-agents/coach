@@ -6,6 +6,8 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+
+	"github.com/lousy-agents/coach/internal/codesignalcli/hostpath"
 )
 
 // unreleased is what a build without a release version reports.
@@ -37,5 +39,15 @@ func isPublishedModule(info *debug.BuildInfo) bool {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	args := os.Args[1:]
+	// Before anything can start a program.
+	dir, err := os.Getwd()
+	if err != nil {
+		dir = "."
+	}
+	confinement := hostpath.Confine(dir)
+	if len(args) > 0 && args[0] == "codesignal" && !reportRepositoryOnlyTools(confinement, os.Stderr) {
+		os.Exit(2)
+	}
+	os.Exit(run(args, os.Stdout, os.Stderr))
 }

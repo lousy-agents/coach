@@ -11,6 +11,7 @@ import (
 type snapshotDirEntry struct {
 	name  string
 	isDir bool
+	size  int64
 }
 
 func (e snapshotDirEntry) Name() string { return e.name }
@@ -87,7 +88,7 @@ func (e snapshotDirEntry) Info() (fs.FileInfo, error) {
 	if e.isDir {
 		return snapshotDirInfo{name: e.name}, nil
 	}
-	return snapshotFileInfo{name: e.name}, nil
+	return snapshotFileInfo{name: e.name, size: e.size}, nil
 }
 
 func (sd *snapshotDirFile) ReadDir(n int) ([]fs.DirEntry, error) {

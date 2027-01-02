@@ -257,10 +257,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			repo := newTempGitRepo()
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
-			compilerDir := installRealTypescriptCompiler(repo, true)
-			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			nativeDest := filepath.Join(repo, "node_modules", "@typescript", nativeName)
+			installRealTypescriptCompiler(repo, true)
+			compiler, record := ownCoachCompiler()
+			compilerDir, nativeDest := compiler.CompilerDir, compiler.NativeDir
 			Expect(os.Remove(filepath.Join(nativeDest, "lib", "tsc"))).To(Succeed())
+			record()
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -291,9 +292,9 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
 			installRealTypescriptCompiler(repo, true)
-			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			nativeDest := filepath.Join(repo, "node_modules", "@typescript", nativeName)
-			Expect(os.Remove(filepath.Join(nativeDest, "lib", "tsc"))).To(Succeed())
+			compiler, record := ownCoachCompiler()
+			Expect(os.Remove(filepath.Join(compiler.NativeDir, "lib", "tsc"))).To(Succeed())
+			record()
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=text")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -315,8 +316,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			repo := newTempGitRepo()
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
-			compilerDir := installRealTypescriptCompiler(repo, true)
+			installRealTypescriptCompiler(repo, true)
+			compiler, record := ownCoachCompiler()
+			compilerDir := compiler.CompilerDir
 			breakCompilerExportSubpath(compilerDir, tstestutil.APIExportPrefix()+"fs")
+			record()
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -347,8 +351,11 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			repo := newTempGitRepo()
 			version := realTypescriptVersion()
 			commitRealTSLayerFixture(repo, version)
-			compilerDir := installRealTypescriptCompiler(repo, true)
+			installRealTypescriptCompiler(repo, true)
+			compiler, record := ownCoachCompiler()
+			compilerDir := compiler.CompilerDir
 			repointCompilerExportSubpath(compilerDir, tstestutil.APIExportPrefix()+"fs", "./lib/does-not-exist.js")
+			record()
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)
@@ -447,11 +454,13 @@ var _ = Describe("coach codesignal --project-language typescript against the pri
 			canaryMarker := filepath.Join(markerDir, "canary")
 
 			nativeName := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, npmArchName())
-			approvedExe := filepath.Join(repo, "node_modules", "@typescript", nativeName, "lib", "tsc")
+			compiler, record := ownCoachCompiler()
+			approvedExe := filepath.Join(compiler.NativeDir, "lib", "tsc")
 			wrapExecutableWithMarker(approvedExe, approvedMarker)
 
-			canaryExe := filepath.Join(repo, "node_modules", "typescript", "node_modules", "@typescript", nativeName, "lib", "tsc")
+			canaryExe := filepath.Join(compiler.CompilerDir, "node_modules", "@typescript", nativeName, "lib", "tsc")
 			plantCanaryExecutable(canaryExe, canaryMarker)
+			record()
 
 			stdout, stderr, exitCode := runCoachCodesignalBaselineRaw(repo, "--project-config", "project.json", "--project-language", "typescript", "--format=json")
 			Expect(exitCode).To(Equal(0), "stderr: %s stdout: %s", stderr, stdout)

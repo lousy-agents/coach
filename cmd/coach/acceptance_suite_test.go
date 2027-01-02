@@ -85,6 +85,8 @@ var _ = BeforeSuite(func() {
 		}
 	})
 
+	primeUserCacheWithCompiler()
+
 	directory, err := os.MkdirTemp("", "coach-acceptance-*")
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(os.RemoveAll, directory)

@@ -30,6 +30,8 @@ To try Coach without installing it, run this from the root of a Git repository:
 npx @lousy-agents/coach codesignal --baseline --top 10
 ```
 
+**Do not use `npx` in a repository that you do not trust.** `npx`, and a `package.json` script, run files from the repository's `node_modules` before Coach starts: a committed copy of Coach, or a file there named `node` or `sh`. Coach cannot prevent this. In such a repository, install Coach outside it (`npm install -g @lousy-agents/coach`, or an archive) and run `coach`.
+
 Use the full name. The npm package named only `coach` is an unrelated project.
 
 ### Install without Node
@@ -135,7 +137,7 @@ To add a policy:
 
 ## TypeScript projects
 
-A TypeScript project scan needs TypeScript 7.0.2 or TypeScript 7.1.2, exactly, and Node 24 or 26. To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
+A TypeScript project scan needs TypeScript 7.0.2 or TypeScript 7.1.2, exactly, and Node 24 or 26. Coach runs its own copy of TypeScript, not the one in your project: the first scan downloads it into Coach's cache with your npm (8.14.0 or later). To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
 
 The check reports the Node version it found and the compiler check, and it changes nothing in your repository. When it cannot resolve either version, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.1.2`. The two versions read a few settings differently. See [What differs between 7.0.2 and 7.1.2](./docs/cli-codesignal.md#what-differs-between-typescript-702-and-712).
 

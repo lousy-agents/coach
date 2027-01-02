@@ -36,7 +36,7 @@ func sizeOf(t *testing.T, dir, name string) int64 {
 // snapshotWriteHeldTo is the write of a real snapshot held to object bytes for one object and total bytes in all.
 func snapshotWriteHeldTo(object, total int64) snapshotWrite {
 	write := defaultSnapshotWrite()
-	write.budget.object, write.total = object, total
+	write.budget.object, write.total, write.entry = object, total, 0
 	return write
 }
 

@@ -3,6 +3,7 @@ package codesignalcli
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/internal/gitfixture"
@@ -39,18 +40,13 @@ var _ = Describe("PrepareTSRuntime resolved-runtime provenance", Label("ts-proje
 		Expect(rt.Origin).To(Equal(runtimeOriginPath))
 		Expect(rt.CompilerVersion).To(Equal(version), "CompilerVersion must match the installed compiler's own package.json version")
 		Expect(rt.CompilerOrigin).To(Equal(tstoolchain.OriginProject), "the manifest/installed-version match must resolve via the project origin")
-		wantCompiler, err := filepath.EvalSymlinks(filepath.Join(repo, "node_modules", "typescript"))
+		cacheDir, err := os.UserCacheDir()
 		Expect(err).NotTo(HaveOccurred())
-		gotCompiler, err := filepath.EvalSymlinks(rt.CompilerModulePath)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(gotCompiler).To(Equal(wantCompiler))
+		coachCopies := filepath.Join(cacheDir, "coach", "typescript") + string(filepath.Separator)
+		Expect(rt.CompilerModulePath).To(HavePrefix(coachCopies), "the repository's own compiler is never the one run")
 		Expect(rt.AnalyzerDir).NotTo(BeEmpty())
 		Expect(rt.AnalyzerShimPath).To(HavePrefix(rt.AnalyzerDir))
-		wantNative, err := filepath.EvalSymlinks(filepath.Join(repo, "node_modules", "@typescript", tstoolchain.NativeTypescriptUnscopedName()))
-		Expect(err).NotTo(HaveOccurred())
-		gotNative, err := filepath.EvalSymlinks(rt.NativePackagePath)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(gotNative).To(Equal(wantNative))
+		Expect(rt.NativePackagePath).To(HavePrefix(coachCopies))
 		Expect(tstoolchain.NativeTypescriptPackageName()).To(Equal("@typescript/" + tstoolchain.NativeTypescriptUnscopedName()))
 	})
 })

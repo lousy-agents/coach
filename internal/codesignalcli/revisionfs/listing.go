@@ -72,12 +72,12 @@ func parseSnapshotLsTreeEntry(entry string) (listedEntry, error) {
 	return listedEntry{path: p, kind: fields[1], size: parsedSize, symlink: fields[0] == gitSymlinkMode}, nil
 }
 
-func finalizeSnapshotChildren(childSets map[string]map[string]bool) map[string][]fs.DirEntry {
+func finalizeSnapshotChildren(childSets map[string]map[string]bool, sizes map[string]int64) map[string][]fs.DirEntry {
 	out := make(map[string][]fs.DirEntry, len(childSets))
 	for dir, names := range childSets {
 		entries := make([]fs.DirEntry, 0, len(names))
 		for name, isDir := range names {
-			entries = append(entries, snapshotDirEntry{name: name, isDir: isDir})
+			entries = append(entries, snapshotDirEntry{name: name, isDir: isDir, size: sizes[path.Join(dir, name)]})
 		}
 		sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 		out[dir] = entries

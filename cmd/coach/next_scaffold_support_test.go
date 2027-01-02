@@ -66,6 +66,7 @@ func newTSToolchain(withMise bool) tsToolchain {
 		Expect(err).NotTo(HaveOccurred(), "%s is needed on PATH", tool)
 		Expect(os.Symlink(path, filepath.Join(bin, tool))).To(Succeed())
 	}
+	giveFetchedCompiler(home)
 	env := []string{
 		"HOME=" + home,
 		"PATH=" + bin,

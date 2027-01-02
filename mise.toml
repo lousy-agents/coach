@@ -257,6 +257,22 @@ run = "node cmd/coach/testdata/scaffolds/regenerate.mjs check"
 description = "Regenerate the committed create-vite scaffolds in place (needs the network; local only, in no workflow)"
 run = "node cmd/coach/testdata/scaffolds/regenerate.mjs write"
 
+[tasks.pins-signatures]
+description = "Check the npm registry signatures of every TypeScript lockfile coach ships, installed for each platform coach ships (needs the network)"
+run = '''
+set -eu
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+for pin in internal/codesignalcli/tstoolchain/verifiedcompiler/pins/*/; do
+  for platform in darwin:arm64 darwin:x64 linux:arm64 linux:x64 win32:x64; do
+    mkdir "$work/install"
+    cp "$pin/package.json" "$pin/package-lock.json" "$work/install/"
+    (cd "$work/install" && {% if env.COACH_NPM_FIREWALL is defined %}sfw {% endif %}npm ci --ignore-scripts --no-audit --no-fund "--os=${platform%:*}" "--cpu=${platform#*:}" && npm audit signatures)
+    rm -rf "$work/install"
+  done
+done
+'''
+
 [tasks.js-build]
 description = "Typecheck and compile the TS package"
 run = "npm run build"
