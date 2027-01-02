@@ -117,7 +117,7 @@ func namesIn(tools ...string) []string {
 	return names
 }
 
-var _ = Describe("what coach codesignal --init installs for a TypeScript project", func() {
+var _ = Describe("what coach codesignal --init installs for a TypeScript project", Label("ts-project-backend"), func() {
 	var repo string
 
 	BeforeEach(func() {

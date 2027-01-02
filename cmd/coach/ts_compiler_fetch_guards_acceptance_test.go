@@ -33,7 +33,7 @@ func stubNPM(dir, script string) {
 	Expect(os.WriteFile(filepath.Join(dir, "npm"), []byte("#!/bin/sh\n"+script+"\n"), 0o755)).To(Succeed())
 }
 
-var _ = Describe("how coach fetches the TypeScript compiler it runs", func() {
+var _ = Describe("how coach fetches the TypeScript compiler it runs", Label("ts-project-backend"), func() {
 	var repo string
 
 	BeforeEach(func() {

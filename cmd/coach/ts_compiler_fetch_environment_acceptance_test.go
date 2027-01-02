@@ -8,7 +8,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("what a surrounding tool and an earlier scan leave behind cannot change the compiler coach runs", func() {
+var _ = Describe("what a surrounding tool and an earlier scan leave behind cannot change the compiler coach runs", Label("ts-project-backend"), func() {
 	var repo, cache string
 
 	BeforeEach(func() {
