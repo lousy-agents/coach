@@ -103,6 +103,10 @@ var _ = Describe("the CLI contract of the --init report where it says less than 
 		Expect(section).To(ContainSubstring("downloads it with npm"))
 	})
 
+	It("AC-3.1: says where a needs_prerequisite report puts the step", func() {
+		Expect(initContract()).To(ContainSubstring("the step is the `turn_on` of the `architecture.layer_violation` entry"))
+	})
+
 	It("AC-4.2: says the file written can differ from policy_path", func() {
 		Expect(initContract()).To(ContainSubstring("`written` is the file this run created, else `null`, and can differ from `policy_path`."))
 	})

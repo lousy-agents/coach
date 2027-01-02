@@ -60,12 +60,39 @@ var _ = Describe("coach codesignal --init on a TypeScript repository", Label("ts
 	})
 })
 
+var _ = Describe("what coach codesignal --init says about a TypeScript project it cannot fully read", Label("ts-project-backend"), func() {
+	It("names the unlisted file and how to list it", func() {
+		repo := newTypeScriptShopRepo()
+		commitFile(repo, "vitest.config.ts", "export default {}\n")
+
+		report, _ := runCoachInitLanguages(repo, nil)
+
+		Expect(report.Status).To(Equal("no_rules"))
+		Expect(report.Rules[0].Reason).To(And(ContainSubstring("Fix and commit"), ContainSubstring("vitest.config.ts"), ContainSubstring("tsconfig.json")))
+		Expect(report.NextAction.Kind).To(Equal("fix_and_rerun"))
+	})
+
+	It("does not ask for a fix or a rerun where the tsconfig extends an npm package", func() {
+		repo := newTypeScriptShopRepo()
+		commitFile(repo, "tsconfig.json", `{"extends":"@tsconfig/node24/tsconfig.json",`+initTSConfig[1:])
+
+		report, _ := runCoachInitLanguages(repo, nil)
+
+		Expect(report.Status).To(Equal("no_rules"))
+		Expect(report.Rules[0].Reason).To(And(ContainSubstring("Coach cannot read it yet"), ContainSubstring("@tsconfig/node24"), ContainSubstring("not yet supported")))
+		Expect(report.Rules[0].Reason).NotTo(ContainSubstring("Fix and commit"))
+		Expect(report.NextAction.Kind).To(Equal("scan"))
+		Expect(report.NextAction.Command).To(HaveValue(Equal("coach codesignal --baseline")))
+	})
+})
+
 var _ = Describe("coach codesignal --init where a TypeScript proposal lacks a prerequisite", Label("ts-project-backend"), func() {
 	cacheAndPath := func(path string) []string {
 		return append(os.Environ(), "XDG_CACHE_HOME="+GinkgoT().TempDir(), "PATH="+path)
 	}
 	expectOneNextStep := func(repo string, env []string, kind string, why, next string) {
 		GinkgoHelper()
+		before := gitStatusOf(repo)
 		report, _ := runCoachInitLanguages(repo, env, "--output", initPolicyPath)
 
 		Expect(report.Status).To(Equal("needs_prerequisite"))
@@ -78,7 +105,7 @@ var _ = Describe("coach codesignal --init where a TypeScript proposal lacks a pr
 		Expect(report.Rules[0].State).To(Equal("off"))
 		Expect(report.Rules[0].Reason).To(ContainSubstring(why))
 		Expect(report.Rules[0].TurnOn).To(ContainSubstring(next))
-		Expect(gitStatusOf(repo)).NotTo(ContainSubstring("lousy-agents"))
+		Expect(gitStatusOf(repo)).To(Equal(before))
 
 		text, stderr, exitCode := runCoachBinary(commandPath, repo, env, "codesignal", "--init")
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
@@ -92,6 +119,14 @@ var _ = Describe("coach codesignal --init where a TypeScript proposal lacks a pr
 		commitFile(repo, "src/index.ts", "export const one = 1\n")
 
 		expectOneNextStep(repo, cacheAndPath(os.Getenv("PATH")), "add_tsconfig", "no tsconfig.json", "add a tsconfig.json")
+	})
+
+	It("AC-3.1: says a tsconfig.json under a test directory is not counted", func() {
+		repo := newTempGitRepo()
+		commitFile(repo, "test/tsconfig.json", "{}\n")
+		commitFile(repo, "src/index.ts", "export const one = 1\n")
+
+		expectOneNextStep(repo, cacheAndPath(os.Getenv("PATH")), "add_tsconfig", "outside test and generated directories", "add a tsconfig.json")
 	})
 
 	It("AC-3.1: asks for Node when PATH has none", func() {
