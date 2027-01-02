@@ -19,7 +19,7 @@ func plan() modelstudy.Plan {
 	plan.Main.Questions = map[string]string{"problems_left": "asked", "complexity": "asked"}
 	plan.Trial.Tasks = []string{"t1", "t2"}
 	plan.Trial.Cells = []string{"sonnet_rules", "sonnet_no-rules", "opus_no-rules"}
-	plan.Trial.LeastLeft = 2
+	plan.Trial.LeastLeft, plan.Trial.FewestTasks = 2, 2
 	plan.Judging = modelstudy.Judging{
 		Stronger: "opus", Cheaper: "sonnet", NeedRules: []string{"forbidden_import", "skipped_layer"},
 		ProblemsMargin: 0.10, ComplexityMargin: 1.10, Level: 0.975, FewestRepeats: 2,

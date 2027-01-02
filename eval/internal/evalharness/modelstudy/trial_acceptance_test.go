@@ -58,6 +58,18 @@ var _ = Describe("The decision after the trial", func() {
 		Expect(err).To(MatchError(ContainSubstring("t1 in sonnet_rules")))
 	})
 
+	It("goes on without a task that lacks a session, if enough others have all of them, and names it (R67)", func() {
+		three := plan()
+		three.Trial.Tasks = []string{"t1", "t2", "t3"}
+
+		decision, err := modelstudy.Decide(three, trial(true, false, false, false))
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(decision.LeftOut).To(HaveLen(1))
+		Expect(decision.LeftOut[0]).To(ContainSubstring("t3 in"))
+		Expect(decision.Left["sonnet_rules"]).To(Equal(modelstudy.Count{Left: 2, Of: 4}))
+	})
+
 	It("is not made when somebody measured what the hook changed (R67)", func() {
 		sessions := trial(true, false, false, false)
 		sessions[0].End = state(false, false, false, 1)
