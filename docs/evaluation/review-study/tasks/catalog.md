@@ -1,5 +1,7 @@
 # Task shapes from past work
 
+> **Go: replaced.** What this page says about Go describes the first set of Go tasks. Since 1 January 2027, `go-01` to `go-08` follow [mistakes in public projects unrelated to Coach](go-mistakes.md). The TypeScript part still holds.
+
 What the synthetic tasks of the [review study](../design.md) are modelled on: changes really made in repositories of the same owner. The specifications are in [`go.md`](go.md) and [`typescript.md`](typescript.md). Every program, name and request there is written fresh; no code or text was copied.
 
 Read on 2026-12-31. Counts are of commits on each default branch, merges left out.

@@ -90,7 +90,7 @@ Grading the records again runs the hidden tests in Docker, in images that each t
 
 ## 3. Run a task
 
-The runner was written for our own computer, and it starts only with a committed permission of the repository's owner. `mise run eval-review-host-check` shows what your computer lacks, and runs one full task with a stand-in for the model. To run it yourself, make a fork and write your own `eval/protocol/decisions/15.15.json` there. [host-and-release.md](host-and-release.md) says what the runner does. The repository and branch names in `eval/internal/evalharness/reviewhost/git.go` have to be yours.
+The runner was written for our own computer, and it starts only with a committed permission of the repository's owner. `mise run eval-review-host-check` shows what your computer lacks, and runs one full task with a stand-in for the model. To run it yourself, make a fork and write your own `eval/protocol/decisions/15.15.json` there. [host-and-release.md](host-and-release.md) says what the runner does. Start from commit `974e4a31`, which the study ran from, or write a plan of your own: later commits have a newer hook script, and the runner refuses a hook that differs from the plan's. The plan's last start, 2 January 2027 at 18:00 UTC, has passed as well, so your draft needs its own `clock`. The repository and branch names in `eval/internal/evalharness/reviewhost/git.go` have to be yours.
 
 One new run often differs from ours, and that alone does not make either wrong. Compare a pattern over several tasks.
 

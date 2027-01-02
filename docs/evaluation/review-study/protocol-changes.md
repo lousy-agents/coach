@@ -29,7 +29,7 @@ After the scan, `design.md` took over two things from the fixed plan: that "insi
 
 ## The plan was fixed before the scan of all tasks
 
-No agent run took place on 1 January 2027, so the report of that day shows only what Coach finds by itself. To keep a later comparison valid, everything that it depends on was fixed before that scan: tasks, answer keys, prompts, versions, matching, measures, weights, label rules and the rule for the size. The SHA-256 of `protocol.draft.json` at that moment is
+No agent run took place in the night to 1 January 2027, as first planned, so the report of that morning shows only what Coach finds by itself. To keep a later comparison valid, everything that it depends on was fixed before that scan: tasks, answer keys, prompts, versions, matching, measures, weights, label rules and the rule for the size. The SHA-256 of `protocol.draft.json` at that moment is
 
 ```
 b0125b9087164e27f7cb822023ec38d2c1eff3b9fe532dd9fef3b35af214cf00
@@ -75,7 +75,7 @@ Two scans were not planned. They change no rule of the comparison, which does no
 
 ## New dates for a run on 2 January
 
-No run took place on 1 January. `clock` and the date in `stopping_rule` moved by one day, to 2 January 2027. The hours, and everything else in the plan, stay the same. These are changes that the comment allowed.
+No run took place in the night to 1 January. `clock` and the date in `stopping_rule` moved by one day, to 2 January 2027. The hours, and everything else in the plan, stay the same. These are changes that the comment allowed.
 
 ## The time zone of the runner
 
@@ -114,8 +114,10 @@ Coach did not run on them before the plan was fixed. Two agents who held the ans
 
 On 1 January 2027 (UTC) the pilot ran from 22:34 to 22:40. [The comment with the plan's hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8292728651) was posted at 22:42, and the runs that count began at 22:50. The last try ended at 00:02 on 2 January. The runner then pushed the hash of the raw records to `review-study-results` and started the labellers. [The comment with that hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8294357136) followed at 00:10, after the labelling and before any grading. Nobody looked at results by method before that.
 
-- **`go-08` never finished.** The author agent ended normally in all six tries, and the runner could then not store the record. It is one of the four tasks without planted problems. The records are not in the list of raw records. The cause is a mistake in the setup, in the same place all six times: the record's `task.source` was empty, and the schema refuses that. The runner fills it from `inspired_by` in the task file, and that list became empty for `go-08` when the Go tasks were replaced on 1 January, because nothing in the list of public mistakes fits a task without planted problems. The host check runs one pilot task per language, and the runner's specs ran one sample task, so neither met an empty list. `go-08` stays failed and was not run again. The task file stays as it is, because the plan names its hash. The runner now writes `none stated`, and a spec takes every task of the study through a whole block (R61).
+- **`go-08` never finished.** In all six tries the runner could not store the author agent's record. It is one of the four tasks without planted problems. The records are not in the list of raw records. The cause is a mistake in the setup, in the same place all six times: the record's `task.source` was empty, and the schema refuses that. The runner fills it from `inspired_by` in the task file, and that list became empty for `go-08` when the Go tasks were replaced on 1 January, because nothing in the list of public mistakes fits a task without planted problems. The host check runs one pilot task per language, and the runner's specs ran one sample task, so neither met an empty list. `go-08` stays failed and was not run again. The task file stays as it is, because the plan names its hash. The runner now writes `none stated`, and a spec takes every task of the study through a whole block (R61).
+- **What the evidence for `go-08` is.** Its records are not published. The cause comes from the runner's fault log on the owner's computer, which has the same message for all six tries. The comment with the hash of the raw records says “five times out of five”. Six is right, [a second comment](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8294361967) corrects it, and the first one stays unedited because the analysis checks that.
 - **`ts-02` is left out.** The privacy scan held back two of its records for something that looks like a token. A block counts whole or not at all.
 - **The labels.** `review-matcher-errors` refuses to work while a record is held back and not at hand. So it ran on a copy of the records without the two notices of `ts-02`. None of the 50 findings that the labellers saw comes from that task, and the program checked the draw as usual.
 - **The plan did not foresee that the author would fix nearly everything.** It lists the risk, and counts a problem that is gone before the review as missed for every method. That rule stays, and so do its shares and labels. The report now leads with the 3 problems that were left (R60), because the shares alone would mislead.
+- **Not done:** nobody outside the build has followed `REPRODUCE.md`, which the design asked for. Agents that had not built the study followed its first step. The ledger has no `review_study` line, because no command writes one: the records and `analysis.json` in `eval/review-study/` are the record.
 - **Added after the results:** the check of all 97 findings against the code, which is marked as exploratory wherever it appears.

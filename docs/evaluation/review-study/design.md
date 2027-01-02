@@ -1,6 +1,6 @@
 # Study design: Coach against a blind adversarial review
 
-Status: draft. No agent trial has run. Decision 15.15 blocks every trial until `eval/protocol/decisions/15.15.json` exists.
+Status: carried out on 1 and 2 January 2027 (UTC). This page is the design as it was before the runs. [`protocol-changes.md`](protocol-changes.md#the-runs-and-what-did-not-go-by-the-plan) says what went differently, and [`REPRODUCE.md`](REPRODUCE.md) where the results are. The frozen plan is [`coach-vs-blind-review.json`](../../../eval/protocol/coach-vs-blind-review.json).
 
 This study is a **small snapshot**: how `coach codesignal` and a blind agent review compare today, on a few tasks, published so that someone else can run it again. The owner set that aim on 2026-12-31, with a finished report due within 24 hours. Earlier plans had 4,650 and 1,220 runs. A study this small shows large differences only. Its results are **preliminary**, and the report's title and summary say so. The owner wants them for two things: to see where Coach is worth improving, and to show people who have never used it what it does, with the way the data was gathered.
 
