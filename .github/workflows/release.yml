@@ -381,3 +381,211 @@ jobs:
 
       - name: Move latest, or the tag pre-release for a pre-release
         run: mise exec -- node js/coach/scripts/promote-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/
+
+  # noshow-scan's packages, which coach's jobs never wait for. They run only while the repository variable
+  # NOSHOW_NPM_RELEASE is "true", and npm is written to from the environment noshow-release, whose required reviewer
+  # approves each release and which allows only v* tags. Mac and Windows installs are not tested here: noshow-install-desktop.yml, started by hand,
+  # must already have passed on the released commit.
+  noshow-npm-pack:
+    needs: [verify-release-commit, release]
+    if: startsWith(github.ref, 'refs/tags/') && vars.NOSHOW_NPM_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MISE_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the checkout is the commit that was released
+        run: test "$(git rev-parse HEAD)" = "$RELEASED_SHA" && test -z "$(git status --porcelain)"
+        env:
+          RELEASED_SHA: ${{ needs.verify-release-commit.outputs.sha }}
+
+      - name: Check that a maintainer must approve, and that the Mac and Windows installs passed
+        id: gate
+        run: .github/scripts/verify-noshow-release.sh "$RELEASED_SHA"
+        env:
+          RELEASED_SHA: ${{ needs.verify-release-commit.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Set up Go and Node via mise
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: go node
+          cache: false
+          experimental: true
+
+      - name: Verify resolved Go version
+        run: .github/scripts/verify-go-version.sh
+
+      - name: Build and pack
+        run: mise exec -- node js/noshow-scan/scripts/pack.mjs --tag "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/packages"
+
+      - name: Get the packages that the Mac and Windows installs tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noshow-test-packages
+          path: ${{ runner.temp }}/tested
+          run-id: ${{ steps.gate.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Check that the release holds what was tested
+        run: mise exec -- node js/noshow-scan/scripts/check-tested.mjs --tested "$RUNNER_TEMP/tested" --packages "$RUNNER_TEMP/packages" --tag "$GITHUB_REF_NAME" --commit "$RELEASED_SHA"
+        env:
+          RELEASED_SHA: ${{ needs.verify-release-commit.outputs.sha }}
+
+      - name: Hand over the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noshow-npm-packages
+          path: ${{ runner.temp }}/packages/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+
+  noshow-npm-publish:
+    needs: noshow-npm-pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: noshow-release
+    env:
+      MISE_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node via mise
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: node
+          cache: false
+          experimental: true
+
+      - name: Get the packed packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noshow-npm-packages
+          path: packages
+
+      - name: Publish the packages under the tag next
+        run: mise exec -- node js/coach/scripts/send-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/ --with publish --minutes 20 --release noshow-scan
+        env:
+          # Without this, npm publishes a package without provenance if it can't make one.
+          NPM_CONFIG_PROVENANCE: "true"
+
+  noshow-npm-visible:
+    needs: noshow-npm-publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MISE_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node via mise
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: node
+          cache: false
+          experimental: true
+
+      - name: Get the packed packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noshow-npm-packages
+          path: packages
+
+      - name: Wait until npm shows all seven packages
+        run: mise exec -- node js/coach/scripts/await-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/ --minutes 20 --release noshow-scan
+
+  noshow-npm-install-published:
+    needs: noshow-npm-visible
+    name: noshow-npm-install-published (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      MISE_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-latest }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node via mise
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: node
+          cache: false
+          experimental: true
+
+      - name: Install this version from npm and scan with it
+        shell: bash
+        env:
+          COACH_INSTALL_TEST_SECONDS: "420"
+        run: |
+          test "$(mise exec -- node -p '`${process.platform}-${process.arch}`')" = "${{ matrix.target }}"
+          mise exec -- bash internal/npmpackages/releasetests/run-published.sh noshow-scan "${GITHUB_REF_NAME#v}"
+
+  noshow-npm-latest:
+    needs: noshow-npm-install-published
+    # One tag at a time: the later release must read the tags that the other wrote.
+    concurrency:
+      group: noshow-npm-latest
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: noshow-release
+    env:
+      MISE_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node via mise
+        uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          version: "2026.12.23"
+          install_args: node
+          cache: false
+          experimental: true
+
+      - name: Get the packed packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noshow-npm-packages
+          path: packages
+
+      - name: Move latest, or the tag pre-release for a pre-release
+        run: mise exec -- node js/coach/scripts/promote-packages.mjs --packages packages --tag "$GITHUB_REF_NAME" --registry https://registry.npmjs.org/ --release noshow-scan

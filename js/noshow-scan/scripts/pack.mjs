@@ -14,7 +14,7 @@ const options = readOptions(["tag", "out"], "node pack.mjs --tag <vX.Y.Z> --out 
 
 async function build(platform, output, signal) {
 	const env = { ...process.env, CGO_ENABLED: "0", GOOS: platform.goos, GOARCH: platform.goarch, GOFLAGS: "" };
-	await runProgram("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", output, "./cmd/noshow-scan"], { cwd: root, env, signal });
+	await runProgram("go", ["build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", output, "./cmd/noshow-scan"], { cwd: root, env, signal });
 }
 
 /** Lays out one package and packs it. The modes are set by hand, because the user's umask would change them. */

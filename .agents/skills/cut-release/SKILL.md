@@ -119,6 +119,10 @@ If `verify-release-commit` or `release` fails, or the release lacks archives, st
 1. The npm jobs publish without an approval. Never publish or move a tag yourself. Watch them with `gh run watch <id> --exit-status`, in the background or with a 600000 ms timeout, and start it again while the run goes on. On a failure, follow the npm rows of [./references/tag-handoff.md](./references/tag-handoff.md).
 2. After `npm-latest` succeeds, `npm view @lousy-agents/coach dist-tags` shows `NEXT_TAG`'s version as `latest`. A pre-release moves `next` and `pre-release`, and never `latest`.
 
+### noshow-scan's packages, only if they are switched on
+
+If `noshow-npm-pack` was not skipped, `release.yml` also publishes `@lousy-agents/noshow-scan` (`js/noshow-scan/README.md`, "Release to npm"). Start the run of `noshow-install-desktop.yml` on the commit to release before you tag. A reviewer approves `noshow-npm-publish` and later `noshow-npm-latest`, so the run waits for a person: judge coach's `npm-*` jobs on their own, and do not wait for the whole run. Never approve for the user.
+
 ## Done when
 
 - An annotated tag `NEXT_TAG` on the confirmed `TARGET_SHA` exists on `origin`.

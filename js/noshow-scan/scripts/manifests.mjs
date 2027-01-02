@@ -23,6 +23,9 @@ export function platformPackage({ os, cpu }) {
 	return `${mainPackage}-${os}-${cpu}`;
 }
 
+/** Every package of a release, in the order to publish them: the main one last, because it needs the others. */
+export const packageNames = [...platforms.map(platformPackage), mainPackage];
+
 export function mainManifest(version) {
 	return {
 		name: mainPackage,

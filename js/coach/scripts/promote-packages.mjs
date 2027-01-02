@@ -2,10 +2,13 @@ import { resolve } from "node:path";
 import { runProgram, runScript } from "./command.mjs";
 import { checkNpmUses, isPublic, latestVersion, readRelease } from "./npm-registry.mjs";
 import { readOptions } from "./options.mjs";
+import { releaseOption } from "./releases.mjs";
 
 const options = readOptions(
 	["packages", "tag", "registry"],
-	"node promote-packages.mjs --packages <folder of packed tarballs> --tag <vX.Y.Z> --registry <address>",
+	"node promote-packages.mjs --packages <folder of packed tarballs> --tag <vX.Y.Z> --registry <address> [--release <coach|noshow-scan>]",
+	releaseOption,
+	{ release: "coach" },
 );
 
 const numbers = (version) => version.split("-")[0].split(".").map(Number);
@@ -19,11 +22,11 @@ function isLater(version, other) {
 }
 
 await runScript("promote-packages", async (signal) => {
-	const { version, packages } = readRelease(resolve(options.packages), options.tag);
+	const { version, packages } = readRelease(resolve(options.packages), options.tag, options.release);
 	const tag = isPreRelease(version) ? "pre-release" : "latest";
 	await checkNpmUses(options.registry, signal);
 	if (tag === "latest") {
-		const latest = await latestVersion(options.registry, signal);
+		const latest = await latestVersion(options.release, options.registry, signal);
 		// npm can give latest to the first version of a new package, also when that is a pre-release.
 		if (latest && !isPreRelease(latest) && isLater(latest, version)) {
 			console.log(`latest stays at ${latest}, which is later than ${version}`);
