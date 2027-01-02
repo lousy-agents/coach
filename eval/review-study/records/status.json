@@ -1,12 +1,12 @@
 {
   "schema_version": "1",
   "run_id": "review-20270101-223402",
-  "state": "confirmatory",
+  "state": "labelling",
   "reasons": null,
-  "blocks": 24,
-  "finished": 23,
-  "failed": 1,
-  "updated_at": "2027-01-02T00:02:32.43097Z",
+  "blocks": 0,
+  "finished": 0,
+  "failed": 0,
+  "updated_at": "2027-01-02T00:02:35.633033Z",
   "study_commit": "974e4a31048c5a6118263bb409b7edef2f384707",
   "protocol": {
     "sha256": "9ba6b9378efc3897d5a09cacf8f07efac937e7cf7b519769d3506a9514194cb1",
