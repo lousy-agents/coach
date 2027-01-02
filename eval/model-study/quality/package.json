@@ -1,0 +1,12 @@
+{
+  "name": "model-study-quality",
+  "private": true,
+  "description": "The public tools that measure TypeScript in the model study. Coach is not one of them.",
+  "type": "module",
+  "dependencies": {
+    "eslint": "10.17.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.79.0"
+  }
+}

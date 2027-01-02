@@ -13,7 +13,6 @@ import (
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrecords"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewrun"
 	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewsandbox"
-	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewtasks"
 )
 
 const (
@@ -46,12 +45,17 @@ func (s *study) rehearse(ctx context.Context, draft Protocol, known []string) (s
 		return "", err
 	}
 	defer func() { _ = sandbox.Close() }()
-	tasks := pilotTasks(s.recipe.Tasks)
-	problems := make([]error, len(tasks))
-	counts := make([]int, len(tasks))
+	units := draft.rehearsed(pilotTasks(s.recipe.Tasks))
+	problems := make([]error, len(units))
+	counts := make([]int, len(units))
 	var each sync.WaitGroup
-	for i, task := range tasks {
-		each.Go(func() { counts[i], problems[i] = rehearseTask(ctx, settings, sandbox, store, task) })
+	side := make(chan struct{}, max(1, draft.ParallelRuns))
+	for i, unit := range units {
+		each.Go(func() {
+			side <- struct{}{}
+			defer func() { <-side }()
+			counts[i], problems[i] = rehearseBlock(ctx, settings.As(unit.cell.Model, unit.cell.Effort), sandbox, store, unit.block(1))
+		})
 	}
 	each.Wait()
 	for _, kept := range counts {
@@ -60,24 +64,28 @@ func (s *study) rehearse(ctx context.Context, draft Protocol, known []string) (s
 	if err := errors.Join(problems...); err != nil {
 		return "", err
 	}
+	if draft.hasCells() {
+		return fmt.Sprintf("%d blocks, every task in every cell, in %s, %d valid records, none with private data, no model used",
+			len(units), time.Since(started).Round(time.Second), count), nil
+	}
 	if _, err := reviewrun.Label(ctx, settings, sandbox, "A question of the rehearsal.", func(reviewrun.Limits) {}); err != nil {
 		return "", fmt.Errorf("the labelling agent: %w", err)
 	}
 	return fmt.Sprintf("%d tasks through every arm and one labelling call in %s, %d valid records, none with private data, no model used",
-		len(tasks), time.Since(started).Round(time.Second), count), nil
+		len(units), time.Since(started).Round(time.Second), count), nil
 }
 
-func rehearseTask(ctx context.Context, settings reviewrun.Settings, sandbox reviewrun.Sandbox, store reviewrecords.Store, task reviewtasks.Task) (int, error) {
-	order, err := reviewrun.StepOrder(settings.Arms, settings.Seed, task.ID)
+func rehearseBlock(ctx context.Context, settings reviewrun.Settings, sandbox reviewrun.Sandbox, store reviewrecords.Store, block reviewrun.Block) (int, error) {
+	order, err := reviewrun.StepOrder(settings.Arms, settings.Seed, block.ID())
 	if err != nil {
 		return 0, err
 	}
-	tree, err := reviewrun.StartTree(ctx, task)
+	tree, err := reviewrun.StartTree(ctx, block.Task)
 	if err != nil {
 		return 0, err
 	}
 	var steps []string
-	err = reviewrun.Run(ctx, settings, sandbox, reviewrun.Block{Task: task, Attempt: 1}, func(reviewrun.Limits) {}, func(record Record) error {
+	err = reviewrun.Run(ctx, settings, sandbox, block, func(reviewrun.Limits) {}, func(record Record) error {
 		steps = append(steps, record.Step)
 		if record.Task.SHA256 != tree {
 			return errors.New("the task in the container is not the one that the protocol names")
@@ -95,7 +103,7 @@ func rehearseTask(ctx context.Context, settings reviewrun.Settings, sandbox revi
 		err = errors.New("a step left no record")
 	}
 	if err != nil {
-		return 0, fmt.Errorf("%s: %w", task.ID, err)
+		return 0, fmt.Errorf("%s: %w", block.ID(), err)
 	}
 	return len(steps), nil
 }

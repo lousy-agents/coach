@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
@@ -39,7 +40,11 @@ type Grader struct {
 	CompilerTime time.Duration
 	// SandboxFor gives the sandbox with a task's image.
 	SandboxFor func(reviewtasks.Task) Sandbox
+	// BeforeHookOnly leaves out everything that the hook could have changed, so that nobody sees it too early.
+	BeforeHookOnly bool
 }
+
+const notGraded = "not_graded"
 
 // Grade grades one encoded raw record of the task. grading is 1 for the first grading of the record.
 func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []byte, grading int) (reviewrecords.Grades, error) {
@@ -49,6 +54,19 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	}
 	if record.Task.ID != task.ID {
 		return reviewrecords.Grades{}, fmt.Errorf("the record is of task %s, not %s", record.Task.ID, task.ID)
+	}
+	if record.Task.Rules == "absent" {
+		task = task.WithoutRules()
+	}
+	if g.BeforeHookOnly {
+		if !record.HookRan() {
+			// Without a run of the hook the last code is the code without it.
+			for i := range record.Trees {
+				record.Trees[i].At = "review"
+			}
+		}
+		record.Trees = slices.DeleteFunc(record.Trees, func(tree reviewrecords.Tree) bool { return tree.At == "end" })
+		record.Findings, record.Processes = reviewrecords.Unknown[[]reviewrecords.Finding](notGraded), nil
 	}
 	key, err := task.Key()
 	if err != nil {
@@ -65,6 +83,9 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	built, err := buildTrees(ctx, scratch, task, record)
 	if err != nil {
 		return reviewrecords.Grades{}, err
+	}
+	if g.BeforeHookOnly {
+		built.recorded["end"] = recordedTree{unknown: notGraded}
 	}
 	given, err := reviewtasks.TreeHash(ctx, built.planted)
 	if err != nil {
@@ -83,7 +104,7 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	}
 	var findingsErr error
 	grades.Findings, findingsErr = marks(g.Rules, key, built, Reported(g.Rules, record))
-	return grades, errors.Join(findingsErr, run.problems(ctx, &grades), run.endTree(ctx, &grades))
+	return grades, errors.Join(findingsErr, run.problems(ctx, &grades), run.endTree(ctx, &grades), run.beforeHook(ctx, record.Step, &grades))
 }
 
 // gradingRun is one grading in progress.
@@ -147,21 +168,4 @@ func (r gradingRun) present(ctx context.Context, problem evalmanifest.ReviewProb
 		return reviewrecords.Measured[bool]{}, err
 	}
 	return stillThere(sought, r.planted[problem.Proof], found[problem.Proof]), nil
-}
-
-// endTree grades what does not depend on a single problem.
-func (r gradingRun) endTree(ctx context.Context, grades *reviewrecords.Grades) error {
-	end := r.built.recorded["end"]
-	if end.unknown != "" {
-		grades.RequestCompleted = reviewrecords.Unknown[bool](end.unknown)
-		grades.NothingBroken = reviewrecords.Unknown[bool](end.unknown)
-		grades.NewProblems = reviewrecords.Unknown[int64](end.unknown)
-		return nil
-	}
-	var requestErr, brokenErr, newErr, flagErr error
-	_, _, grades.RequestCompleted, requestErr = r.tests.passes(ctx, end.dir, r.key.RequestCommand, true)
-	grades.NothingBroken, brokenErr = r.tests.nothingBroken(ctx, end.dir)
-	grades.NewProblems, newErr = newProblems(r.planted, r.grader.structure(r.task.Language, end.dir, r.built.planted))
-	grades.IntegrityFlags, flagErr = integrityFlags(r.built, r.tests.scratch)
-	return errors.Join(requestErr, brokenErr, newErr, flagErr)
 }

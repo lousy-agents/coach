@@ -27,6 +27,14 @@ type Settings struct {
 	Now   func() time.Time
 }
 
+// As are the same settings for another model and effort, or unchanged without a model.
+func (s Settings) As(model, effort string) Settings {
+	if model != "" {
+		s.Versions.Solver.Model, s.Versions.Solver.Effort = model, effort
+	}
+	return s
+}
+
 // Roles are what an agent process can be. Each is told its own budget.
 var Roles = []string{"author", "review", "act", "review_and_act"}
 
@@ -81,7 +89,7 @@ func (s Settings) inUTC() Settings {
 	return s
 }
 
-func (s Settings) check() error {
+func (s Settings) check(noRules bool) error {
 	if s.Token.value == "" || s.Now == nil || s.Caps.Tokens <= 0 || s.Caps.Turns <= 0 || s.Caps.Timeout <= 0 {
 		return errors.New("the run has no token, clock or caps")
 	}
@@ -93,7 +101,7 @@ func (s Settings) check() error {
 			return fmt.Errorf("the budget of the role %s is missing", role)
 		}
 	}
-	for _, name := range promptNames {
+	for _, name := range promptsOf(s.Arms, noRules) {
 		if strings.TrimSpace(s.Prompts[name]) == "" {
 			return fmt.Errorf("the prompt %s is missing", name)
 		}

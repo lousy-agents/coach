@@ -72,7 +72,8 @@
           "description": "The project it was modeled on, or the public repository. Tasks from one source are not independent, so standard errors are clustered by it.",
           "$ref": "#/$defs/text"
         },
-        "sha256": {"description": "SHA-256 of the task as the agent received it.", "$ref": "#/$defs/sha256"}
+        "sha256": {"description": "SHA-256 of the task as the agent received it.", "$ref": "#/$defs/sha256"},
+        "rules": {"description": "Left out when the project had its written rules. absent: the rules file, the line that points to it and the sentence of the prompt about it were gone.", "enum": ["absent"]}
       }
     },
     "versions": {

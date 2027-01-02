@@ -605,7 +605,7 @@ var _ = Describe("An outage in the night", func() {
 	It("that leaves Git's lock behind does not end the pushes (R29)", func() {
 		s.runner.PilotOnly = true
 		Expect(s.runner.Start(context.Background())).To(Succeed())
-		Expect(os.WriteFile(filepath.Join(s.home, "results", ".git", "index.lock"), nil, 0o600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(s.home, "results-coach-vs-blind-review", ".git", "index.lock"), nil, 0o600)).To(Succeed())
 		Expect(s.runner.Start(context.Background())).To(Succeed())
 		Expect(s.slept).To(BeEmpty(), "the first push has to work")
 	})
@@ -617,7 +617,7 @@ var _ = Describe("An outage in the night", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
 		started := time.Now()
-		Expect(reviewhost.FetchStudy(ctx, reviewhost.Home(s.home), reviewhost.Remotes{Study: "http://" + silent.Addr().String() + "/x.git"})).NotTo(Succeed())
+		Expect(reviewhost.FetchStudy(ctx, reviewhost.Home(s.home), reviewhost.Remotes{Study: "http://" + silent.Addr().String() + "/x.git"}, reviewhost.FirstStudy)).NotTo(Succeed())
 		Expect(time.Since(started)).To(BeNumerically("<", 10*time.Second))
 	})
 

@@ -20,16 +20,18 @@ func (h Home) path(parts ...string) string {
 	return filepath.Join(append([]string{string(h)}, parts...)...)
 }
 
-func (h Home) TokenFile() string        { return h.path("token") }
-func (h Home) TermsFile() string        { return h.path("private-terms.txt") }
-func (h Home) CacheDir() string         { return h.path("cache") }
-func (h Home) recordsDir() string       { return h.path("records") }
-func (h Home) stateFile() string        { return h.path("state", "state.json") }
-func (h Home) frozenFile() string       { return h.path("state", "protocol.json") }
-func (h Home) resultsClone() string     { return h.path("results") }
-func (h Home) studyClone() string       { return h.path("study") }
-func (h Home) unsavedDir() string       { return h.path("held", "unsaved") }
-func (h Home) held(phase string) string { return h.path("held", phase) }
+func (h Home) TokenFile() string  { return h.path("token") }
+func (h Home) TermsFile() string  { return h.path("private-terms.txt") }
+func (h Home) CacheDir() string   { return h.path("cache") }
+func (h Home) recordsDir() string { return h.path("records") }
+func (h Home) stateFile() string  { return h.path("state", "state.json") }
+func (h Home) frozenFile() string { return h.path("state", "protocol.json") }
+
+// resultsClone is one per study, because the branches have nothing in common.
+func (h Home) resultsClone(study Study) string { return h.path("results-" + study.Name) }
+func (h Home) studyClone() string              { return h.path("study") }
+func (h Home) unsavedDir() string              { return h.path("held", "unsaved") }
+func (h Home) held(phase string) string        { return h.path("held", phase) }
 
 // Lock keeps a second runner out. It is beside the state, which --fresh moves. The system lets go of it when the process ends, however it ends.
 func (h Home) Lock() (release func(), err error) {
@@ -118,7 +120,8 @@ func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys
 // putAside moves an earlier run out of the way, whole. The token, the word list and the caches stay.
 func (h Home) putAside(now time.Time) error {
 	aside := h.path("earlier", now.UTC().Format("20060102-150405"))
-	for _, name := range []string{"state", "records", "held"} {
+	// state is last: while it is there, a start that was cut off in the middle knows that it has to do this again.
+	for _, name := range []string{"records", "held", "state"} {
 		if _, err := os.Stat(h.path(name)); errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

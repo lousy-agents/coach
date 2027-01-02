@@ -15,22 +15,24 @@ import (
 // Permission is the owner's decision 15.15: without it no agent runs. Only the owner writes it, and the caps come from
 // nowhere else.
 type Permission struct {
-	SchemaVersion    string           `json:"schema_version"`
-	Decision         string           `json:"decision"`
-	Permitted        bool             `json:"permitted"`
-	DecidedBy        string           `json:"decided_by"`
-	DecidedOn        string           `json:"decided_on"`
-	Basis            string           `json:"basis"`
-	Sources          []map[string]any `json:"sources"`
-	Account          string           `json:"account"`
-	Covers           []string         `json:"covers"`
-	Model            string           `json:"model"`
-	Effort           string           `json:"effort"`
-	Caps             PermissionCaps   `json:"caps"`
-	WeeklyTrials     int              `json:"weekly_trials"`
-	OnUsageLimit     string           `json:"on_usage_limit"`
-	PauseAtPlanUsage float64          `json:"pause_at_plan_usage"`
-	Expires          string           `json:"expires"`
+	SchemaVersion string           `json:"schema_version"`
+	Decision      string           `json:"decision"`
+	Permitted     bool             `json:"permitted"`
+	DecidedBy     string           `json:"decided_by"`
+	DecidedOn     string           `json:"decided_on"`
+	Basis         string           `json:"basis"`
+	Sources       []map[string]any `json:"sources"`
+	Account       string           `json:"account"`
+	Covers        []string         `json:"covers"`
+	Model         string           `json:"model"`
+	Effort        string           `json:"effort"`
+	// Models takes the place of Model and Effort when a study compares models.
+	Models           []ModelEffort  `json:"models,omitempty"`
+	Caps             PermissionCaps `json:"caps"`
+	WeeklyTrials     int            `json:"weekly_trials"`
+	OnUsageLimit     string         `json:"on_usage_limit"`
+	PauseAtPlanUsage float64        `json:"pause_at_plan_usage"`
+	Expires          string         `json:"expires"`
 }
 
 type PermissionCaps struct {
@@ -83,10 +85,12 @@ func (p Permission) check(now time.Time) error {
 		return errors.New("permitted is false")
 	case p.DecidedBy == "" || p.DecidedOn == "" || p.Basis == "" || p.Account == "":
 		return errors.New("it does not say who decided, when, on what basis or for which account")
-	case !slices.Contains(p.Covers, "author") || !slices.Contains(p.Covers, "blind_reviewer"):
+	case !slices.Contains(p.Covers, "author") || len(p.Models) == 0 && !slices.Contains(p.Covers, "blind_reviewer"):
 		return errors.New("covers has to name author and blind_reviewer")
-	case p.Model == "" || p.Effort == "":
+	case len(p.Models) == 0 && (p.Model == "" || p.Effort == ""):
 		return errors.New("the model or the effort is missing")
+	case len(p.Models) > 0 && (p.Model != "" || p.Effort != ""):
+		return errors.New("it names models, and beside them a model or an effort of its own")
 	case p.OnUsageLimit != "pause_and_resume" || p.PauseAtPlanUsage <= 0 || p.PauseAtPlanUsage > 1:
 		return errors.New("on_usage_limit has to be pause_and_resume, and pause_at_plan_usage between 0 and 1")
 	case err != nil:
@@ -106,6 +110,9 @@ func (c PermissionCaps) check() error {
 	}
 	return nil
 }
+
+// given says whether there is a record. Without one the check of the permission has failed already.
+func (p Permission) given() bool { return p.Decision != "" }
 
 // sameGrant ignores corrections, which give nothing new.
 func (p Permission) sameGrant(other Permission) bool {

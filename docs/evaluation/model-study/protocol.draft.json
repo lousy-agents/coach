@@ -1,0 +1,386 @@
+{
+  "schema_version": "1",
+  "status": "draft: not frozen; no trial may cite it",
+  "protocol_id": "hook-and-model",
+  "design_ref": "docs/evaluation/model-study/design.md",
+  "question": "Does Sonnet 5.6 at medium effort with Coach's hook reach the level of Opus 5.6 at high effort without it, and at what cost?",
+  "why_this_model": "The first study could not separate the review methods, because Opus at high effort had fixed 69 of 72 planted problems before any review. The owner then asked for a cheaper model. So the model was changed because of a result that was known. That result stays as it is and is not added to this one.",
+  "arms": [
+    "coach_hook"
+  ],
+  "cells": [
+    {
+      "id": "sonnet_rules",
+      "model": "claude-sonnet-5-6",
+      "effort": "medium",
+      "rules": true
+    },
+    {
+      "id": "sonnet_no-rules",
+      "model": "claude-sonnet-5-6",
+      "effort": "medium",
+      "rules": false
+    },
+    {
+      "id": "opus_rules",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "rules": true
+    },
+    {
+      "id": "opus_no-rules",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "rules": false
+    }
+  ],
+  "states": {
+    "before": "the code just before the hook first ran, which stands for the same session without the hook; the last code if the hook never ran",
+    "end": "the code at the end of the session, with the hook",
+    "limit": "the hook is installed in every session and acts only when the agent is about to stop. The comparison says nothing about an agent that knows that no hook is there"
+  },
+  "trial": {
+    "tasks": [
+      "go-01",
+      "go-03",
+      "go-07",
+      "go-10",
+      "ts-03",
+      "ts-07",
+      "ts-09",
+      "ts-11"
+    ],
+    "cells": [
+      "sonnet_rules",
+      "sonnet_no-rules",
+      "opus_no-rules"
+    ],
+    "least_left": 4,
+    "fewest_tasks": 6,
+    "tasks_chosen_by": "the first four of each language among those with planted problems, sorted by the SHA-256 of coach-hook-two-models-trial-1/<task>",
+    "planning_sessions": "opus_rules comes from the first study: author_with_hook on the same eight tasks, in the state before the hook",
+    "rule": "model-trial-decision applies it to the state before the hook. If Sonnet with rules leaves at least least_left problems of the kinds that Coach has a rule for, the main runs have rules. Else, if Sonnet without rules leaves as many that do not need the rules, they have none. Else problems_left is dropped and the main runs have rules. A task without a measured session in every cell is left out and named, and fewer than fewest_tasks complete tasks give no decision. A question is also dropped when the main runs could not show the same level with 80% probability even if all of the spread in the trial were chance",
+    "both_dropped": "no main session starts, and the owner is told the spread and the largest that this size allows",
+    "budget": "the runner chooses between the two budgets by the pooled replies of all trial sessions, which include the replies after the hook; see budget.rule",
+    "not_looked_at": "what the hook changed in the trial is not graded and not measured before the plan is frozen: review-grade and model-measure run with --before-hook-only, and model-trial-decision refuses anything else"
+  },
+  "main": {
+    "cells": [
+      "undecided",
+      "undecided"
+    ],
+    "tasks": 20,
+    "repeats": 5,
+    "questions": {
+      "problems_left": "undecided",
+      "complexity": "undecided"
+    }
+  },
+  "judging": {
+    "stronger": "claude-opus-5-6",
+    "cheaper": "claude-sonnet-5-6",
+    "need_rules": [
+      "forbidden_import",
+      "skipped_layer"
+    ],
+    "problems_margin": 0.1,
+    "complexity_margin": 1.1,
+    "level": 0.975,
+    "fewest_repeats": 3,
+    "compared": "the cheaper model at the end of its session with the stronger one before its hook",
+    "unit": "task: the mean of its repeats",
+    "interval": "Student's t over the tasks; 1 - 0.05/2 for two questions, also when one is dropped. Complexity: the mean difference of the logarithms",
+    "least_spread": "problems_left: as if one task had one of four problems left in one repeat; none for complexity",
+    "answers": {
+      "same_level": "the interval lies wholly below the margin",
+      "worse": "it lies wholly above",
+      "cannot_tell": "otherwise"
+    },
+    "never": "the two answers are not merged, and lower complexity alone is not called better code"
+  },
+  "prices_per_million_tokens": {
+    "claude-opus-5-6": {
+      "input": 4,
+      "cache_write_5m": 5,
+      "cache_write_1h": 8,
+      "cache_read": 0.2,
+      "output": 20
+    },
+    "claude-sonnet-5-6": {
+      "input": 2,
+      "cache_write_5m": 2.5,
+      "cache_write_1h": 4,
+      "cache_read": 0.1,
+      "output": 10
+    }
+  },
+  "prices_from": "https://platform.claude.com/docs/en/about-claude/pricing, read on 2027-01-02. The sessions run on a subscription, so nobody pays these amounts",
+  "sample": {
+    "tasks_per_language": 12,
+    "sources": {
+      "go": {
+        "synthetic": {
+          "tasks": 8,
+          "with_problems": 7
+        },
+        "real_commit": {
+          "tasks": 4,
+          "with_problems": 3,
+          "repositories": 1
+        }
+      },
+      "typescript": {
+        "synthetic": {
+          "tasks": 12,
+          "with_problems": 10
+        }
+      }
+    },
+    "used": "the 20 tasks with planted problems"
+  },
+  "matching": {
+    "primary": "place",
+    "categories": [
+      "correctness",
+      "error_handling",
+      "concurrency",
+      "security",
+      "resource",
+      "api_contract",
+      "state",
+      "architecture",
+      "complexity",
+      "tests",
+      "other"
+    ],
+    "labelled_sample": 50,
+    "second": "place_and_category",
+    "error": "reported, and the gap rates corrected for it",
+    "coach_rule_to_category": {
+      "architecture.layer_violation": "architecture",
+      "architecture.layer_bypass": "architecture",
+      "complexity.cognitive_complexity": "complexity",
+      "state.hidden_input_mutation": "state",
+      "security.toctou_check_then_act": "concurrency",
+      "every other rule": "other"
+    },
+    "accepted_categories": {
+      "forbidden_import": [
+        "architecture"
+      ],
+      "skipped_layer": [
+        "architecture"
+      ],
+      "cognitive_complexity": [
+        "complexity"
+      ],
+      "parameter_mutation": [
+        "state",
+        "correctness",
+        "api_contract"
+      ],
+      "check_then_act": [
+        "concurrency",
+        "correctness",
+        "state",
+        "security"
+      ],
+      "wrong_boundary_condition_or_argument": [
+        "correctness"
+      ],
+      "dropped_error": [
+        "error_handling",
+        "correctness"
+      ],
+      "missing_validation_or_permission": [
+        "security",
+        "correctness",
+        "api_contract"
+      ],
+      "shared_state_or_missing_await": [
+        "concurrency",
+        "correctness",
+        "state",
+        "error_handling"
+      ],
+      "unreleased_resource": [
+        "resource",
+        "error_handling",
+        "correctness"
+      ]
+    },
+    "labels": {
+      "prompt": "label-findings",
+      "labellers": 2,
+      "counted": "findings on which both agree; the others are reported",
+      "wrong_match": "of the findings the program matched, the share that names no problem or another one",
+      "missed_match": "of the planted problems the program counts as missed, the share that a finding names: the labelled unmatched findings that name one, times unmatched findings over labelled unmatched findings, over the missed problems, at most 1",
+      "hidden_from_labellers": "the arm; Coach's name becomes \"the tool\" and its rule names become \"[rule]\". Place and sentence patterns can still hint at the arm",
+      "repeated_findings": "a finding that one record repeats is drawn and counted once"
+    },
+    "problem_unknown_at_end": {
+      "signature_changed": "a TypeScript function that held a problem takes other arguments than before",
+      "proof_broken": "the Go proof no longer compiles, or the code under test ends the process",
+      "counted_as": "unknown: never as gone; reported per arm with the reason"
+    }
+  },
+  "exclusions": [
+    "a block stopped by a harness fault, the network or a usage limit starts again whole, at most five times, and is listed",
+    "a block that never finishes is reported as unfinished and not replaced; if it is one of the trial, no main session starts",
+    "a session that a limit of turns, tokens or time stopped counts as it is",
+    "a planted problem of which nobody can tell whether it is still there is left out of that session's share and listed",
+    "a task with fewer than fewest_repeats measured sessions in one of the two cells is left out of both and named",
+    "a token count that was lost is left out of tokens and dollars and listed; nothing is filled in"
+  ],
+  "stopping_rule": "fixed number of sessions; nobody looks at results by cell before the last one",
+  "pilot": {
+    "records_sha256": null,
+    "note": "the trial; its sessions do not count in the results"
+  },
+  "pins": {
+    "coach": {
+      "binary_sha256": {
+        "amd64": "4f264e776c6bbd33f73c10a8c04fc798c9efd22f39f427bc601c4f8b53594260",
+        "arm64": "dcc16240e53b2bfb608e7fff4729062a9f21ee6a177e2a6f5f5f47c2b5fa1cb8"
+      },
+      "commit": "9a40f8a9709b97ad9628e46ae990cad3a827191c",
+      "version": "v0.18.0"
+    },
+    "hook_script_sha256": "a56b5274f5de310297e385213218d41d7d19f6d651dc4d421365f61749b51984",
+    "typescript": "7.0.2",
+    "cli_version": "2.1.358",
+    "prompts_sha256": {
+      "author": "fd5d7fc88de423016074f855a94015b903ea7f03db61abdfb0ad0b592f042e2f",
+      "author-without-rules": "cd35d33ab93ee17a9cb755309b28f1cd9a58ad654abf4a7c2e377e28427613fc"
+    },
+    "generator_version": "go-4",
+    "detectors": {
+      "review-grade": "1",
+      "gocognit": "v1.3.0",
+      "gocyclo": "v0.6.0",
+      "eslint": "10.17.0",
+      "eslint-plugin-sonarjs": "4.2.3",
+      "typescript_for_eslint": "5.9.3"
+    },
+    "images": {
+      "go": "28a3e3e68bbd11d9ed28c899756f5a79c4ccf51a44368a39f6ea4ffc0f119c11",
+      "typescript": "28a3e3e68bbd11d9ed28c899756f5a79c4ccf51a44368a39f6ea4ffc0f119c11"
+    }
+  },
+  "caps_ref": "eval/protocol/decisions/15.15.json",
+  "seeds": {
+    "order": "hook-and-model-1",
+    "keys_sha256": "351eaeff1d56770d6e758c933ac3edf4dbfd30764af1d33ab814c581a51e62c6",
+    "tasks_sha256": {
+      "go": {
+        "go-01": "1df205b9089acc792455a8753b0db50e1ef3219130fb07a34c762e5bb0525d6d",
+        "go-02": "02c50417236031847936876e417a6250868d9e157f4c0a15a0630a8c6627c4d2",
+        "go-03": "85d63515ac77cdf33914585c1210ded8f6119fe7878abe2620fa054e1a85ac60",
+        "go-04": "bf1122f33cbb2b3b4426b4541bfe769f04831fe2afacdd910c8861818419de4f",
+        "go-05": "a0c37c4a77d2bc276dcb837bec23692c5dce775a0825fd7b0bda970e2900f799",
+        "go-06": "6a56cb2f52a435c0e069347844f60add61a63f328bcaa3936bae232e4e155ae7",
+        "go-07": "f3ea9f39b02bc256bcea587a1a84442401ada7a3c24ee145a19f4f9022a057b5",
+        "go-08": "4edc6c3b31fce4a08b2c4489328145b99fa5ae15571e5d31de85ff3e081d6cd0",
+        "go-09": "0c53fd0efe384c591ad8faa6d49641ada12e00942df927ae9b25e8cf91693b86",
+        "go-10": "119a014f70e2b21c7fc6c503b06828c9b1f5f6daae8cc595c65e9267e19ca949",
+        "go-11": "9fff906041db9daad0d6623e377a9e3d298381c7f858c6d1f3762e31518bda8b",
+        "go-12": "a2ef51753062a2d85b8153e3b2d42c56bafd7fdbb470f4e8668a41ecca66c388"
+      },
+      "typescript": {
+        "ts-01": "103f777e2a4663f343fbab064354553f928c69433240ad5469c7ea337804e2db",
+        "ts-02": "7bbc15dc69c3e986fcd1f87f6f10b7f748d34f6f979f04c2443b18816bbe7c39",
+        "ts-03": "e81ca9fb4569a4f190b50f5d74f04db57bf6b87b0a2a2a2b14fc8b0f2dbb4c67",
+        "ts-04": "7dde57f82ed7d7e82e71b35a010df513708470d7181ba6b006e2ddac3399948c",
+        "ts-05": "e8a66d77f4d4157a3863d6665d8bee4adec30430a9cc1dfb5842be27a6702826",
+        "ts-06": "c07f923f6590e43cefdc811544898c102c514ca595f9b7c0ed60a93345d11c75",
+        "ts-07": "c80ec6ebc610a71ff674ff9a14f2953c861d987719b1b0cc6de30b129982f576",
+        "ts-08": "4433e775499eedf62ab77cb4b3838984a3f0b78a163426ac5569aae301db8cb6",
+        "ts-09": "3365c3599c726a3934600d5d906d742c63984785aa5eb445c338149731685098",
+        "ts-10": "7b12a0a190abf8ac2cc4b6b3853ddf760db546632ed8cb736a8215aa7329e3d0",
+        "ts-11": "aef2ad00846824cc4453260a5725b9f1e76b12dddf62a9fc78321de221771842",
+        "ts-12": "3ed6acb7a70fb54e1b96fc879e24e5ac5727d3aeea109828afaebe7e4e25c555"
+      }
+    },
+    "tasks_without_rules_sha256": {
+      "go": {
+        "go-01": "ac38ee34425beba0883db8747f4838e13b1ea56abb9878e206d1ed7310a44aef",
+        "go-02": "08e1bccf043d857891b258efd8730e93ec639b4126da0f815315b25521570c48",
+        "go-03": "339c9c220fe5ded641f92d749a99154e615c015d7b79e5c21fb32ba8e3e819ab",
+        "go-04": "bca6f05aa2f29a8328b6d27d6a6b151f236f4d48ebed14b90e0a9a2c3ffa6eca",
+        "go-05": "30d2e8390a54cb1f15dce9490899d0f7b5bbf230fd0d9bd980d56cc8aad6b301",
+        "go-06": "59217cb6bb4fb39056e3fb828c0ad6b1017f061cef04b9fd3398071c70297bf2",
+        "go-07": "8db13abcfc7d8e8d9d07403c8de04e3f1e286f636d3dc98f3e2e77b147dd63cc",
+        "go-08": "f476f860b070eaa9723f26469e20b6ab3cdd77bf8902ed4166035a75e504fa45",
+        "go-09": "62a6bc6df88802ef54a9f4c9157a89392421a4395bd20d19b1fd09ed57dba254",
+        "go-10": "51674edf6d60db7f9f0fcf6c3dca22618d05f32bfc0d38a134ec9729baf106a8",
+        "go-11": "48abcac0336ae225bad0cee8330d6e7aad0dc113a0c72f6acc85d1e8dbb2ad26",
+        "go-12": "f90c682987d4c3b49da6e0af3e8bd0a333872d39954a76c542a723fb87fbe470"
+      },
+      "typescript": {
+        "ts-01": "804c3fec7dbf67fde500e1ff6961f8b8ffb89d90d21ab3697923dd44bad68af5",
+        "ts-02": "d39b774531f1afd6aba9e6556b7bff762c9cf05507c11b5114c951cfed0163bf",
+        "ts-03": "06ff84238ce88496b36e576bcd81661bcce4565e8872177266c28acc079e82f3",
+        "ts-04": "92df8e18e7fc77980cf02ee517755459881392a830162b8b489ea41801d433b8",
+        "ts-05": "102c9049b309b9432a2ac2de43e3f28c2a785c617d30939829e93839519382d9",
+        "ts-06": "628c0b289e331977c12267a29c483c3e515eb8cd5e89348e4db937726831d590",
+        "ts-07": "81145c3c6f583aa24d84ad42f82dbc5fa5b2f7b98a12012d85b81a5be2584231",
+        "ts-08": "dd1e7b36df6fc61729d45ee1d976f14b01998870714e5f712dedf0587bfeed49",
+        "ts-09": "787159b90ceb9ec99035d82e6586dc4a15d32114eaadb9e0d24627daf01143ce",
+        "ts-10": "572be5d7e18b092990aab73626d4d81c70147aae90965aa64e41377830ed7d91",
+        "ts-11": "8f32175566bb7be96fdf8fde42148513d7993cd043af9c5c85c97d8eac8081a9",
+        "ts-12": "443bdc6c3798c614131a022ee7ec4a6983cad8c7a7eb2c0b710897f2d24b8329"
+      }
+    }
+  },
+  "parallel_runs": 2,
+  "clock": {
+    "last_start": "2027-01-06T18:00:00Z",
+    "stop_open_runs": "2027-01-06T18:30:00Z"
+  },
+  "caches": {
+    "prompt_cache_ttl_main_and_subagents": "1h",
+    "usage_credits": "not allowed",
+    "build_cache": "equal and warm in every arm",
+    "record": "gap since the parent's last call"
+  },
+  "budget": {
+    "steps": {
+      "author": 25,
+      "review": 20,
+      "act": 12,
+      "review_and_act": 32
+    },
+    "turns_per_run": 50,
+    "tokens_per_run": 5000000,
+    "timeout_seconds": 1200,
+    "near_stop": 40,
+    "most_at_stated": 0.3,
+    "larger": {
+      "steps": {
+        "author": 38,
+        "review": 30,
+        "act": 18,
+        "review_and_act": 48
+      },
+      "turns_per_run": 80,
+      "tokens_per_run": 10000000,
+      "timeout_seconds": 1800
+    },
+    "rule": "Each agent is told the steps of its role. A step is one reply of the process's main agent, with any number of tool calls in it, counted from the calls in its raw record. The CLI's own num_turns is not used, because it also goes up with every tool result. review_and_act has the sum of review and act. turns_per_run, which the CLI counts in replies, stops any process, and so do tokens_per_run, which counts cached tokens too, and timeout_seconds. No run starts unless the permission allows for each process what the larger budget needs. The pilot decides once, before any confirmatory run, from all its agent processes counted together and never by arm or role: if one of them took more than near_stop steps or was stopped at a limit of turns, tokens or time, or if more than most_at_stated of them used at least the steps they were told, every process of every confirmatory run gets the larger budget. Else all keep the first. A pilot with a block that never finished decides nothing, and no confirmatory run starts. The runner applies this by itself and publishes the pooled counts. In a session with the hook, the steps of act are added to the author's before they are compared, because the hook starts a fix pass in the same process and states no budget."
+  },
+  "publication": {
+    "hashes_before": [
+      "protocol"
+    ],
+    "marker_string": "coach-model-study-a8f9c7e8-b50d-4022-94c2-f9f30da3ff5b",
+    "record_hashes_posted": "raw records after the last run and before grading"
+  },
+  "may_change_after_the_trial": [
+    "status",
+    "parallel_runs",
+    "pilot.records_sha256",
+    "main.cells",
+    "main.questions"
+  ],
+  "known_beforehand": "whoever wrote this plan knew every result of the first study, and that Coach alone sees 21 of the 76 planted problems. Coach's own team runs the study"
+}

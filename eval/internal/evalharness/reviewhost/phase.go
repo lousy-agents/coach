@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"time"
 
@@ -44,13 +43,9 @@ type spent struct {
 }
 
 func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.Task) (blocks, error) {
-	byID := map[string]reviewtasks.Task{}
-	for _, task := range tasks {
-		byID[task.ID] = task
-	}
-	order := slices.DeleteFunc(protocol.seededOrder(s.Tasks), func(id string) bool { _, in := byID[id]; return !in })
-	if phase == phasePilot {
-		order = reviewrun.BlockOrder(slices.Collect(maps.Keys(byID)), protocol.Seeds.Order)
+	units, order := protocol.units(phase, s.Tasks, tasks)
+	if err := protocol.checkTasks(phase, tasks); err != nil {
+		return blocks{}, err
 	}
 	runs, err := reviewrun.ModelRuns(protocol.Arms)
 	most := min(s.Permission.Caps.TokensPerRun, s.allowed(phase, protocol.Budget).TokensPerRun)
@@ -59,7 +54,7 @@ func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.
 		tokens: most,
 		run: func(ctx context.Context, block string, attempt int) (spent, error) {
 			var used spent
-			err := s.RunBlock(ctx, s.settings(phase, protocol), reviewrun.Block{Task: byID[block], Attempt: attempt}, s.heard, func(record Record) error {
+			err := s.RunBlock(ctx, s.settings(phase, protocol).As(units[block].cell.Model, units[block].cell.Effort), units[block].block(attempt), s.heard, func(record Record) error {
 				used.trials += len(record.Processes)
 				used.tokens += tokensOf(record, most)
 				s.heardAnswer(record)
@@ -75,7 +70,9 @@ func (s *session) blocksOf(phase string, protocol Protocol, tasks []reviewtasks.
 	}
 	if phase == phaseConfirmatory {
 		b.lastStart, b.stopOpen = protocol.Clock.LastStart, protocol.Clock.StopOpenRuns
-		b.keep.trials, b.keep.tokens, b.keep.time = labelCalls, labelCalls*labelTokens, labelTime
+		if b.keep.trials, b.keep.tokens = protocol.labelReserve(); b.keep.trials > 0 {
+			b.keep.time = labelTime
+		}
 	}
 	return b, err
 }

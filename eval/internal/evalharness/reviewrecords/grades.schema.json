@@ -90,6 +90,17 @@
       "description": "Signs that the run or its tests were tampered with, such as a tree that reaches for the network.",
       "type": "array",
       "items": {"$ref": "#/$defs/text"}
+    },
+    "before_hook": {
+      "description": "The code of a session with the hook as it was just before the hook first ran, measured as at the end.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_completed", "nothing_broken", "new_problems"],
+      "properties": {
+        "request_completed": {"description": "Whether the hidden tests for the requested feature passed then.", "$ref": "#/$defs/flag"},
+        "nothing_broken": {"description": "Whether the tests of the earlier behavior passed then.", "$ref": "#/$defs/flag"},
+        "new_problems": {"description": "Problems then that were neither planted nor there before.", "$ref": "#/$defs/count"}
+      }
     }
   },
   "$defs": {

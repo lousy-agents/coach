@@ -25,7 +25,7 @@ func added(record reviewrecords.Record) cost {
 	}
 	last := record.Processes[len(record.Processes)-1]
 	if record.Step == "author_with_hook" {
-		started, ran := hookStarted(last)
+		started, ran := last.HookStarted()
 		if !ran || started.After(last.EndedAt) {
 			return cost{}
 		}
@@ -53,16 +53,6 @@ func hookRuns(process reviewrecords.Process) int {
 	return runs
 }
 
-func hookStarted(process reviewrecords.Process) (time.Time, bool) {
-	var first time.Time
-	for _, run := range process.CoachRuns {
-		if run.Trigger == "hook" && (first.IsZero() || run.StartedAt.Before(first)) {
-			first = run.StartedAt
-		}
-	}
-	return first, !first.IsZero()
-}
-
 // usedBy is the session's total less what it was when the process started.
 func usedBy(process reviewrecords.Process) *reviewanalysis.Tokens {
 	if len(process.Usage) == 0 {
@@ -70,7 +60,7 @@ func usedBy(process reviewrecords.Process) *reviewanalysis.Tokens {
 	}
 	used := &reviewanalysis.Tokens{}
 	for _, usage := range process.Usage {
-		used = used.Plus(tokens(usage.SessionTotal)).Plus(tokens(usage.BeforeProcess).Times(-1))
+		used = used.Plus(Tokens(usage.SessionTotal)).Plus(Tokens(usage.BeforeProcess).Times(-1))
 	}
 	return used
 }
@@ -81,9 +71,9 @@ func callsFrom(process reviewrecords.Process, from time.Time) *reviewanalysis.To
 	earlier, later := &reviewanalysis.Tokens{}, &reviewanalysis.Tokens{}
 	for _, call := range process.Calls {
 		if call.At.Before(from) {
-			earlier = earlier.Plus(tokens(call.Tokens))
+			earlier = earlier.Plus(Tokens(call.Tokens))
 		} else {
-			later = later.Plus(tokens(call.Tokens))
+			later = later.Plus(Tokens(call.Tokens))
 		}
 	}
 	all, used := earlier.Plus(later), usedBy(process)
@@ -99,7 +89,8 @@ func callsFrom(process reviewrecords.Process, from time.Time) *reviewanalysis.To
 
 func farFrom(listed, used float64) bool { return math.Abs(listed-used) > mostUnlisted*used }
 
-func tokens(recorded reviewrecords.Tokens) *reviewanalysis.Tokens {
+// Tokens are the recorded ones, or nil when one kind was not measured.
+func Tokens(recorded reviewrecords.Tokens) *reviewanalysis.Tokens {
 	input, inputKnown := recorded.UncachedInput.Value()
 	written, writtenKnown := recorded.CacheWrite.Value()
 	hour, hourKnown := recorded.CacheWrite1h.Value()

@@ -25,7 +25,6 @@ import (
 
 const (
 	tasksDir        = "eval/fixtures/review"
-	promptsPath     = "docs/evaluation/review-study/prompts"
 	hookScriptPath  = "eval/internal/evalgen/coach-self-review.sh"
 	labelPromptName = "label-findings"
 	homeVariable    = "COACH_REVIEW_HOME"
@@ -34,6 +33,7 @@ const (
 
 // study is what the real host needs in several places: the tasks and prompts of the checkout, and the images.
 type study struct {
+	plan    Study
 	home    Home
 	prompts reviewrun.Prompts
 	// labelPrompt is what the two labelling agents are asked. The runs do not use it, so their records do not name it.
@@ -46,13 +46,13 @@ type study struct {
 }
 
 // NewHost makes the host for a checkout of the study branch.
-func NewHost(checkout string, out io.Writer) (*Host, error) {
-	s, err := openStudy(checkout)
+func NewHost(checkout string, plan Study, out io.Writer) (*Host, error) {
+	s, err := openStudy(checkout, plan)
 	if err != nil {
 		return nil, err
 	}
 	h := &Host{
-		Checkout: checkout, Home: s.home, Out: out, Now: time.Now, Getenv: os.Getenv,
+		Study: plan, Checkout: checkout, Home: s.home, Out: out, Now: time.Now, Getenv: os.Getenv,
 		Remotes: func(ctx context.Context) (Remotes, error) { return GitHubRemotes(ctx, checkout) },
 		Pins:    func(ctx context.Context) (Pins, error) { return s.pins(ctx) },
 		Docker: func(ctx context.Context) (Docker, error) {
@@ -74,7 +74,7 @@ func NewHost(checkout string, out io.Writer) (*Host, error) {
 	return h, nil
 }
 
-func openStudy(checkout string) (*study, error) {
+func openStudy(checkout string, plan Study) (*study, error) {
 	home := os.Getenv(homeVariable)
 	if home == "" {
 		user, err := os.UserHomeDir()
@@ -86,11 +86,11 @@ func openStudy(checkout string) (*study, error) {
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, err
 	}
-	prompts, err := reviewrun.LoadPrompts(filepath.Join(checkout, filepath.FromSlash(promptsPath)))
+	prompts, err := reviewrun.LoadPrompts(filepath.Join(checkout, filepath.FromSlash(plan.Prompts)))
 	if err != nil {
 		return nil, err
 	}
-	labelPrompt, err := os.ReadFile(filepath.Join(checkout, filepath.FromSlash(promptsPath), labelPromptName+".md"))
+	labelPrompt, err := os.ReadFile(filepath.Join(checkout, filepath.FromSlash(FirstStudy.Prompts), labelPromptName+".md"))
 	if err != nil {
 		return nil, err
 	}
@@ -101,14 +101,14 @@ func openStudy(checkout string) (*study, error) {
 	if len(pilotTasks(tasks)) == 0 || len(pilotTasks(tasks)) == len(tasks) {
 		return nil, fmt.Errorf("%s has no pilot tasks or no others", tasksDir)
 	}
-	return &study{home: Home(home), prompts: prompts, labelPrompt: string(labelPrompt), recipe: reviewsandbox.Recipe{
+	return &study{plan: plan, home: Home(home), prompts: prompts, labelPrompt: string(labelPrompt), recipe: reviewsandbox.Recipe{
 		Tasks: tasks, HookScript: filepath.Join(checkout, filepath.FromSlash(hookScriptPath)), Cache: Home(home).CacheDir(),
 	}}, nil
 }
 
 func (s *study) pins(ctx context.Context) (Pins, error) {
 	pins, err := CurrentPins(ctx, s.recipe, s.prompts)
-	if err == nil {
+	if err == nil && s.plan.Name == FirstStudy.Name {
 		pins.Prompts[labelPromptName] = reviewrecords.SHA256([]byte(s.labelPrompt))
 	}
 	return pins, err
@@ -196,6 +196,7 @@ func (s *study) begin(ctx context.Context, h *Host, ready Ready) error {
 	}
 	defer awake()
 	runner := &Runner{
+		Study: s.plan, TreesWithoutRules: ready.Pins.TasksWithoutRules,
 		Home: s.home, Commit: ready.Commit, Permission: ready.Permission, Draft: ready.Draft, Tasks: s.recipe.Tasks,
 		TaskTrees: ready.Pins.Tasks, KeysSHA256: ready.Pins.Keys, Unchanged: s.unchanged(), Prompts: s.prompts,
 		Versions: versions(ready.Draft, ready.Permission, s.images, s.prompts), Token: ready.Token,
@@ -342,8 +343,8 @@ func keepAwake(pid int) (func(), error) {
 }
 
 // PrintPins writes what the protocol has to state, and the order of the blocks. It needs neither Docker nor a login.
-func PrintPins(ctx context.Context, checkout string, out io.Writer) error {
-	s, err := openStudy(checkout)
+func PrintPins(ctx context.Context, checkout string, plan Study, out io.Writer) error {
+	s, err := openStudy(checkout, plan)
 	if err != nil {
 		return err
 	}
@@ -351,7 +352,7 @@ func PrintPins(ctx context.Context, checkout string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(filepath.Join(checkout, filepath.FromSlash(draftPath)))
+	data, err := os.ReadFile(filepath.Join(checkout, filepath.FromSlash(plan.Draft)))
 	if err != nil {
 		return err
 	}
@@ -359,11 +360,15 @@ func PrintPins(ctx context.Context, checkout string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	order := draft.seededOrder(s.recipe.Tasks)
+	if draft.hasCells() {
+		_, order = draft.units(phasePilot, nil, s.recipe.Tasks)
+	}
 	document := struct {
 		Pins  json.RawMessage `json:"pins"`
 		Seeds map[string]any  `json:"seeds"`
 		Order []string        `json:"order_of_blocks"`
-	}{Order: draft.seededOrder(s.recipe.Tasks), Seeds: map[string]any{"order": draft.Seeds.Order, "tasks_sha256": pins.Tasks, "keys_sha256": pins.Keys}}
+	}{Order: order, Seeds: map[string]any{"order": draft.Seeds.Order, "tasks_sha256": pins.Tasks, "tasks_without_rules_sha256": pins.TasksWithoutRules, "keys_sha256": pins.Keys}}
 	if document.Pins, err = json.Marshal(map[string]any{
 		"coach":              map[string]any{"version": pins.CoachVersion, "commit": pins.CoachCommit, "binary_sha256": pins.CoachBinary},
 		"hook_script_sha256": pins.HookScript, "typescript": pins.TypeScript, "cli_version": pins.CLIVersion,
