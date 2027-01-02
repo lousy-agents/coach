@@ -24,7 +24,9 @@ const (
 
 // state is what the runner needs to go on after a crash. It is saved before and after every attempt at a block.
 type state struct {
-	RunID  string `json:"run_id"`
+	RunID string `json:"run_id"`
+	// Study is empty in a state from before there was a second study.
+	Study  string `json:"study,omitempty"`
 	Commit string `json:"commit"`
 	Draft  string `json:"draft_sha256"`
 	// Permission is the owner's decision that this run uses up.

@@ -22,9 +22,11 @@ type Means struct {
 	AllTokens        *float64 `json:"all_tokens"`
 	OutputTokens     *float64 `json:"output_tokens"`
 	Dollars          *float64 `json:"dollars"`
-	// TokensPerLine and DollarsPerLine are the cell's totals divided, so that a small change does not decide them.
-	TokensPerLine  *float64 `json:"uncached_tokens_per_changed_line"`
-	DollarsPerLine *float64 `json:"dollars_per_changed_line"`
+	// These are per line of the functions in Lines, which are whole functions and not only the lines that changed. They
+	// are the cell's means divided, so that a small change does not decide them.
+	SecondsPerLine *float64 `json:"seconds_per_function_line"`
+	TokensPerLine  *float64 `json:"uncached_tokens_per_function_line"`
+	DollarsPerLine *float64 `json:"dollars_per_function_line"`
 }
 
 func (p Plan) means(cell string, sessions []Session) map[string]Means {
@@ -85,6 +87,7 @@ func (p Plan) meansOf(cell string, sessions []Session, in func(Session) State) M
 		}),
 		Dollars: over(func(s State) *float64 { return s.Dollars }),
 	}
+	made.SecondsPerLine = divided(made.Seconds, made.Lines)
 	made.TokensPerLine, made.DollarsPerLine = divided(made.UncachedTokens, made.Lines), divided(made.Dollars, made.Lines)
 	return made
 }

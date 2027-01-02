@@ -135,7 +135,7 @@ func (s *session) load() error {
 		return err
 	}
 	if !found {
-		saved = state{Permission: s.Permission, RunID: "review-" + s.Now().UTC().Format("20060102-150405"), Commit: s.Commit, Draft: s.Draft.SHA256}
+		saved = state{Study: s.study().Name, Permission: s.Permission, RunID: "review-" + s.Now().UTC().Format("20060102-150405"), Commit: s.Commit, Draft: s.Draft.SHA256}
 	}
 	if saved.Commit != s.Commit || saved.Draft != s.Draft.SHA256 {
 		return fmt.Errorf("the run on this computer was started by another version of the study (commit %.12s). Check that commit out to go on, or start a new run with --fresh", saved.Commit)

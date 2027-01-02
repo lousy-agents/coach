@@ -24,11 +24,14 @@ func (p Protocol) checkCells() error {
 			return fmt.Errorf("the trial names the cell %q, which the protocol does not have", id)
 		}
 	}
-	if len(p.Trial.Cells) == 0 || len(p.Trial.Tasks) == 0 || p.Main.Repeats < 1 || p.Main.Tasks < 1 || len(p.Main.Cells) != 2 {
-		return errors.New("a protocol with cells needs a trial, and main runs of two cells")
+	if p.Judging.Cheaper == "" || p.Judging.Stronger == "" || len(p.Trial.Cells) == 0 || len(p.Trial.Tasks) == 0 || p.Main.Repeats < 1 || p.Main.Tasks < 1 || len(p.Main.Cells) != 2 {
+		return errors.New("a protocol with cells needs a trial, main runs of two cells, and the two models that it judges")
 	}
 	return nil
 }
+
+// questions are the two that the study can answer. The plan has to say of each whether it is asked.
+var questions = []string{"problems_left", "complexity"}
 
 // mainChoice says why the main runs cannot be of the two cells that the frozen plan names. They have to be two models
 // in the same kind of project, or the comparison would be of the rules too.
@@ -38,17 +41,21 @@ func (p Protocol) mainChoice() error {
 	}
 	first, known := p.cell(p.Main.Cells[0])
 	second, alsoKnown := p.cell(p.Main.Cells[1])
-	if !known || !alsoKnown || first.ModelEffort == second.ModelEffort || first.Rules != second.Rules {
-		return errors.New("main.cells does not name two models of the plan with the same setting of the rules")
+	if !known || !alsoKnown || first.Model != p.Judging.Cheaper || second.Model != p.Judging.Stronger || first.Rules != second.Rules {
+		return errors.New("main.cells does not name judging.cheaper and then judging.stronger, with the same setting of the rules")
 	}
 	asked := 0
-	for name, state := range p.Main.Questions {
-		if state != "asked" && state != "dropped" {
+	for _, name := range questions {
+		switch p.Main.Questions[name] {
+		case "asked":
+			asked++
+		case "dropped":
+		default:
 			return fmt.Errorf("main.questions.%s is not decided", name)
 		}
-		if state == "asked" {
-			asked++
-		}
+	}
+	if len(p.Main.Questions) != len(questions) {
+		return errors.New("main.questions has one that the study does not know")
 	}
 	if asked == 0 {
 		return errors.New("main.questions asks nothing")

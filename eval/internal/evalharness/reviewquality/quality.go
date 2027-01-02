@@ -19,7 +19,8 @@ type Quality struct {
 	Lines            int `json:"lines"`
 }
 
-// Change measures the functions of the end tree whose text is not in the start tree at the same path and name.
+// Change measures the functions of the end tree that the start tree does not have with the same path, name and text.
+// Several functions of a file can share a name, or have none.
 func Change(ctx context.Context, language, start, end string, tools TypeScriptTools) (Quality, error) {
 	before, err := functions(ctx, language, start, tools)
 	if err != nil {
@@ -29,16 +30,18 @@ func Change(ctx context.Context, language, start, end string, tools TypeScriptTo
 	if err != nil {
 		return Quality{}, err
 	}
-	type place struct{ path, name string }
-	known := map[place]string{}
+	type version struct{ path, name, text string }
+	known := map[version]int{}
 	for _, f := range before {
-		known[place{f.Path, f.Name}] = f.Text
+		known[version{f.Path, f.Name, f.Text}]++
 	}
 	var total Quality
 	for _, f := range after {
-		if text, there := known[place{f.Path, f.Name}]; !there || text != f.Text {
-			total.add(f)
+		if same := (version{f.Path, f.Name, f.Text}); known[same] > 0 {
+			known[same]--
+			continue
 		}
+		total.add(f)
 	}
 	return total, nil
 }

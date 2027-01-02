@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/fzipp/gocyclo"
 	"github.com/uudashr/gocognit"
@@ -23,7 +24,10 @@ import (
 // ErrUnreadable is code that has no numbers because it cannot be parsed.
 var ErrUnreadable = errors.New("the code cannot be parsed")
 
-// function is one outermost function of a tree. Path and Name identify it in every version of the tree.
+// mostMeasuring ends the parsing of code that an agent wrote and that no parser gets through.
+const mostMeasuring = 2 * time.Minute
+
+// function is one outermost function of a tree. Functions that have no name of their own share one.
 type function struct {
 	Path       string `json:"path"`
 	Name       string `json:"name"`
@@ -36,10 +40,15 @@ type function struct {
 type TypeScriptTools struct{ Dir string }
 
 func (t TypeScriptTools) functions(ctx context.Context, root string) ([]function, error) {
+	limited, cancel := context.WithTimeout(ctx, mostMeasuring)
+	defer cancel()
 	var stdout, stderr bytes.Buffer
-	command := exec.CommandContext(ctx, "node", filepath.Join(t.Dir, "measure.mjs"), root)
+	command := exec.CommandContext(limited, "node", filepath.Join(t.Dir, "measure.mjs"), root)
 	command.Stdout, command.Stderr = &stdout, &stderr
 	if err := command.Run(); err != nil {
+		if limited.Err() != nil && ctx.Err() == nil {
+			return nil, fmt.Errorf("%w in %s", ErrUnreadable, mostMeasuring)
+		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 3 {
 			return nil, fmt.Errorf("%w: %s", ErrUnreadable, strings.TrimSpace(stderr.String()))
@@ -84,11 +93,7 @@ func goFileFunctions(root, path string) ([]function, error) {
 		return nil, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	}
 	var found []function
-	for _, declared := range file.Decls {
-		declaration, is := declared.(*ast.FuncDecl)
-		if !is {
-			continue
-		}
+	for _, declaration := range outermost(file) {
 		found = append(found, function{
 			Path: filepath.ToSlash(relative), Name: receiver(declaration) + declaration.Name.Name,
 			Text:      string(code[files.Position(declaration.Pos()).Offset:files.Position(declaration.End()).Offset]),
@@ -96,6 +101,23 @@ func goFileFunctions(root, path string) ([]function, error) {
 		})
 	}
 	return found, nil
+}
+
+// outermost are the declared functions, and those that the value of a package variable holds.
+func outermost(file *ast.File) []*ast.FuncDecl {
+	var found []*ast.FuncDecl
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.FuncDecl:
+			found = append(found, node)
+			return false
+		case *ast.FuncLit:
+			found = append(found, &ast.FuncDecl{Name: ast.NewIdent("func literal"), Type: node.Type, Body: node.Body})
+			return false
+		}
+		return true
+	})
+	return found
 }
 
 func receiver(declaration *ast.FuncDecl) string {
@@ -106,7 +128,10 @@ func receiver(declaration *ast.FuncDecl) string {
 	if pointer, is := kind.(*ast.StarExpr); is {
 		kind = pointer.X
 	}
-	if generic, is := kind.(*ast.IndexExpr); is {
+	switch generic := kind.(type) {
+	case *ast.IndexExpr:
+		kind = generic.X
+	case *ast.IndexListExpr:
 		kind = generic.X
 	}
 	if name, is := kind.(*ast.Ident); is {

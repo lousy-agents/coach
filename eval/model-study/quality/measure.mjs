@@ -37,7 +37,9 @@ function outermostFunctions(file) {
   const visit = (node, scope) => {
     if (ts.isFunctionLike(node) && node.body) {
       const named = node.name ?? node.parent?.name;
-      found.push({ name: [...scope, named?.getText(file) ?? "anonymous"].join("."), start: node.getStart(file), end: node.end, text: node.getText(file) });
+      // ESLint reports such a function at the start of the property that holds it.
+      const held = ts.isPropertyAssignment(node.parent) || ts.isPropertyDeclaration(node.parent);
+      found.push({ name: [...scope, named?.getText(file) ?? "anonymous"].join("."), from: (held ? node.parent : node).getStart(file), end: node.end, text: node.getText(file) });
       return;
     }
     const inner = ts.isClassLike(node) && node.name ? [...scope, node.name.text] : scope;
@@ -57,18 +59,17 @@ for (const path of [...sources(root)].sort()) {
     console.error(`${relative(root, path)}: ${broken.message}`);
     process.exit(3);
   }
-  const seen = new Map();
-  for (const { name, start, end, text } of outermostFunctions(file)) {
+  const counted = new Set();
+  for (const { name, from, end, text } of outermostFunctions(file)) {
     const inside = messages.filter(({ line, column }) => {
       const at = file.getPositionOfLineAndCharacter(line - 1, column - 1);
-      return at >= start && at < end;
+      return at >= from && at < end;
     });
     const numbers = (rule) => inside.filter(({ ruleId }) => ruleId === rule).map(({ message }) => Number(/(?:from|of) (\d+)/.exec(message)[1]));
-    const repeat = (seen.get(name) ?? 0) + 1;
-    seen.set(name, repeat);
+    for (const message of inside) counted.add(message);
     functions.push({
       path: relative(root, path),
-      name: `${name}#${repeat}`,
+      name,
       text,
       // SonarJS gives a nested function a number of its own, which is not in that of the function around it.
       cognitive: numbers("sonarjs/cognitive-complexity").reduce((total, value) => total + value, 0),
@@ -76,5 +77,7 @@ for (const path of [...sources(root)].sort()) {
       cyclomatic: numbers("complexity").reduce((total, value) => total + value - 1, 1),
     });
   }
+  const lost = messages.find((message) => !counted.has(message) && /function|method|getter|setter|constructor/i.test(message.message) && message.ruleId === "complexity");
+  if (lost) throw new Error(`${relative(root, path)}:${lost.line}: this function was not counted: ${lost.message}`);
 }
 console.log(JSON.stringify(functions));

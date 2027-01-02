@@ -112,7 +112,7 @@ func (h *Host) Check(ctx context.Context) (Ready, bool) { return h.check(ctx, fa
 
 // check with fresh is for a new run, which takes nothing over from the one that is there.
 func (h *Host) check(ctx context.Context, fresh bool) (Ready, bool) {
-	ready := Ready{fresh: fresh}
+	ready := Ready{fresh: fresh || h.otherStudysRun()}
 	checks, failed := h.checks(), map[string]bool{}
 	for _, each := range checks {
 		if first := slices.IndexFunc(each.after, func(name string) bool { return failed[name] }); first >= 0 {
@@ -237,6 +237,13 @@ func (h *Host) pullRequest(ctx context.Context, ready *Ready) (string, error) {
 	return "the final one is open, and its comments can be read", nil
 }
 
+// otherStudysRun says whether the run on this computer is one of another study. A new run then puts it aside, as with
+// --fresh. A state that cannot be read is left to the checks that need it.
+func (h *Host) otherStudysRun() bool {
+	run, found, err := readState(h.Home.stateFile())
+	return err == nil && found && h.study().ofOther(run)
+}
+
 // usedBefore is what other runs have used of the permission. With fresh, the run that is there becomes one of them.
 func (h *Host) usedBefore(permission Permission, fresh bool) (spent, error) {
 	earlier, err := h.Home.earlierRuns(permission)
@@ -354,11 +361,12 @@ func (h *Host) Start(ctx context.Context, fresh bool) int {
 		return 2
 	}
 	ready.Locked = true
-	if fresh {
+	if ready.fresh {
 		if err := h.Home.putAside(h.Now()); err != nil {
 			_, _ = fmt.Fprintf(h.Out, "The earlier run could not be put aside: %v\n", err)
 			return 2
 		}
+		_, _ = fmt.Fprintln(h.Out, "A run that was on this computer is now in the folder earlier. Nothing of it was deleted.")
 	}
 	if err := h.Begin(ctx, ready); err != nil {
 		_, _ = fmt.Fprintf(h.Out, "\nThe study stopped before its end: %v\n", err)

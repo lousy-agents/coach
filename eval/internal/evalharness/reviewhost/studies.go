@@ -34,6 +34,15 @@ func (s Study) orFirst() Study {
 	return s
 }
 
+// ofOther says whether a saved run is one of another study. It has nothing that this study could go on from.
+func (s Study) ofOther(run state) bool {
+	name := run.Study
+	if name == "" {
+		name = FirstStudy.Name
+	}
+	return name != s.Name
+}
+
 func (r *Runner) study() Study { return r.Study.orFirst() }
 func (h *Host) study() Study   { return h.Study.orFirst() }
 

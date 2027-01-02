@@ -21,7 +21,9 @@ type Analysis struct {
 	// States are means over tasks by cell and state, and ByLanguage the same for one language.
 	States     map[string]map[string]Means            `json:"states"`
 	ByLanguage map[string]map[string]map[string]Means `json:"by_language"`
-	Hook       map[string]HookEffect                  `json:"hook"`
+	// SessionsLeftOut names each planned session that is in none of the numbers, and says why.
+	SessionsLeftOut []LeftOut             `json:"sessions_left_out"`
+	Hook            map[string]HookEffect `json:"hook"`
 }
 
 // Question compares the cheaper model at the end with the stronger one before its hook. For complexity the interval is a ratio.
@@ -35,8 +37,8 @@ type Question struct {
 
 // Analyse judges the sessions of the main runs by the plan.
 func Analyse(plan Plan, sessions []Session) (Analysis, error) {
-	if len(plan.Main.Cells) != 2 {
-		return Analysis{}, errors.New("the plan does not name the two cells of the main runs")
+	if err := plan.decided(); err != nil {
+		return Analysis{}, err
 	}
 	cheaper, stronger := plan.Main.Cells[0], plan.Main.Cells[1]
 	made := Analysis{PlanSHA256: plan.sha256, Questions: map[string]Question{}, States: map[string]map[string]Means{}, ByLanguage: map[string]map[string]map[string]Means{}, Hook: map[string]HookEffect{}}

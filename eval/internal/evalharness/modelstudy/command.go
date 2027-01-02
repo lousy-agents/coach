@@ -33,6 +33,7 @@ func MeasureCommand(args []string, stdout, stderr io.Writer) int {
 	planFile := flags.String("plan", "", "the study's protocol")
 	tasksDir := flags.String("tasks", "eval/fixtures/review", "the directory with one directory of tasks per language")
 	records := flags.String("records", "", "the directory of the raw records and their grades")
+	held := flags.String("held", "", "the directory of the records that were held back, on the computer that has it")
 	tools := flags.String("quality-tools", "eval/model-study/quality", "the directory with measure.mjs, after npm ci in it")
 	out := flags.String("out", "", "the file for the sessions")
 	cell := flags.String("cell", "", "the cell of every record, for records of a study without cells")
@@ -45,34 +46,60 @@ func MeasureCommand(args []string, stdout, stderr io.Writer) int {
 	if err == nil {
 		tasks, err = reviewtasks.LoadAll(*tasksDir)
 	}
-	var found []graded
+	var files sessionFiles
 	if err == nil {
-		found, err = readGraded(*records, plan, *cell == "")
+		files, err = listSessions(*records, *held)
+	}
+	m := measurer{plan: plan, tools: reviewquality.TypeScriptTools{Dir: *tools}, beforeHookOnly: *beforeOnly, cell: *cell}
+	var blocks []string
+	if err == nil {
+		blocks, err = m.blocksToMeasure(files, tasks)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "coach-eval model-measure: %v\n", err)
 		return CommandInput
 	}
-	m := measurer{plan: plan, tools: reviewquality.TypeScriptTools{Dir: *tools}, beforeHookOnly: *beforeOnly, cell: *cell}
-	sessions := []Session{}
-	for _, one := range found {
-		i := slices.IndexFunc(tasks, func(task reviewtasks.Task) bool { return task.ID == one.record.Task.ID })
-		if i < 0 {
-			fmt.Fprintf(stderr, "%s: its task is not among the tasks\n", one.record.Name())
-			return CommandFailed
-		}
-		task := tasks[i]
-		if one.record.Task.Rules == "absent" {
-			task = task.WithoutRules()
-		}
-		session, err := m.session(context.Background(), task, one.record, one.grades)
-		if err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", one.record.Name(), err)
-			return CommandFailed
-		}
-		sessions = append(sessions, session)
+	measured, err := m.measure(context.Background(), files, blocks, tasks)
+	if err != nil {
+		fmt.Fprintf(stderr, "coach-eval model-measure: %v\n", err)
+		return CommandFailed
 	}
-	return save(*out, sessions, fmt.Sprintf("%d sessions", len(sessions)), stdout, stderr)
+	return save(*out, measured, fmt.Sprintf("%d sessions, and %d left out", len(measured.Sessions), len(measured.LeftOut)), stdout, stderr)
+}
+
+func (m measurer) measure(ctx context.Context, files sessionFiles, blocks []string, tasks []reviewtasks.Task) (Measurements, error) {
+	made := Measurements{Sessions: []Session{}, LeftOut: []LeftOut{}}
+	for _, block := range blocks {
+		one, reason, err := files.last(block)
+		if err != nil {
+			return made, err
+		}
+		if reason != "" {
+			made.LeftOut = append(made.LeftOut, LeftOut{Session: block, Reason: reason})
+			continue
+		}
+		session, err := m.measureOne(ctx, one, tasks)
+		if err != nil {
+			return made, fmt.Errorf("%s: %w", block, err)
+		}
+		made.Sessions = append(made.Sessions, session)
+	}
+	return made, nil
+}
+
+func (m measurer) measureOne(ctx context.Context, one graded, tasks []reviewtasks.Task) (Session, error) {
+	if m.cell == "" && one.record.Protocol.SHA256 != m.plan.sha256 {
+		return Session{}, errors.New("it was made under another plan")
+	}
+	i := slices.IndexFunc(tasks, func(task reviewtasks.Task) bool { return task.ID == one.record.Task.ID })
+	if i < 0 {
+		return Session{}, errors.New("its task is not among the tasks")
+	}
+	task := tasks[i]
+	if one.record.Task.Rules == "absent" {
+		task = task.WithoutRules()
+	}
+	return m.session(ctx, task, one.record, one.grades)
 }
 
 func save(path string, value any, what string, stdout, stderr io.Writer) int {

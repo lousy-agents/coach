@@ -103,3 +103,21 @@ func (p Plan) pair(rules bool) ([]string, error) {
 	}
 	return pair, nil
 }
+
+// decided says why the plan is not one that the main runs can be judged by. The order of the two cells matters: the
+// first is the cheaper model, and the other way round the answer would be to another question.
+func (p Plan) decided() error {
+	if len(p.Main.Cells) != 2 {
+		return errors.New("the plan does not name the two cells of the main runs")
+	}
+	first, _ := p.cell(p.Main.Cells[0])
+	if pair, err := p.pair(first.Rules); err != nil || !slices.Equal(pair, p.Main.Cells) {
+		return errors.New("main.cells does not name the cheaper and then the stronger model with the same setting of the rules")
+	}
+	for _, name := range []string{problemsLeft, complexity} {
+		if state := p.Main.Questions[name]; state != asked && state != dropped {
+			return fmt.Errorf("the plan does not say whether it asks %s", name)
+		}
+	}
+	return nil
+}

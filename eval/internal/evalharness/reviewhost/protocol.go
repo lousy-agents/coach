@@ -56,6 +56,11 @@ type Protocol struct {
 	Cells []Cell   `json:"cells"`
 	Trial trial    `json:"trial"`
 	Main  mainRuns `json:"main"`
+	// Judging names the two models by their part in the comparison, which decides the order of main.cells.
+	Judging struct {
+		Cheaper  string `json:"cheaper"`
+		Stronger string `json:"stronger"`
+	} `json:"judging"`
 	Clock struct {
 		// LastStart is when the last confirmatory block may start, and StopOpenRuns when the open ones are stopped.
 		LastStart    time.Time `json:"last_start"`
