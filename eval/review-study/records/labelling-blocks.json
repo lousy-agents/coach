@@ -2,7 +2,7 @@
   "schema_version": "1",
   "run_id": "review-20270101-223402",
   "phase": "labelling",
-  "records_sha256": "4df6a892cae13d0e6924c028aa4cc4355a7fba7c74f77654d0786fc91fb2e519",
+  "records_sha256": "b77d819c31c1c5c5316af3ebdd86772857f6950103d633cb97ec6ea9cea2b740",
   "files": [
     {
       "name": "1.1.json",
@@ -31,6 +31,10 @@
     {
       "name": "2.2.json",
       "sha256": "fbcf363a6382dd0f3b3f162115b875e546d12de6232c04a6b14745f1dfbb6a5e"
+    },
+    {
+      "name": "2.3.json",
+      "sha256": "db63511ac5eb1f23eec0d277f4802c6b140c7977dea9d5f4a691579959f2dd7b"
     },
     {
       "name": "sample.json",
@@ -139,10 +143,24 @@
     },
     {
       "block_id": "2.3",
-      "status": "unfinished",
+      "status": "finished",
       "attempts": [
         {
           "started_at": "2027-01-02T00:03:26.485247Z",
+          "ended_at": "2027-01-02T00:03:34.926998Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 1,
+          "tokens": 23087
+        }
+      ]
+    },
+    {
+      "block_id": "2.4",
+      "status": "unfinished",
+      "attempts": [
+        {
+          "started_at": "2027-01-02T00:03:31.884377Z",
           "ended_at": null,
           "outcome": "",
           "step": "",
