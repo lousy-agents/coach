@@ -109,3 +109,13 @@ To compare: `git diff 8f70b981 7abd37c0 -- eval/fixtures/review`.
 ## Changes to the Go tasks
 
 Coach did not run on them before the plan was fixed. Two agents who held the answers reviewed them for quality. Sentences that asked for the very behavior that a planted problem breaks were then taken out of the requests, before any agent ran on a task. That can make the problems harder to find, for every method. The [list](../../../eval/fixtures/review/go/README.md#changes-after-the-review) has the old and new wording.
+
+## The runs, and what did not go by the plan
+
+The runs began at 22:34 UTC on 1 January 2027 and ended at 00:03 UTC on 2 January, after [the comment with the plan's hash](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8292728651). [The comment with the hash of the raw records](https://github.com/lousy-agents/coach/pull/1603#issuecomment-8294357136) came before any grading. Nobody looked at results by method before that.
+
+- **`go-08` never finished.** The author agent ended normally in all six tries, and the runner could then not store the record. It is one of the four tasks without planted problems. The cause is not known yet. The records are not in the list of raw records.
+- **`ts-02` is left out.** The privacy scan held back two of its records for something that looks like a token. A block counts whole or not at all.
+- **The labels.** `review-matcher-errors` refuses to work while a record is held back and not at hand. So it ran on a copy of the records without the two notices of `ts-02`. None of the 50 findings that the labellers saw comes from that task, and the program checked the draw as usual.
+- **The plan did not foresee that the author would fix nearly everything.** It lists the risk, and counts a problem that is gone before the review as missed for every method. That rule stays, and so do its shares and labels. The report now leads with the 3 problems that were left (R60), because the shares alone would mislead.
+- **Added after the results:** the check of all 97 findings against the code, which is marked as exploratory wherever it appears.

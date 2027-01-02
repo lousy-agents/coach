@@ -1,6 +1,6 @@
 # Check the review study, or run it again
 
-> **No agent has run yet.** So far only step 2 has results, in `eval/review-study/scan/`. Steps 1 and 3 say how the comparison with a blind review will work, and their records and the frozen plan do not exist yet. Nobody outside the build has followed this page.
+> **The runs took place on 1 and 2 January 2027 (UTC).** 22 of 24 tasks count. The coding agent had fixed 69 of the 72 planted problems in them before any review, so the comparison of missed problems has no verdict. Nobody outside the build has followed this page.
 
 The commands take the study's branch. Once it is merged, leave out `-b claude/project-thread-06apl8`.
 
@@ -73,7 +73,7 @@ npm install --prefix /tmp/compiler --ignore-scripts typescript@7.0.2 @types/node
 diff -r /tmp/reports eval/review-study/scan/reports && echo "Coach printed the same"
 ```
 
-Node 24 or 26 has to be on `PATH`. `--draft` is needed until the plan is frozen.
+Node 24 or 26 has to be on `PATH`. `--draft` is needed because this scan ran before the plan was frozen.
 
 `eval/review-study/scan/reports` holds what Coach printed for each task, with the planted problems (`planted`) and written correctly (`clean`). `scan.json` is worked out from that and the answer keys. Findings must be the same as in ours. `eval/review-study/scan/first` holds the scan of the earlier Go tasks. Times differ, and on an ARM processor so does the binary's hash. A signal whose `lifecycle` is `resolved` is not counted, because Coach lists it to say that the change removed it.
 
@@ -95,6 +95,10 @@ The runner was written for our own computer, and it starts only with a committed
 One new run often differs from ours, and that alone does not make either wrong. Compare a pattern over several tasks.
 
 **Check the terms for your own account first.** The permission that we recorded covers our account only.
+
+## The check of the findings
+
+After the results were known, AI agents checked all 97 findings of the reviews against the code, without being told where each came from. [`eval/review-study/exploratory`](../../../eval/review-study/exploratory/README.md) has the instructions and every verdict. This was not in the plan. Judging needs a reader, so you can repeat it but not recompute it.
 
 ## Use your own tasks
 
