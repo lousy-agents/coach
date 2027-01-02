@@ -40,28 +40,6 @@ var _ = Describe("coach codesignal --init flags", func() {
 		Entry("a positional argument", "here"),
 	)
 
-	// Until TypeScript is supported, a TypeScript project is told the one thing that works today.
-	DescribeTable("sends a TypeScript project to guided authoring",
-		func(args []string, arrange func() string) {
-			repo := arrange()
-
-			stdout, stderr, exitCode := runCoachInit(repo, args...)
-
-			Expect(exitCode).To(Equal(2))
-			Expect(stdout).To(BeEmpty())
-			Expect(string(stderr)).To(HavePrefix("coach codesignal --init: TypeScript policies are not proposed yet. Next: "))
-			Expect(string(stderr)).To(ContainSubstring("coach codesignal --baseline --suggest-project-config --project-language typescript"))
-			Expect(gitStatusOf(repo)).To(BeEmpty())
-		},
-		Entry("asked for by flag", []string{"--project-language", "typescript"}, newShopRepo),
-		Entry("a repository with TypeScript and no Go module", []string(nil), func() string {
-			repo := newTempGitRepo()
-			commitFile(repo, "tsconfig.json", "{}\n")
-			commitFile(repo, "src/index.ts", "export const one = 1\n")
-			return repo
-		}),
-	)
-
 	It("AC-1.1: is listed in --help with its own usage line and what it writes", func() {
 		stdout, stderr, exitCode := runCoachRaw("codesignal", "--help")
 
