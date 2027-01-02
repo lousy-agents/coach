@@ -90,7 +90,12 @@ Grading the records again runs the hidden tests in Docker, in images that each t
 
 ## 3. Run a task
 
-The runner was written for our own computer, and it starts only with a committed permission of the repository's owner. `mise run eval-review-host-check` shows what your computer lacks, and runs one full task with a stand-in for the model. To run it yourself, make a fork and write your own `eval/protocol/decisions/15.15.json` there. [host-and-release.md](host-and-release.md) says what the runner does. Start from commit `974e4a31`, which the study ran from, or write a plan of your own: later commits have a newer hook script, and the runner refuses a hook that differs from the plan's. The plan's last start, 2 January 2027 at 18:00 UTC, has passed as well, so your draft needs its own `clock`. The repository and branch names in `eval/internal/evalharness/reviewhost/git.go` have to be yours.
+The runner was written for our own computer, and it starts only with a committed permission of the repository's owner. `mise run eval-review-host-check` shows what your computer lacks, and runs one full task with a stand-in for the model. To run it yourself, make a fork and write your own `eval/protocol/decisions/15.15.json` there. [host-and-release.md](host-and-release.md) says what the runner does.
+
+- **Start from commit `5d16b6cc`.** In your fork, get it with `git fetch https://github.com/lousy-agents/coach refs/pull/1603/head` and then `git checkout 5d16b6cc`. It has the tasks, prompts and hook script of our runs, and repairs for the two faults of our runner that they showed. Our runs started from `974e4a31`, before those repairs. `main` has a newer hook script, and the runner refuses a hook that differs from the plan's.
+- **Write your own plan.** That commit holds our frozen plan, `eval/protocol/coach-vs-blind-review.json`, and your own has to replace it. Our last permitted start, 2 January 2027 at 18:00 UTC, has passed, so your plan needs its own `clock`.
+
+The repository and branch names in `eval/internal/evalharness/reviewhost/git.go` have to be yours.
 
 One new run often differs from ours, and that alone does not make either wrong. Compare a pattern over several tasks.
 

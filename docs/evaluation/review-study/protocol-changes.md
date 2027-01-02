@@ -15,7 +15,7 @@ Every later change to classes, counts, weights, matching, labels or sample size 
 | The commit that adds this line | `problem_classes.counts.go`: what the finished tasks hold, 36 problems instead of 40. `deviations`: functions chosen by hand | The Go tasks were finished. Two small commits have room for one problem inside and one outside, and one program has a request handler. Their author did not know of the scan | No. Coach has not run on a Go task, and inside and outside weigh the same in each task |
 | The commit that adds this line | `task-format.md`: how "nothing broken" is judged when the request makes an old test out of date, and hidden Go tests run without the visible ones | The old rule called two correct Go solutions broken. The grading thread found it and does not know of the scan | No. It holds for every arm, and no label uses it |
 | The commit that adds this line | `sample.settings`: a formula for the number of tasks instead of a judgment after the pilot. Runs are planned to end by 17:00 instead of 16:30 UTC, and a freeze after 12:00 is possible. The smallest size stays six | The owner's start may come late, and the size should follow from the clock alone | It uses only the time of day, the caps and the length of the pilot blocks. Fewer tasks make every verdict less likely, for either side |
-| The commit that adds this line | `deviations`: Coach alone is scanned on all tasks before any agent run | No run could take place on 1 January 2027 | No. It is the reason for the section below |
+| The commit that adds this line | `deviations`: Coach alone is scanned on all tasks before any agent run | No run could take place in the night to 1 January 2027 | No. It is the reason for the section below |
 
 Three entries were added on 1 January after the scan, because an agent that compared the two versions found them missing here. The changes themselves were made before the plan was fixed:
 
@@ -108,7 +108,7 @@ To compare: `git diff 8f70b981 7abd37c0 -- eval/fixtures/review`.
 
 ## Changes to the Go tasks
 
-Coach did not run on them before the plan was fixed. Two agents who held the answers reviewed them for quality. Sentences that asked for the very behavior that a planted problem breaks were then taken out of the requests, before any agent ran on a task. That can make the problems harder to find, for every method. The [list](../../../eval/fixtures/review/go/README.md#changes-after-the-review) has the old and new wording.
+Coach did not run on them before the plan was fixed. Two agents who held the answers reviewed them for quality. Sentences that asked for the very behavior that a planted problem breaks were then taken out of the requests, before any agent ran on a task. That can make the problems harder to find, for every method. The [list](../../../eval/fixtures/review/go/README.md#changes-before-the-folders-were-final) has the old and new wording.
 
 ## The runs, and what did not go by the plan
 
