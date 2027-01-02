@@ -31,8 +31,9 @@ type initLanguagesReport struct {
 		TurnOn           string `json:"turn_on"`
 		CompilerEnforced *bool  `json:"compiler_enforced"`
 	} `json:"rules"`
-	Written    *string `json:"written"`
-	NextAction struct {
+	Written            *string  `json:"written"`
+	UnfollowedPackages []string `json:"unfollowed_packages"`
+	NextAction         struct {
 		Kind           string  `json:"kind"`
 		RequiresPerson bool    `json:"requires_person"`
 		Command        *string `json:"command"`

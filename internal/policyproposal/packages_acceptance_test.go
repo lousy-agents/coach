@@ -196,3 +196,29 @@ var _ = Describe("Leaving scripts, examples, benchmarks and build folders out of
 		Expect(forbidden(proposal)).To(Equal([]string{"build -> scripts"}))
 	})
 })
+
+var _ = Describe("Proposing layers where a scan does not follow an import by name", func() {
+	unseen := func(file policyproposal.File, dirs ...string) policyproposal.File {
+		file.Unseen = dirs
+		return file
+	}
+
+	It("MONO-1: proposes no rule that such an import already breaks", func() {
+		proposal := policyproposal.Derive([]policyproposal.File{
+			unseen(inPackage("packages/core", "packages/core/src"), "packages/db"),
+			inPackage("packages/db", "packages/db/src", "packages/core/src"),
+		})
+
+		Expect(proposal.Rules).To(BeEmpty())
+		Expect(proposal.Cycles.Count).To(Equal(1))
+	})
+
+	It("MONO-1: proposes no rule that rests on such an import", func() {
+		proposal := policyproposal.Derive([]policyproposal.File{
+			unseen(inPackage("packages/core", "packages/core/src"), "packages/db"),
+			inPackage("packages/db", "packages/db/src"),
+		})
+
+		Expect(proposal.Rules).To(BeEmpty())
+	})
+})

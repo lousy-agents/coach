@@ -9,6 +9,9 @@ type File struct {
 	// Imports holds one entry per import statement that names the project's own code: the repository-relative directory
 	// of the package or file it imports.
 	Imports []string
+	// Unseen holds the package directories that the file imports by name where a scan does not follow the import. No
+	// rule may contradict one, and none may rest on one.
+	Unseen []string
 	// Package is the repository-relative directory of the npm package below the repository root that holds the file,
 	// "" where none does. A workspace root is not one: it holds packages.
 	Package string

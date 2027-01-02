@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"strconv"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -37,6 +38,24 @@ func newMonorepo(workspace func(compiler string) map[string]string) string {
 	commitFiles(repo, files)
 	installRealTypescriptCompiler(repo, true)
 	return repo
+}
+
+// newWorkspace commits an npm workspace of the given files under packages and apps.
+func newWorkspace(files map[string]string) string {
+	GinkgoHelper()
+	skipWithoutRealTypeScriptCompiler()
+	all := map[string]string{".gitignore": "node_modules/\ndist/\n", "tsconfig.json": monorepoTSConfig}
+	maps.Copy(all, rootPackage(realTypescriptVersion(), `"workspaces":["apps/*","packages/*"],`))
+	maps.Copy(all, files)
+	repo := newTempGitRepo()
+	commitFiles(repo, all)
+	installRealTypescriptCompiler(repo, true)
+	return repo
+}
+
+// builtPackage is a manifest whose entry point is the output of a build, which is not committed.
+func builtPackage(name, entry string) string {
+	return fmt.Sprintf(`{"name":%q,%s:"./dist/index.js"}`+"\n", name, strconv.Quote(entry))
 }
 
 func rootPackage(compiler, more string) map[string]string {
@@ -80,5 +99,77 @@ var _ = Describe("coach codesignal --init on a TypeScript monorepo", Label("ts-p
 
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
 		Expect(string(stdout)).To(And(ContainSubstring("architecture.layer_violation"), ContainSubstring("packages/db/src/index.ts")))
+	})
+})
+
+var _ = Describe("coach codesignal --init where a package imported by name has its entry point in build output", Label("ts-project-backend"), func() {
+	const importsCore = "import { price } from '@shop/core'\n\nexport const query = (sql: string) => price(sql)\n"
+
+	It("MONO-1: offers no rule that an import of it already breaks, and names the package", func() {
+		repo := newWorkspace(map[string]string{
+			"packages/core/package.json": workspacePackage("@shop/core"),
+			"packages/core/src/index.ts": "import '@shop/db'\n\nexport const price = (sku: string) => sku\n",
+			"packages/db/package.json":   builtPackage("@shop/db", "main"),
+			"packages/db/src/index.ts":   importsCore,
+		})
+
+		report, _ := runCoachInitLanguages(repo, nil, "--output", initPolicyPath)
+
+		Expect(report.Status).To(Equal("no_rules"))
+		Expect(report.Written).To(BeNil())
+		Expect(report.UnfollowedPackages).To(Equal([]string{"@shop/db"}))
+		Expect(report.Rules[0].Reason).To(ContainSubstring("@shop/db"))
+	})
+
+	It("MONO-1: offers no rule against importing it, since a scan would not see the import", func() {
+		repo := newWorkspace(map[string]string{
+			"packages/core/package.json": workspacePackage("@shop/core"),
+			"packages/core/src/index.ts": "export const price = (sku: string) => sku\n",
+			"packages/db/package.json":   builtPackage("@shop/db", "exports"),
+			"packages/db/src/index.ts":   importsCore,
+		})
+
+		report, _ := runCoachInitLanguages(repo, nil)
+
+		Expect(report.Status).To(Equal("no_rules"))
+		Expect(report.Rules[0].Reason).To(ContainSubstring("@shop/db"))
+	})
+
+	It("MONO-1: proposes the other rules and does not call their breaks zero without naming it", func() {
+		repo := newWorkspace(map[string]string{
+			"apps/web/package.json":      workspacePackage("@shop/web"),
+			"apps/web/src/index.ts":      "import { price } from '@shop/core'\n\nexport const page = () => price('page')\n",
+			"packages/core/package.json": workspacePackage("@shop/core"),
+			"packages/core/src/index.ts": "export const price = (sku: string) => sku\n",
+			"packages/db/package.json":   builtPackage("@shop/db", "exports"),
+			"packages/db/src/index.ts":   importsCore,
+		})
+
+		report, _ := runCoachInitLanguages(repo, nil)
+		text, stderr, exitCode := runCoachBinary(commandPath, repo, nil, "codesignal", "--init")
+
+		Expect(report.Status).To(Equal("proposed"))
+		Expect(report.Policy.ForbiddenImports).To(Equal([]struct{ From, To string }{{"packages-core", "apps-web"}}))
+		Expect(report.UnfollowedPackages).To(Equal([]string{"@shop/db"}))
+		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
+		Expect(string(text)).To(ContainSubstring("@shop/db"))
+		Expect(string(text)).NotTo(ContainSubstring("Rule breaks at this commit: 0"))
+	})
+
+	It("proposes rules against it where its imports by name are followed to source", func() {
+		paths := `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","noEmit":true,"paths":{"@shop/db":["./packages/db/src/index.ts"]}},"include":["apps","packages"]}` + "\n"
+		repo := newWorkspace(map[string]string{
+			"tsconfig.json":              paths,
+			"packages/core/package.json": workspacePackage("@shop/core"),
+			"packages/core/src/index.ts": "import { query } from '@shop/db'\n\nexport const price = (sku: string) => query(sku)\n",
+			"packages/db/package.json":   builtPackage("@shop/db", "main"),
+			"packages/db/src/index.ts":   "export const query = (sql: string) => sql\n",
+		})
+
+		report, _ := runCoachInitLanguages(repo, nil)
+
+		Expect(report.Status).To(Equal("proposed"))
+		Expect(report.Policy.ForbiddenImports).To(Equal([]struct{ From, To string }{{"packages-db", "packages-core"}}))
+		Expect(report.UnfollowedPackages).To(BeEmpty())
 	})
 })
