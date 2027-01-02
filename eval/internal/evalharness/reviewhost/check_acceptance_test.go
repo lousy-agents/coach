@@ -42,6 +42,7 @@ func newComputer() *computer {
 		CoachVersion: "v0.18.0", CoachCommit: strings.Repeat("1", 40), CoachBinary: map[string]string{"amd64": hash, "arm64": hash},
 		HookScript: hash, TypeScript: "7.0.2", CLIVersion: "2.1.358", Images: map[string]string{"go": hash, "typescript": hash},
 		Prompts: map[string]string{"author": hash}, Tasks: map[string]map[string]string{"go": {"go-01": hash}, "typescript": {"ts-01": hash}}, Keys: hash,
+		TasksWithoutRules: map[string]map[string]string{"go": {"go-01": hash}, "typescript": {"ts-01": hash}},
 	}
 	c.writeHome("token", "sk-ant-oat01-invented\n", 0o600)
 	c.writeHome("private-terms.txt", "invented-codename\n", 0o600)
@@ -112,6 +113,22 @@ func (c *computer) draft(change func(map[string]any)) string {
 	data, err := json.MarshalIndent(document, "", "  ")
 	Expect(err).NotTo(HaveOccurred())
 	return string(data)
+}
+
+// useDraft commits another draft and permission, and states the computer's own pins in the draft.
+func (c *computer) useDraft(draft map[string]any, permission string) {
+	GinkgoHelper()
+	var document map[string]any
+	Expect(json.Unmarshal([]byte(c.draft(func(own map[string]any) {
+		for _, name := range []string{"arms", "cells", "trial", "main"} {
+			own[name] = draft[name]
+		}
+		own["trial"] = map[string]any{"tasks": []any{"go-01", "ts-01"}, "cells": draft["trial"].(map[string]any)["cells"]}
+		own["seeds"].(map[string]any)["tasks_without_rules_sha256"] = c.pins.TasksWithoutRules
+	})), &document)).To(Succeed())
+	data, err := json.Marshal(document)
+	Expect(err).NotTo(HaveOccurred())
+	c.checkout.commit("another study", map[string]string{permissionFile: permission, draftFile: string(data)})
 }
 
 func (c *computer) check() string {

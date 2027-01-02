@@ -46,6 +46,7 @@ type study struct {
 	clock    time.Time
 	slept    []time.Duration
 	started  []string
+	cells    []string
 	labels   map[string]string
 	work     func(ctx context.Context, settings reviewrun.Settings, block reviewrun.Block, limits func(reviewrun.Limits)) error
 	onSleep  func(n int)
