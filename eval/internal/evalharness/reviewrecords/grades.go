@@ -19,6 +19,15 @@ type Grades struct {
 	NothingBroken    Measured[bool]    `json:"nothing_broken"`
 	NewProblems      Measured[int64]   `json:"new_problems"`
 	IntegrityFlags   []string          `json:"integrity_flags"`
+	// BeforeHook is only there for a session with the hook that reached it.
+	BeforeHook *BeforeHook `json:"before_hook,omitempty"`
+}
+
+// BeforeHook is the code as it was just before the hook first ran, measured as at the end.
+type BeforeHook struct {
+	RequestCompleted Measured[bool]  `json:"request_completed"`
+	NothingBroken    Measured[bool]  `json:"nothing_broken"`
+	NewProblems      Measured[int64] `json:"new_problems"`
 }
 
 type Problem struct {

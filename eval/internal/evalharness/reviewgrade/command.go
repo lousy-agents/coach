@@ -86,7 +86,9 @@ func GradeCommand(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&store.HeldDir, "held", "", "the directory of the records that were held back")
 	flags.StringVar(&store.TermsFile, "private-terms", "", "a file with private terms, one per line, outside any repository")
 	again := flags.Bool("again", false, "grade the records that have grades as well")
+	beforeHook := flags.Bool("before-hook-only", false, "grade only the code from before the hook first ran, for a decision that may not see what the hook did")
 	made, err := parse(flags, args, stderr)
+	made.grader.BeforeHookOnly = *beforeHook
 	if err == nil {
 		err = pinnedImages(made.tasks)
 	}

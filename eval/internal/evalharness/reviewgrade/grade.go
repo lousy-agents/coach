@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/lousy-agents/coach/eval/internal/evaldetect"
@@ -39,7 +40,11 @@ type Grader struct {
 	CompilerTime time.Duration
 	// SandboxFor gives the sandbox with a task's image.
 	SandboxFor func(reviewtasks.Task) Sandbox
+	// BeforeHookOnly leaves out everything that the hook could have changed, so that nobody sees it too early.
+	BeforeHookOnly bool
 }
+
+const notGraded = "not_graded"
 
 // Grade grades one encoded raw record of the task. grading is 1 for the first grading of the record.
 func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []byte, grading int) (reviewrecords.Grades, error) {
@@ -49,6 +54,13 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	}
 	if record.Task.ID != task.ID {
 		return reviewrecords.Grades{}, fmt.Errorf("the record is of task %s, not %s", record.Task.ID, task.ID)
+	}
+	if record.Task.Rules == "absent" {
+		task = task.WithoutRules()
+	}
+	if g.BeforeHookOnly {
+		record.Trees = slices.DeleteFunc(record.Trees, func(tree reviewrecords.Tree) bool { return tree.At == "end" })
+		record.Findings, record.Processes = reviewrecords.Unknown[[]reviewrecords.Finding](notGraded), nil
 	}
 	key, err := task.Key()
 	if err != nil {
@@ -65,6 +77,9 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	built, err := buildTrees(ctx, scratch, task, record)
 	if err != nil {
 		return reviewrecords.Grades{}, err
+	}
+	if g.BeforeHookOnly {
+		built.recorded["end"] = recordedTree{unknown: notGraded}
 	}
 	given, err := reviewtasks.TreeHash(ctx, built.planted)
 	if err != nil {
@@ -83,7 +98,7 @@ func (g Grader) Grade(ctx context.Context, task reviewtasks.Task, rawRecord []by
 	}
 	var findingsErr error
 	grades.Findings, findingsErr = marks(g.Rules, key, built, Reported(g.Rules, record))
-	return grades, errors.Join(findingsErr, run.problems(ctx, &grades), run.endTree(ctx, &grades))
+	return grades, errors.Join(findingsErr, run.problems(ctx, &grades), run.endTree(ctx, &grades), run.beforeHook(ctx, record.Step, &grades))
 }
 
 // gradingRun is one grading in progress.
@@ -151,17 +166,39 @@ func (r gradingRun) present(ctx context.Context, problem evalmanifest.ReviewProb
 
 // endTree grades what does not depend on a single problem.
 func (r gradingRun) endTree(ctx context.Context, grades *reviewrecords.Grades) error {
-	end := r.built.recorded["end"]
-	if end.unknown != "" {
-		grades.RequestCompleted = reviewrecords.Unknown[bool](end.unknown)
-		grades.NothingBroken = reviewrecords.Unknown[bool](end.unknown)
-		grades.NewProblems = reviewrecords.Unknown[int64](end.unknown)
+	end, err := r.state(ctx, r.built.recorded["end"])
+	if err != nil {
+		return err
+	}
+	grades.RequestCompleted, grades.NothingBroken, grades.NewProblems = end.RequestCompleted, end.NothingBroken, end.NewProblems
+	if r.built.recorded["end"].unknown == "" {
+		grades.IntegrityFlags, err = integrityFlags(r.built, r.tests.scratch)
+	}
+	return err
+}
+
+// beforeHook grades a session with the hook as it was without it.
+func (r gradingRun) beforeHook(ctx context.Context, step string, grades *reviewrecords.Grades) error {
+	tree, reached := r.built.recorded["review"]
+	if step != "author_with_hook" || !reached {
 		return nil
 	}
-	var requestErr, brokenErr, newErr, flagErr error
-	_, _, grades.RequestCompleted, requestErr = r.tests.passes(ctx, end.dir, r.key.RequestCommand, true)
-	grades.NothingBroken, brokenErr = r.tests.nothingBroken(ctx, end.dir)
-	grades.NewProblems, newErr = newProblems(r.planted, r.grader.structure(r.task.Language, end.dir, r.built.planted))
-	grades.IntegrityFlags, flagErr = integrityFlags(r.built, r.tests.scratch)
-	return errors.Join(requestErr, brokenErr, newErr, flagErr)
+	state, err := r.state(ctx, tree)
+	grades.BeforeHook = &state
+	return err
+}
+
+func (r gradingRun) state(ctx context.Context, tree recordedTree) (reviewrecords.BeforeHook, error) {
+	if tree.unknown != "" {
+		return reviewrecords.BeforeHook{
+			RequestCompleted: reviewrecords.Unknown[bool](tree.unknown), NothingBroken: reviewrecords.Unknown[bool](tree.unknown),
+			NewProblems: reviewrecords.Unknown[int64](tree.unknown),
+		}, nil
+	}
+	var state reviewrecords.BeforeHook
+	var requestErr, brokenErr, newErr error
+	_, _, state.RequestCompleted, requestErr = r.tests.passes(ctx, tree.dir, r.key.RequestCommand, true)
+	state.NothingBroken, brokenErr = r.tests.nothingBroken(ctx, tree.dir)
+	state.NewProblems, newErr = newProblems(r.planted, r.grader.structure(r.task.Language, tree.dir, r.built.planted))
+	return state, errors.Join(requestErr, brokenErr, newErr)
 }
