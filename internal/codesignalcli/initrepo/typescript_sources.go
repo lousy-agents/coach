@@ -60,20 +60,33 @@ func (r *Repository) typeScriptRoots() (roots, gaps []string, err error) {
 // typeScriptOwnSources is the model's production files, each with one entry per statement that imports another of the
 // project's files.
 func typeScriptOwnSources(model projectmodel.Model) []policyproposal.File {
-	imports := map[string][]string{}
+	imports, unresolved := map[string][]string{}, map[string][]string{}
 	for _, edge := range model.ImportEdges {
-		// A snapshot resolution is an import of one of the project's own files.
-		if edge.Resolution != "snapshot" {
-			continue
-		}
 		file := strings.TrimPrefix(edge.From, "file:")
-		imports[file] = append(imports[file], path.Dir(strings.TrimPrefix(edge.To, "file:")))
+		switch edge.Resolution {
+		// A snapshot resolution is an import of one of the project's own files.
+		case "snapshot":
+			imports[file] = append(imports[file], path.Dir(strings.TrimPrefix(edge.To, "file:")))
+		case "unresolved":
+			if specifier := strings.TrimPrefix(edge.To, "unresolved:"); !namesAsset(specifier) {
+				unresolved[file] = append(unresolved[file], specifier)
+			}
+		}
 	}
 	var files []policyproposal.File
 	for _, file := range model.Files {
 		if !sourcescope.IsTestOnlyPath(file.Path) && projectmodel.TypeScriptFirstPartySource(".", file.Path) {
-			files = append(files, policyproposal.File{Path: file.Path, Imports: imports[file.Path]})
+			files = append(files, policyproposal.File{Path: file.Path, Imports: imports[file.Path], Unresolved: unresolved[file.Path]})
 		}
 	}
 	return files
+}
+
+// assetExtensions is the list in js/semantics/src/project-sidecar/base-url-edges.ts: an import ending in one names
+// data rather than code.
+var assetExtensions = strings.Fields(".css .scss .sass .less .styl .svg .png .jpg .jpeg .gif .webp .avif .ico .bmp .woff .woff2 .ttf .eot .mp3 .mp4 .webm .wav .html .md .txt .graphql .gql .yaml .yml .json")
+
+func namesAsset(specifier string) bool {
+	name, _, _ := strings.Cut(specifier, "?")
+	return slices.Contains(assetExtensions, strings.ToLower(path.Ext(name)))
 }

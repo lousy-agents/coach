@@ -1,3 +1,4 @@
+import { judgeBaseUrlEdges } from "./base-url-edges.js";
 import { extractEdgesForProject } from "./edges.js";
 import { extractReachabilityForProject } from "./reachability.js";
 import { GAP_STANDARD_LIBRARY } from "./reachability-registry.js";
@@ -12,11 +13,12 @@ export class ProjectScan {
     reachabilityFacts;
     diagnostics;
     seenConfigDiagnostics;
+    baseUrl;
     complete = true;
     projectsProcessed = 0;
     registrations = 0;
     searchedRegistrations = 0;
-    constructor(visited, reachVisited, reachSourcesVisited, reachUncleanSources, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics) {
+    constructor(visited, reachVisited, reachSourcesVisited, reachUncleanSources, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics, baseUrl) {
         this.visited = visited;
         this.reachVisited = reachVisited;
         this.reachSourcesVisited = reachSourcesVisited;
@@ -26,6 +28,7 @@ export class ProjectScan {
         this.reachabilityFacts = reachabilityFacts;
         this.diagnostics = diagnostics;
         this.seenConfigDiagnostics = seenConfigDiagnostics;
+        this.baseUrl = baseUrl;
     }
     /** The standard-library cause is one cause for the run, whichever project raised it first. */
     hasRunLevelCause(diagnostic) {
@@ -47,7 +50,12 @@ export class ProjectScan {
         this.diagnostics.push(...ingested.diagnostics.filter((d) => !this.hasRunLevelCause(d)));
         for (const path of ingested.newlyVisited)
             this.visited.add(path);
-        this.edges.push(...ingested.edges);
+        const declared = this.baseUrl.baseUrls.get(project.configFileName);
+        const judged = declared ? judgeBaseUrlEdges(ingested.edges, declared, snapshot, this.baseUrl.repositoryPaths) : undefined;
+        if (judged && judged.diagnostics.length > 0)
+            this.complete = false;
+        this.diagnostics.push(...(judged?.diagnostics ?? []));
+        this.edges.push(...(judged?.edges ?? ingested.edges));
         for (const path of ingested.reachNewlyVisited)
             this.reachVisited.add(path);
         for (const sourceId of ingested.reachSources)

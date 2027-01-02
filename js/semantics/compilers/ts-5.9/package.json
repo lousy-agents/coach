@@ -1,0 +1,8 @@
+{
+  "name": "coach-oracle-ts-5.9",
+  "private": true,
+  "description": "TypeScript 5, which the sidecar tests compare coach's resolution of baseUrl imports with. Coach never runs it on a repository.",
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
