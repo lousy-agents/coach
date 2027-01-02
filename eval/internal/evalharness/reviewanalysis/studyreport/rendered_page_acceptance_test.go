@@ -88,12 +88,17 @@ var _ = Describe("what a reader sees on the report page", func() {
 	}
 	text := func() string { return tags.ReplaceAllString(html(), "|") }
 
-	It("(R60) says beside the first picture how many planted problems the author had fixed before any review", func() {
-		blind := &analysis.Languages["go"].Arms["all"][0]
-		blind.Inside, blind.Outside = reviewanalysis.Rate{Count: 18, Of: 18}, reviewanalysis.Rate{Count: 17, Of: 18}
-		blind.StillThere = reviewanalysis.Rate{Count: 1, Of: 2}
+	It("(R60) leads with what was left to find when the author had fixed most planted problems before any review", func() {
+		arms := analysis.Languages["go"].Arms["all"]
+		for i := range arms {
+			arms[i].Inside, arms[i].Outside = reviewanalysis.Rate{Count: 18, Of: 18}, reviewanalysis.Rate{Count: 17, Of: 18}
+			arms[i].StillThere = reviewanalysis.Rate{Count: i + 1, Of: 2}
+		}
 
-		Expect(text()).To(ContainSubstring("In Go, 34 of 36 planted problems were fixed before any review started. They count as missed by every review here, so this picture says little about which review finds more."))
+		Expect(text()).To(ContainSubstring("In Go, 34 of 36 planted problems were fixed before any review started. The table shows what each review named of the rest."))
+		Expect(text()).To(MatchRegexp(`Go, Blind review\|+1 of 2\|`))
+		Expect(text()).To(MatchRegexp(`Go, Coach hook\|+0 of 2\|`))
+		Expect(text()).NotTo(ContainSubstring("Further left is better"))
 		Expect(text()).To(ContainSubstring("Only 2 planted problems were left for the reviews to find, so less time or fewer tokens is no win by itself."))
 	})
 
@@ -103,6 +108,7 @@ var _ = Describe("what a reader sees on the report page", func() {
 		blind.StillThere = reviewanalysis.Rate{Count: 5, Of: 36}
 
 		Expect(text()).NotTo(ContainSubstring("fixed before any review"))
+		Expect(text()).To(ContainSubstring("Further left is better"))
 	})
 
 	It("(R32) shows each claim with both values, its range and the right verdict", func() {
