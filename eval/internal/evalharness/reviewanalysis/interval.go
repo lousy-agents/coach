@@ -21,7 +21,7 @@ func MeanInterval(differences []float64, level, leastStep float64) Interval {
 		squares += (difference - mean) * (difference - mean)
 	}
 	standardError := max(math.Sqrt(squares/(n-1)/n), leastStep/n)
-	half := criticalT(level, n-1) * standardError
+	half := CriticalT(level, n-1) * standardError
 	return Interval{Estimate: mean, Low: mean - half, High: mean + half}
 }
 
@@ -46,8 +46,8 @@ func RatioInterval(treatment, comparator []float64, level float64) (Interval, bo
 	return interval, true
 }
 
-// criticalT is the value that a t-distributed variable exceeds in size with probability 1 - level.
-func criticalT(level, degrees float64) float64 {
+// CriticalT is the value that a t-distributed variable exceeds in size with probability 1 - level.
+func CriticalT(level, degrees float64) float64 {
 	low, high := 0.0, 1.0
 	for tailProbability(high, degrees) > 1-level {
 		high *= 2
