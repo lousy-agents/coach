@@ -63,7 +63,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go pnpm bun
           experimental: true
 
@@ -122,7 +122,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go pnpm bun
           experimental: true
 
@@ -150,7 +150,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go pnpm bun
           experimental: true
 
@@ -194,7 +194,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           experimental: true
 
       - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
@@ -223,7 +223,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           experimental: true
 
       - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
@@ -271,7 +271,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           experimental: true
 
       - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
@@ -345,7 +345,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           experimental: true
 
       - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
@@ -403,7 +403,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go
           experimental: true
 
@@ -423,7 +423,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go
           experimental: true
 
@@ -457,7 +457,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: "go go:golang.org/x/vuln/cmd/govulncheck"
           experimental: true
 
@@ -486,7 +486,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go
           experimental: true
 
@@ -551,7 +551,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go pnpm bun
           experimental: true
 
@@ -585,7 +585,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go pnpm bun
           experimental: true
 
@@ -621,7 +621,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go pnpm bun
           experimental: true
 
@@ -645,7 +645,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go node
           experimental: true
 
@@ -727,7 +727,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: go node pnpm bun
           experimental: true
 
@@ -819,7 +819,7 @@ jobs:
 
       - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
         with:
-          version: "2026.12.23"
+          version: "2027.1.1"
           install_args: ${{ matrix.tools }}
           experimental: true
 
