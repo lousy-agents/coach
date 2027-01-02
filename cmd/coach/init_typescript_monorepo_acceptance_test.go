@@ -156,6 +156,22 @@ var _ = Describe("coach codesignal --init where a package imported by name has i
 		Expect(string(text)).NotTo(ContainSubstring("Rule breaks at this commit: 0"))
 	})
 
+	It("MONO-1: offers no rule against a package with a subpath in build output that no import has reached", func() {
+		repo := newWorkspace(map[string]string{
+			"apps/web/package.json":      workspacePackage("@shop/web"),
+			"apps/web/src/index.ts":      "import { query } from '@shop/db'\n\nexport const page = () => query('page')\n",
+			"packages/core/package.json": workspacePackage("@shop/core"),
+			"packages/core/src/index.ts": "export const price = (sku: string) => sku\n",
+			"packages/db/package.json":   `{"name":"@shop/db","exports":{".":"./src/index.ts","./server":"./dist/server.js"}}` + "\n",
+			"packages/db/src/index.ts":   importsCore,
+		})
+
+		report, _ := runCoachInitLanguages(repo, nil)
+
+		Expect(report.UnfollowedPackages).To(Equal([]string{"@shop/db"}))
+		Expect(report.Policy.ForbiddenImports).NotTo(ContainElement(struct{ From, To string }{"packages-core", "packages-db"}))
+	})
+
 	It("proposes rules against it where its imports by name are followed to source", func() {
 		paths := `{"compilerOptions":{"module":"esnext","moduleResolution":"bundler","noEmit":true,"paths":{"@shop/db":["./packages/db/src/index.ts"]}},"include":["apps","packages"]}` + "\n"
 		repo := newWorkspace(map[string]string{
