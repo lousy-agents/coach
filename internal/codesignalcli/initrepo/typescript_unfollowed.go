@@ -4,7 +4,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/policyproposal"
@@ -63,36 +62,6 @@ func (b byNameImports) named(to string) (string, bool) {
 // namesAsset is whether an import is of a file that holds no code, which no layer rule is about.
 func namesAsset(specifier string) bool {
 	return slices.Contains([]string{".css", ".scss", ".json", ".svg", ".png"}, path.Ext(specifier))
-}
-
-// noteFollowed records the packages whose name is written on the import at site, which the model led to a file.
-func (b byNameImports) noteFollowed(file, site string) {
-	statement := b.statementAt(file, site)
-	for name := range b.dirs {
-		for _, quote := range []string{`'`, `"`, "`"} {
-			if strings.Contains(statement, quote+name+quote) || strings.Contains(statement, quote+name+"/") {
-				b.followed[name] = true
-			}
-		}
-	}
-}
-
-// statementAt is the text from the site's line to the first line that holds a quoted specifier.
-func (b byNameImports) statementAt(file, site string) string {
-	_, position, _ := strings.Cut(site, ":")
-	number, _, _ := strings.Cut(position, ":")
-	line, err := strconv.Atoi(number)
-	content, readErr := fs.ReadFile(b.snapshot, file)
-	if err != nil || readErr != nil || line < 1 {
-		return ""
-	}
-	lines := strings.Split(string(content), "\n")
-	for _, text := range lines[min(line-1, len(lines)):] {
-		if strings.ContainsAny(text, "'\"`") {
-			return text
-		}
-	}
-	return ""
 }
 
 // unfollowed is the packages that some import by name does not reach, and those no import has shown to be reached
