@@ -96,7 +96,22 @@ var _ = Describe("the release of noshow-scan's npm packages (#1611)", func() {
 			`.github/scripts/verify-noshow-release.sh "$RELEASED_SHA"`,
 			`.github/scripts/verify-go-version.sh`,
 			`mise exec -- node js/noshow-scan/scripts/pack.mjs --tag "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/packages"`,
+			`mise exec -- node js/noshow-scan/scripts/check-tested.mjs --tested "$RUNNER_TEMP/tested" --packages "$RUNNER_TEMP/packages" --tag "$GITHUB_REF_NAME" --commit "$RELEASED_SHA"`,
 		}))
+		tested := stepsUsing(pack.Steps, "actions/download-artifact")
+		Expect(tested).To(HaveLen(1))
+		Expect(tested[0].With).To(Equal(map[string]any{
+			"name": "noshow-test-packages", "path": "${{ runner.temp }}/tested",
+			"run-id": "${{ steps.gate.outputs.run }}", "github-token": "${{ github.token }}",
+		}))
+		Expect(jobBody(release, "noshow-npm-pack")).To(ContainSubstring("id: gate\n"))
+		Expect(pack.runs("mise exec -- node js/noshow-scan/scripts/check-tested.mjs").Env).To(
+			HaveKeyWithValue("RELEASED_SHA", "${{ needs.verify-release-commit.outputs.sha }}"))
+		for _, step := range workflowNamed(noshowManual).parsed.Jobs["pack"].Steps {
+			if strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
+				Expect(step.With["retention-days"]).To(Equal(30), "a release must still find the tested packages")
+			}
+		}
 		Expect(pack.runs("test ").Env["RELEASED_SHA"]).To(Equal("${{ needs.verify-release-commit.outputs.sha }}"))
 		Expect(pack.runs(".github/scripts/verify-noshow-release.sh").Env).To(And(
 			HaveKeyWithValue("RELEASED_SHA", "${{ needs.verify-release-commit.outputs.sha }}"),

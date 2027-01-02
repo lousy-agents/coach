@@ -42,6 +42,8 @@ type noshowGate struct {
 	runs        []ciRun
 	jobs        []gateJob
 	noJobs      bool
+	answers     map[string]string
+	outputFile  string
 }
 
 func desktopRun() ciRun {
@@ -83,12 +85,15 @@ func (g noshowGate) run(arguments ...string) (string, error) {
 	if g.environment != nil {
 		write("environment.json", g.environment)
 	}
-	write("policies.json", map[string]any{"branch_policies": g.policies})
+	write("policies.json", map[string]any{"total_count": len(g.policies), "branch_policies": g.policies})
 	if !g.noRuns {
 		write("runs.json", map[string]any{"workflow_runs": g.runs})
 	}
 	if !g.noJobs {
-		write("jobs-21.json", map[string]any{"jobs": g.jobs})
+		write("jobs-21.json", map[string]any{"total_count": len(g.jobs), "jobs": g.jobs})
+	}
+	for name, answer := range g.answers {
+		Expect(os.WriteFile(filepath.Join(folder, name), []byte(answer), 0o644)).To(Succeed())
 	}
 	Expect(os.WriteFile(filepath.Join(folder, "gh"), []byte(fakeNoshowGitHubCLI), 0o755)).To(Succeed())
 	script, err := filepath.Abs(filepath.Join("..", "..", ".github", "scripts", noshowGateScript))
@@ -99,6 +104,7 @@ func (g noshowGate) run(arguments ...string) (string, error) {
 		"PATH="+folder+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"GITHUB_REPOSITORY="+g.repository,
 		"FAKE_GH_DIR="+folder,
+		"GITHUB_OUTPUT="+g.outputFile,
 	)
 	output, runErr := command.CombinedOutput()
 	return string(output), runErr
@@ -108,7 +114,7 @@ var _ = Describe("the gate before noshow-scan's packages are published (#1611)",
 	var gate noshowGate
 
 	BeforeEach(func() {
-		gate = noshowGate{environment: reviewedEnvironment(), policies: versionTags(), repository: gateRepository, runs: []ciRun{desktopRun()}, jobs: desktopJobs()}
+		gate = noshowGate{environment: reviewedEnvironment(), policies: versionTags(), repository: gateRepository, outputFile: filepath.Join(GinkgoT().TempDir(), "output"), runs: []ciRun{desktopRun()}, jobs: desktopJobs()}
 	})
 
 	It("passes when a maintainer must approve, and the installs passed on the released commit", func() {
@@ -116,6 +122,15 @@ var _ = Describe("the gate before noshow-scan's packages are published (#1611)",
 
 		Expect(err).NotTo(HaveOccurred(), output)
 		Expect(output).To(ContainSubstring("/actions/runs/21"))
+	})
+
+	It("names the tested run, whose packages the release is compared with", func() {
+		output, err := gate.run(releasedSHA)
+
+		Expect(err).NotTo(HaveOccurred(), output)
+		written, err := os.ReadFile(gate.outputFile)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(written)).To(Equal("run=21\n"))
 	})
 
 	It("passes when a later run failed but an earlier one passed", func() {
@@ -152,6 +167,21 @@ var _ = Describe("the gate before noshow-scan's packages are published (#1611)",
 		}, "v* tags"),
 		Entry("the repository is not named", func(g *noshowGate) { g.repository = "" }, "GITHUB_REPOSITORY"),
 		Entry("the runs cannot be listed", func(g *noshowGate) { g.noRuns = true }, "could not list the runs"),
+		Entry("the jobs answer is empty", func(g *noshowGate) { g.answers = map[string]string{"jobs-21.json": ""} }, "empty or partial"),
+		Entry("the jobs answer is cut off", func(g *noshowGate) { g.answers = map[string]string{"jobs-21.json": `{"total_count":5,"jobs":[`} }, "cannot be read"),
+		Entry("the jobs answer lists no jobs", func(g *noshowGate) { g.answers = map[string]string{"jobs-21.json": `{"total_count":0,"jobs":[]}`} }, "empty or partial"),
+		Entry("the jobs answer is another object", func(g *noshowGate) { g.answers = map[string]string{"jobs-21.json": `{}`} }, "empty or partial"),
+		Entry("the runs answer is cut off", func(g *noshowGate) { g.answers = map[string]string{"runs.json": `{"workflow_runs":[`} }, "could not read the runs"),
+		Entry("the environment answer is empty", func(g *noshowGate) { g.answers = map[string]string{"environment.json": ""} }, "required reviewer"),
+		Entry("the tag rules answer is empty", func(g *noshowGate) { g.answers = map[string]string{"policies.json": ""} }, "v* tags"),
+		Entry("the tag rules are only a first page", func(g *noshowGate) {
+			g.answers = map[string]string{"policies.json": `{"total_count":2,"branch_policies":[{"name":"v*","type":"tag"}]}`}
+		}, "v* tags"),
+		Entry("the jobs answer holds fewer jobs than GitHub counts", func(g *noshowGate) {
+			content, err := json.Marshal(map[string]any{"total_count": len(g.jobs) + 1, "jobs": g.jobs})
+			Expect(err).NotTo(HaveOccurred())
+			g.answers = map[string]string{"jobs-21.json": string(content)}
+		}, "empty or partial"),
 		Entry("no run exists", func(g *noshowGate) { g.runs = nil }, "noshow-install-desktop.yml"),
 		Entry("the run failed", func(g *noshowGate) { g.runs[0] = g.runs[0].with("conclusion", "failure") }, "noshow-install-desktop.yml"),
 		Entry("the run has not ended", func(g *noshowGate) { g.runs[0] = g.runs[0].with("status", "in_progress") }, "noshow-install-desktop.yml"),

@@ -22,8 +22,10 @@ var noshowTargets = []string{"darwin-arm64", "darwin-x64", "linux-arm64", "linux
 var noshowPackedInto string
 
 var _ = AfterSuite(func() {
-	if noshowPackedInto != "" {
-		Expect(os.RemoveAll(noshowPackedInto)).To(Succeed())
+	for _, folder := range []string{noshowPackedInto, testedInto} {
+		if folder != "" {
+			Expect(os.RemoveAll(folder)).To(Succeed())
+		}
 	}
 })
 
