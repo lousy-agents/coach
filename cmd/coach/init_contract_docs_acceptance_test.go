@@ -46,7 +46,8 @@ var _ = Describe("the CLI contract of coach codesignal --init", func() {
 			"| `proposed` | `0` | `review_and_adopt` | `null` | `true` |",
 			"| `proposed`, with `--output` | `0` | `commit` | `null` | `true` |",
 			"| `no_rules` | `0` | `scan` | `coach codesignal --baseline` | `false` |",
-			"| `no_rules`, part of the Go code unread | `0` | `fix_and_rerun` | `coach codesignal --init` | `false` |",
+			"| `no_rules`, part of the code unread | `0` | `fix_and_rerun` | `coach codesignal --init` | `false` |",
+			"| `needs_prerequisite` | `0` | `add_tsconfig`, `install_node`, `add_compiler` or `fetch_compiler` | `null` | `true` |",
 			"| `already_configured` | `0` | `scan` | the scan that reads the policy | `false` |",
 			"| `already_configured`, the file missing from disk | `0` | `restore_policy` | `git restore` of the file | `false` |",
 		} {
@@ -92,7 +93,14 @@ var _ = Describe("the CLI contract of the --init report where it says less than 
 		section := initContract()
 
 		Expect(section).To(ContainSubstring("under a missing directory when there is a file to write (`--init` creates `.lousy-agents`)"))
-		Expect(section).To(ContainSubstring("TypeScript and no `go.mod` or TypeScript policy"))
+		Expect(section).NotTo(ContainSubstring("a TypeScript request"))
+	})
+
+	It("AC-3.1, AC-3.5: says how the language is chosen and what a first TypeScript proposal downloads", func() {
+		section := initContract()
+
+		Expect(section).To(ContainSubstring("the language with more source files, Go on a tie"))
+		Expect(section).To(ContainSubstring("downloads it with npm"))
 	})
 
 	It("AC-4.2: says the file written can differ from policy_path", func() {
@@ -119,5 +127,7 @@ var _ = Describe("the README section that adds a policy", func() {
 		}
 		Expect(strings.Index(section, "A *policy* is a file")).To(BeNumerically("<", strings.Index(section, "```")))
 		Expect(strings.Index(section, "required")).To(Equal(strings.Index(section, "required layer*")))
+		Expect(section).NotTo(ContainSubstring("not proposed yet"))
+		Expect(section).To(ContainSubstring("the first proposal for a TypeScript project downloads"))
 	})
 })
