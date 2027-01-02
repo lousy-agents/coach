@@ -13,8 +13,11 @@ import (
 )
 
 // initSandbox is every place an install could land: a fresh HOME, the npm global prefix and cache, and TMPDIR all sit
-// under root, and the host's tools are reached through one PATH directory.
-type initSandbox struct{ root, home, prefix, npmCache, tools string }
+// under root, and the host's tools come first on PATH from one directory.
+type initSandbox struct {
+	root, home, prefix, npmCache, tools string
+	withNode                            bool
+}
 
 func newInitSandbox(tools ...string) initSandbox {
 	GinkgoHelper()
@@ -25,13 +28,24 @@ func newInitSandbox(tools ...string) initSandbox {
 		Expect(os.Mkdir(dir, 0o755)).To(Succeed())
 	}
 	for _, name := range tools {
+		if name == "npm" {
+			// Some installs' npm is a script that finds its files from where it was started, which a link would move.
+			Expect(os.WriteFile(filepath.Join(box.tools, name), []byte("#!/bin/sh\nexec '"+onPath(name)+"' \"$@\"\n"), 0o755)).To(Succeed())
+			continue
+		}
+		box.withNode = box.withNode || name == "node"
 		Expect(os.Symlink(onPath(name), filepath.Join(box.tools, name))).To(Succeed())
 	}
 	return box
 }
 
 func (box initSandbox) env() []string {
-	return append(os.Environ(), "PATH="+box.tools, "HOME="+box.home, "TMPDIR="+filepath.Join(box.root, "tmp"),
+	path := box.tools
+	if box.withNode {
+		// npm's own script may need a shell and the base utilities.
+		path += string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin"
+	}
+	return append(os.Environ(), "PATH="+path, "HOME="+box.home, "TMPDIR="+filepath.Join(box.root, "tmp"),
 		"XDG_CACHE_HOME="+filepath.Join(box.home, ".cache"), "XDG_CONFIG_HOME="+filepath.Join(box.home, ".config"),
 		"XDG_DATA_HOME="+filepath.Join(box.home, ".local", "share"),
 		"npm_config_prefix="+box.prefix, "npm_config_cache="+box.npmCache)
@@ -127,13 +141,13 @@ var _ = Describe("what coach codesignal --init installs for a TypeScript project
 	// unchanged runs --init in box and holds the repository, PATH and the npm global prefix to what they were.
 	unchanged := func(box initSandbox) (initLanguagesReport, string) {
 		GinkgoHelper()
-		before, path, hostDirs := contentsOf(repo), contentsOf(box.tools), namesIn("node", "npm")
+		before, path, hostDirs := contentsOf(repo), contentsOf(box.tools), namesIn("node", "npm", "sh")
 
 		report, stderr := runCoachInitLanguages(repo, box.env())
 
 		Expect(contentsOf(repo)).To(Equal(before))
 		Expect(contentsOf(box.tools)).To(Equal(path))
-		Expect(namesIn("node", "npm")).To(Equal(hostDirs))
+		Expect(namesIn("node", "npm", "sh")).To(Equal(hostDirs))
 		Expect(filesUnder(box.prefix)).To(BeEmpty())
 		Expect(box.filesOutsideCaches()).To(BeEmpty())
 		return report, stderr
