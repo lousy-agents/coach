@@ -1,5 +1,7 @@
 package policyproposal
 
+import "strings"
+
 // Prerequisite is what has to be in place before imports can be read.
 type Prerequisite struct {
 	// Action is the NextAction kind that supplies it.
@@ -22,7 +24,7 @@ func proposeTypeScript(repository Repository, request Request, outcome Outcome) 
 		return needsPrerequisite(outcome, sources.Missing), nil
 	}
 	if len(sources.Unread) > 0 {
-		return unread(outcome, "TypeScript", sources.Unread), nil
+		return unreadTypeScript(outcome, sources), nil
 	}
 	proposal := Derive(sources.Files).withoutCompilerEnforcement()
 	outcome.Cycles, outcome.Unrelated = proposal.Cycles, proposal.Unrelated
@@ -47,4 +49,12 @@ func needsPrerequisite(outcome Outcome, missing *Prerequisite) Outcome {
 	outcome.Missing, outcome.Reason = missing, missing.Reason
 	outcome.NextAction = NextAction{Kind: missing.Action, RequiresPerson: true}
 	return outcome
+}
+
+// unreadTypeScript asks for a rerun only where an edit can supply everything that was not read.
+func unreadTypeScript(outcome Outcome, sources Sources) Outcome {
+	if !sources.Unsupported {
+		return unread(outcome, "TypeScript", sources.Unread)
+	}
+	return noRules(outcome, unreadReason("TypeScript")+"Coach cannot read it yet: "+strings.Join(sources.Unread, " "))
 }

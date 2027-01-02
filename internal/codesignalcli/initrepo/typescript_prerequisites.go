@@ -15,7 +15,7 @@ import (
 func missingTSConfig() policyproposal.Prerequisite {
 	return policyproposal.Prerequisite{
 		Action:      policyproposal.ActionAddTSConfig,
-		Reason:      "no tsconfig.json was found in the committed files",
+		Reason:      "no tsconfig.json was found in the committed files outside test and generated directories",
 		Instruction: "add a tsconfig.json that lists your source files and commit it",
 	}
 }

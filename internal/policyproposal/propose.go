@@ -50,10 +50,13 @@ func refuseOutput(repository Repository, output string, outcome Outcome) error {
 
 // unread proposes nothing, because an import that was not read may break any rule the others support.
 func unread(outcome Outcome, code string, gaps []string) Outcome {
-	outcome = noRules(outcome, "part of the "+code+" code could not be read, and it could break any rule the rest supports. "+
-		"Fix and commit: "+strings.Join(gaps, ", "))
+	outcome = noRules(outcome, unreadReason(code)+"Fix and commit: "+strings.Join(gaps, ", "))
 	outcome.NextAction = NextAction{Kind: ActionFixAndRerun, Words: outcome.InitWords}
 	return outcome
+}
+
+func unreadReason(code string) string {
+	return "part of the " + code + " code could not be read, and it could break any rule the rest supports. "
 }
 
 func noRules(outcome Outcome, reason string) Outcome {
