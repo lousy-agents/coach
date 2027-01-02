@@ -145,4 +145,12 @@ var _ = Describe("what the CLI contract says about --init outside its own sectio
 		Expect(string(contract)).To(ContainSubstring("so a coding agent starts from `--init`. This example is a Go service"))
 		Expect(string(contract)).NotTo(ContainSubstring("for TypeScript writes the file by hand"))
 	})
+
+	It("AC-4.2: says that v0.19.0 does not propose for TypeScript, here and in the README", func() {
+		readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(initContract()).To(ContainSubstring("A TypeScript proposal needs a Coach version after v0.19.0."))
+		Expect(string(readme)).To(ContainSubstring("A TypeScript proposal needs a Coach version after v0.19.0."))
+	})
 })
