@@ -25,10 +25,7 @@ func InitText(w io.Writer, outcome policyproposal.Outcome) error {
 		writeUnproposedText(&out, outcome)
 		fmt.Fprintf(&out, "\nNext: %s\n", shellword.Join(outcome.NextAction.Words))
 	case policyproposal.StatusNeedsPrerequisite:
-		fmt.Fprintf(&out, "Nothing was written.\n\n%s\nOff: import rules. Why: %s.\nOff: required layer. Why: it needs the import rules' layer names first.\n",
-			fileChecksLine(outcome), shellword.Display(outcome.Reason))
-		writeOtherLanguagesText(&out, outcome.OtherLanguages)
-		fmt.Fprintf(&out, "\nNext: %s\n", prerequisiteStep(outcome))
+		writePrerequisiteText(&out, outcome)
 	default:
 		fmt.Fprintf(&out, "Nothing was written. A policy is already at %s.\n", shellword.Display(outcome.PolicyPath))
 		writeOtherLanguagesText(&out, outcome.OtherLanguages)
@@ -57,10 +54,7 @@ func writeProposalText(out *strings.Builder, outcome policyproposal.Outcome) {
 	writeUnproposedText(out, outcome)
 	fmt.Fprintf(out, "\nOff: required layer (a layer that every route handler must pass through to reach the database).\n  Why: %s.\n"+
 		"  Until it is set, a handler that calls the database directly is not reported.\n  Turn on: %s\n\n", requiredLayerReason, requiredLayerTurnOn(outcome))
-	if len(outcome.OtherLanguages) > 0 {
-		writeOtherLanguagesText(out, outcome.OtherLanguages)
-		out.WriteString("\n")
-	}
+	writeOtherLanguagesBlock(out, outcome.OtherLanguages)
 	writeRuleBreaksText(out, outcome.Verification, brokenRuleState(outcome.Written))
 	out.WriteString("Next: a person decides whether to adopt these rules. If you are an agent, show this list and stop.\n")
 	writeAdoptionSteps(out, outcome)

@@ -45,3 +45,19 @@ func writeOtherLanguagesText(out *strings.Builder, others []policyproposal.Other
 func prerequisiteStep(outcome policyproposal.Outcome) string {
 	return shellword.Display(outcome.Missing.Instruction) + ", then run " + shellword.Join(outcome.InitWords) + " again."
 }
+
+// writeOtherLanguagesBlock is the other languages as a paragraph of their own.
+func writeOtherLanguagesBlock(out *strings.Builder, others []policyproposal.OtherLanguage) {
+	if len(others) == 0 {
+		return
+	}
+	writeOtherLanguagesText(out, others)
+	out.WriteString("\n")
+}
+
+func writePrerequisiteText(out *strings.Builder, outcome policyproposal.Outcome) {
+	fmt.Fprintf(out, "Nothing was written.\n\n%s\nOff: import rules. Why: %s.\nOff: required layer. Why: it needs the import rules' layer names first.\n",
+		fileChecksLine(outcome), shellword.Display(outcome.Reason))
+	writeOtherLanguagesText(out, outcome.OtherLanguages)
+	fmt.Fprintf(out, "\nNext: %s\n", prerequisiteStep(outcome))
+}

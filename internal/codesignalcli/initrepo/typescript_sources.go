@@ -24,15 +24,16 @@ func (r *Repository) TypeScriptSources() (policyproposal.Sources, error) {
 	case len(gaps) > 0:
 		return policyproposal.Sources{Unread: gaps}, nil
 	case len(roots) == 0:
-		return policyproposal.Sources{Missing: missingTSConfig()}, nil
+		missing := missingTSConfig()
+		return policyproposal.Sources{Missing: &missing}, nil
 	}
 	model, err := codesignalcli.BuildTypeScriptProjectModel(context.Background(), r.root, r.revision, roots, sourcescope.IsTestOnlyPath)
 	if err != nil {
-		missing := r.missingToolchain(err, roots)
-		if missing == nil {
+		missing, known := r.missingToolchain(err, roots)
+		if !known {
 			return policyproposal.Sources{}, err
 		}
-		return policyproposal.Sources{Missing: missing}, nil
+		return policyproposal.Sources{Missing: &missing}, nil
 	}
 	return policyproposal.Sources{Files: typeScriptOwnSources(model), Roots: roots, Unread: unread(model.Coverage)}, nil
 }

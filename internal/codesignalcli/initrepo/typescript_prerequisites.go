@@ -12,41 +12,41 @@ import (
 	"github.com/lousy-agents/coach/internal/policyproposal"
 )
 
-func missingTSConfig() *policyproposal.Prerequisite {
-	return &policyproposal.Prerequisite{
+func missingTSConfig() policyproposal.Prerequisite {
+	return policyproposal.Prerequisite{
 		Action:      policyproposal.ActionAddTSConfig,
 		Reason:      "no tsconfig.json was found in the committed files",
 		Instruction: "add a tsconfig.json that lists your source files and commit it",
 	}
 }
 
-// missingToolchain is the prerequisite a failure to start the analysis names, nil for any other failure.
-func (r *Repository) missingToolchain(err error, roots []string) *policyproposal.Prerequisite {
+// missingToolchain is the prerequisite a failure to start the analysis names, and whether it names one.
+func (r *Repository) missingToolchain(err error, roots []string) (policyproposal.Prerequisite, bool) {
 	var runtime *tstoolchain.RuntimeUnresolvedError
 	var compiler *tstoolchain.CompilerUnresolvedError
 	var fetch *verifiedcompiler.FetchError
 	switch {
 	case errors.As(err, &runtime):
-		return missingNode()
+		return missingNode(), true
 	case errors.As(err, &compiler):
-		return missingCompiler(tstoolchain.ResolveCompiler(r.root, roots), compiler.Code)
+		return missingCompiler(tstoolchain.ResolveCompiler(r.root, roots), compiler.Code), true
 	case errors.As(err, &fetch):
-		return &policyproposal.Prerequisite{
+		return policyproposal.Prerequisite{
 			Action:      policyproposal.ActionFetchCompiler,
 			Reason:      "coach could not get its copy of TypeScript",
 			Instruction: strings.TrimSuffix(fetch.Message, ", then rerun"),
-		}
+		}, true
 	}
-	return nil
+	return policyproposal.Prerequisite{}, false
 }
 
-func missingNode() *policyproposal.Prerequisite {
+func missingNode() policyproposal.Prerequisite {
 	majors := strings.Join(tstoolchain.SupportedNodeMajorsCopy(), " or ")
 	found := tstoolchain.CheckNode().Version
 	if found == "" {
 		found = "none on PATH"
 	}
-	return &policyproposal.Prerequisite{
+	return policyproposal.Prerequisite{
 		Action:      policyproposal.ActionInstallNode,
 		Reason:      "reading TypeScript imports needs Node " + majors + "; found " + shellword.Display(found),
 		Instruction: "install Node " + majors,
@@ -55,9 +55,9 @@ func missingNode() *policyproposal.Prerequisite {
 
 // missingCompiler names an install where one is enough, and otherwise the readiness check, which has the route for
 // each other case.
-func missingCompiler(check projectreadiness.Check, code string) *policyproposal.Prerequisite {
+func missingCompiler(check projectreadiness.Check, code string) policyproposal.Prerequisite {
 	version := tstoolchain.NewestSupportedTypescriptVersion()
-	missing := &policyproposal.Prerequisite{
+	missing := policyproposal.Prerequisite{
 		Action: policyproposal.ActionAddCompiler,
 		Reason: fmt.Sprintf("%s: coach reads the version to use from the TypeScript your project installed, %s",
 			code, tstoolchain.SupportedTypescriptPhrase()),
