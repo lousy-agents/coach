@@ -285,6 +285,8 @@ A TypeScript proposal needs a Coach version after v0.19.0. It also needs a commi
 
 No rule is proposed where two parts of the code use each other, or where neither depends on the other. Where part of the code cannot be read, no rule is offered and the report names what was not read. Where Coach cannot read it yet, such as a `tsconfig.json` that extends an npm package, the next action is a scan and not a rerun. `required_layer` is never proposed.
 
+A part is a directory of the repository, named by its path. In TypeScript, an npm package below the repository root is a directory with a `package.json` that has a `name` and is not a workspace root (no `workspaces` field and no `pnpm-workspace.yaml` beside it). Where an import crosses from one such package to another, or between a package and code outside every package, each package is one part. Where none does, the parts are the directories inside each package. A TypeScript directory named `scripts`, `example`, `examples`, `bench`, `benchmark`, `benchmarks`, `build` or `dist` is left out of the parts unless an import in code outside every such directory names something in it; test and generated code do not count. Go proposals are not affected.
+
 `--init` takes only `--format`, `--no-interactive`, `--project-language` and `--output`. Any other flag exits `2`.
 
 A run that reports a status exits `0`, and rule breaks or an incomplete check of the proposal do not change that.

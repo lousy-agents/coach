@@ -120,9 +120,18 @@ var _ = Describe("Leaving scripts, examples, benchmarks and build folders out of
 		Entry("benchmarks", "benchmarks"),
 		Entry("build", "build"),
 		Entry("dist", "dist"),
-		Entry("one inside a folder of packages", "packages/build"),
 		Entry("one below src", "src/scripts"),
 	)
+
+	It("MONO-2: proposes no layer for a package of such a name that nothing imports", func() {
+		proposal := policyproposal.Derive([]policyproposal.File{
+			inPackage("packages/build", "packages/build/src", "src/db"),
+			typeScript("src/routes", "src/db"),
+			typeScript("src/db"),
+		})
+
+		Expect(prefixes(proposal)).To(Equal([]string{"src/db", "src/routes"}))
+	})
 
 	It("MONO-2: keeps such a folder as a layer where other code imports it", func() {
 		proposal := policyproposal.Derive([]policyproposal.File{
