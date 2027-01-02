@@ -97,7 +97,7 @@ git add .lousy-agents/coach.json && git commit -m "Add Coach policy"
 coach codesignal --baseline
 ```
 
-Coach never proposes a *required layer*, the layer every route handler must call through to reach the database (the `required_layer` key). A TypeScript policy needs Node 24 or 26 and a supported TypeScript installed in the project, and the first proposal for a TypeScript project downloads Coach's own copy of that TypeScript with npm. Where something is missing, `--init` names the one next step.
+Coach never proposes a *required layer*, the layer every route handler must call through to reach the database (the `required_layer` key). A TypeScript policy needs Node 24 or 26 and a supported TypeScript installed in the project, and the first proposal for a TypeScript project downloads Coach's own copy of that TypeScript with npm. A TypeScript proposal needs a Coach version after v0.19.0. Where something is missing, `--init` names the one next step.
 
 A policy at `.lousy-agents/coach.json` declares your layers and the rules between them. This policy is for a Go service whose HTTP handlers must reach the database through `internal/usecases`:
 

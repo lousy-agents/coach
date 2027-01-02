@@ -135,3 +135,22 @@ var _ = Describe("the README section that adds a policy", func() {
 		Expect(section).To(ContainSubstring("the first proposal for a TypeScript project downloads"))
 	})
 })
+
+var _ = Describe("what the CLI contract says about --init outside its own section", func() {
+	It("AC-4.2: gives --init for Go and TypeScript wherever the contract introduces it", func() {
+		contract, err := os.ReadFile(filepath.Join("..", "..", "docs", "cli-codesignal.md"))
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(string(contract)).To(ContainSubstring("| `--init` | | Propose a policy for a Go or TypeScript repository from its committed imports."))
+		Expect(string(contract)).To(ContainSubstring("so a coding agent starts from `--init`. This example is a Go service"))
+		Expect(string(contract)).NotTo(ContainSubstring("for TypeScript writes the file by hand"))
+	})
+
+	It("AC-4.2: says that v0.19.0 does not propose for TypeScript, here and in the README", func() {
+		readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(initContract()).To(ContainSubstring("A TypeScript proposal needs a Coach version after v0.19.0."))
+		Expect(string(readme)).To(ContainSubstring("A TypeScript proposal needs a Coach version after v0.19.0."))
+	})
+})
