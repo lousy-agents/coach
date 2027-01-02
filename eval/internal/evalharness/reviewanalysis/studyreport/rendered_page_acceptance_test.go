@@ -94,6 +94,7 @@ var _ = Describe("what a reader sees on the report page", func() {
 		blind.StillThere = reviewanalysis.Rate{Count: 1, Of: 2}
 
 		Expect(text()).To(ContainSubstring("In Go, 34 of 36 planted problems were fixed before any review started. They count as missed by every review here, so this picture says little about which review finds more."))
+		Expect(text()).To(ContainSubstring("Only 2 planted problems were left for the reviews to find, so less time or fewer tokens is no win by itself."))
 	})
 
 	It("(R60) leaves that sentence out when every planted problem was still there", func() {

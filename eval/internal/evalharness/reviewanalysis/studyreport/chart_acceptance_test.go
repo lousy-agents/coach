@@ -57,6 +57,16 @@ var _ = Describe("coach-eval review-chart", func() {
 		Expect(text).NotTo(Or(ContainSubstring("TypeScript"), ContainSubstring("written after shapes")))
 	})
 
+	It("(R60) says when most planted problems were gone before the reviews, because the chart is seen alone", func() {
+		fixed := studyreport.Analysis{Phase: "confirmatory", Languages: map[string]studyreport.Language{"go": analysis.Languages["go"]}}
+		language := fixed.Languages["go"]
+		language.Arms = map[string][]reviewanalysis.Summary{"all": {{}, {Arm: "blind", Inside: reviewanalysis.Rate{Of: 18}, Outside: reviewanalysis.Rate{Of: 18}, StillThere: reviewanalysis.Rate{Of: 2}}}}
+		fixed.Languages["go"] = language
+
+		Expect(words(studyreport.Chart(fixed))).To(ContainSubstring("The coding agent had fixed 34 of 36 planted problems before any review."))
+		Expect(words(studyreport.Chart(analysis))).NotTo(ContainSubstring("before any review"))
+	})
+
 	It("(R52) draws the corrected range on the side it lies, with its verdict", func() {
 		changed := analysis.Languages["go"].Experiments["A1"]
 		changed.Speed.Plain = reviewanalysis.Interval{Low: 0.04, High: 0.06}
