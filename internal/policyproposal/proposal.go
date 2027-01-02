@@ -9,6 +9,8 @@ type File struct {
 	// Imports holds one entry per import statement that names the project's own code: the repository-relative directory
 	// of the package or file it imports.
 	Imports []string
+	// Unresolved holds the specifier of each import of code that resolved to no file.
+	Unresolved []string
 	// Main is whether the file's package clause says main, which no Go code can import.
 	Main bool
 	// Conditional is whether some build configuration leaves the file out.
