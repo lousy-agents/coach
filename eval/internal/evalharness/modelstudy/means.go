@@ -89,46 +89,6 @@ func (p Plan) meansOf(cell string, sessions []Session, in func(Session) State) M
 	return made
 }
 
-// HookEffect is what changed in a cell's sessions after the hook first ran.
-type HookEffect struct {
-	Sessions int `json:"sessions"`
-	Ran      int `json:"ran"`
-	Edited   int `json:"edited"`
-	// Fixed and Added are planted problems that went away or came back after the hook, in all sessions together.
-	Fixed int `json:"problems_fixed"`
-	Added int `json:"problems_added"`
-	// Broke are sessions whose earlier tests passed before the hook and not at the end.
-	Broke int `json:"broke_something"`
-}
-
-func (p Plan) hookEffect(cell string, sessions []Session) HookEffect {
-	effect := HookEffect{Sessions: len(sessions)}
-	counts := p.counts(cell)
-	for _, s := range sessions {
-		if s.HookRan {
-			effect.Ran++
-		}
-		if s.Before.Tree != s.End.Tree {
-			effect.Edited++
-		}
-		if s.Before.NothingBroken != nil && s.End.NothingBroken != nil && *s.Before.NothingBroken && !*s.End.NothingBroken {
-			effect.Broke++
-		}
-		for i, problem := range s.Before.Problems {
-			if i >= len(s.End.Problems) || !counts(problem) || problem.Left == nil || s.End.Problems[i].Left == nil {
-				continue
-			}
-			switch after := *s.End.Problems[i].Left; {
-			case *problem.Left && !after:
-				effect.Fixed++
-			case !*problem.Left && after:
-				effect.Added++
-			}
-		}
-	}
-	return effect
-}
-
 func number(value int) *float64 {
 	made := float64(value)
 	return &made

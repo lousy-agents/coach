@@ -1,6 +1,8 @@
 package modelstudy
 
-import "github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis"
+import (
+	"github.com/lousy-agents/coach/eval/internal/evalharness/reviewanalysis"
+)
 
 // Price is in dollars for a million tokens of each kind.
 type Price struct {
