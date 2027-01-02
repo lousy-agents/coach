@@ -21,6 +21,7 @@ const nulStandIn = '_'
 var literalNULKinds = map[string]bool{
 	"string":          true,
 	"string_fragment": true,
+	"escape_sequence": true,
 	"template_string": true,
 	"regex_pattern":   true,
 	"comment":         true,
