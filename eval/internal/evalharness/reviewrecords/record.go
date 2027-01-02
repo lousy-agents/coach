@@ -34,6 +34,8 @@ type Task struct {
 	Origin   string `json:"origin"`
 	Source   string `json:"source"`
 	SHA256   string `json:"sha256"`
+	// Rules is "absent" when the project in the task had no written rules, and empty otherwise.
+	Rules string `json:"rules,omitempty"`
 }
 
 // Versions are what the trial ran with. The credential's identity is fixed too, but never recorded, because it

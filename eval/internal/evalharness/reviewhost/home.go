@@ -20,16 +20,18 @@ func (h Home) path(parts ...string) string {
 	return filepath.Join(append([]string{string(h)}, parts...)...)
 }
 
-func (h Home) TokenFile() string        { return h.path("token") }
-func (h Home) TermsFile() string        { return h.path("private-terms.txt") }
-func (h Home) CacheDir() string         { return h.path("cache") }
-func (h Home) recordsDir() string       { return h.path("records") }
-func (h Home) stateFile() string        { return h.path("state", "state.json") }
-func (h Home) frozenFile() string       { return h.path("state", "protocol.json") }
-func (h Home) resultsClone() string     { return h.path("results") }
-func (h Home) studyClone() string       { return h.path("study") }
-func (h Home) unsavedDir() string       { return h.path("held", "unsaved") }
-func (h Home) held(phase string) string { return h.path("held", phase) }
+func (h Home) TokenFile() string  { return h.path("token") }
+func (h Home) TermsFile() string  { return h.path("private-terms.txt") }
+func (h Home) CacheDir() string   { return h.path("cache") }
+func (h Home) recordsDir() string { return h.path("records") }
+func (h Home) stateFile() string  { return h.path("state", "state.json") }
+func (h Home) frozenFile() string { return h.path("state", "protocol.json") }
+
+// resultsClone is one per study, because the branches have nothing in common.
+func (h Home) resultsClone(study Study) string { return h.path("results-" + study.Name) }
+func (h Home) studyClone() string              { return h.path("study") }
+func (h Home) unsavedDir() string              { return h.path("held", "unsaved") }
+func (h Home) held(phase string) string        { return h.path("held", phase) }
 
 // Lock keeps a second runner out. It is beside the state, which --fresh moves. The system lets go of it when the process ends, however it ends.
 func (h Home) Lock() (release func(), err error) {

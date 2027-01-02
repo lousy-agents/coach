@@ -24,11 +24,8 @@ type Variant struct {
 // and the solution when asked for are uncommitted changes. The same task and variant give the same HEAD everywhere,
 // whatever the user's own Git configuration says.
 func (t Task) Build(ctx context.Context, dir string, variant Variant) error {
-	if err := copyTree(filepath.Join(t.Dir, "tree"), dir); err != nil {
-		return err
-	}
-	repository := gitIn{ctx: ctx, dir: dir}
-	if err := repository.commitAll(); err != nil {
+	repository, err := t.commitTree(ctx, dir)
+	if err != nil {
 		return err
 	}
 	patches, err := t.patches(variant)
@@ -43,17 +40,26 @@ func (t Task) Build(ctx context.Context, dir string, variant Variant) error {
 	return nil
 }
 
+func (t Task) commitTree(ctx context.Context, dir string) (gitIn, error) {
+	err := copyTree(filepath.Join(t.Dir, "tree"), dir)
+	if err == nil && t.NoRules {
+		err = dropRules(dir)
+	}
+	repository := gitIn{ctx: ctx, dir: dir}
+	if err != nil {
+		return repository, err
+	}
+	return repository, repository.commitAll()
+}
+
 // ErrDiffDoesNotApply is returned by BuildFrom for a diff that was not made from this task.
 var ErrDiffDoesNotApply = errors.New("the diff does not apply to the task")
 
 // BuildFrom writes the task's HEAD to dir and applies a diff of uncommitted changes to it, such as one that a raw
 // record holds.
 func (t Task) BuildFrom(ctx context.Context, dir, diff string) error {
-	if err := copyTree(filepath.Join(t.Dir, "tree"), dir); err != nil {
-		return err
-	}
-	repository := gitIn{ctx: ctx, dir: dir}
-	if err := repository.commitAll(); err != nil {
+	repository, err := t.commitTree(ctx, dir)
+	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(diff) == "" {

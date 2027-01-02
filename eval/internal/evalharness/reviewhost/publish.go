@@ -84,13 +84,13 @@ func (s *session) publish(ctx context.Context, report status) error {
 	if err == nil {
 		if err = s.push(ctx, files); err != nil && ctx.Err() == nil {
 			// Everything in the clone can be made again, and a damaged one would stop every later push.
-			if err = os.RemoveAll(s.Home.resultsClone()); err == nil {
+			if err = os.RemoveAll(s.Home.resultsClone(s.study())); err == nil {
 				err = s.push(ctx, files)
 			}
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("the push to %s failed: %w", resultsBranch, err)
+		return fmt.Errorf("the push to %s failed: %w", s.study().Results, err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -172,11 +172,11 @@ func (s *session) list(phase string) (blockList, error) {
 
 // push makes the results branch hold the files, on top of whatever it has.
 func (s *session) push(ctx context.Context, files map[string][]byte) error {
-	clone, remote := s.Home.resultsClone(), s.Remotes.Results
-	if err := freshClone(ctx, clone, remote); err != nil {
+	clone, remote := s.Home.resultsClone(s.study()), s.Remotes.Results
+	if err := freshClone(ctx, clone, remote, s.study().Results); err != nil {
 		return err
 	}
-	target := filepath.Join(clone, filepath.FromSlash(recordsPath))
+	target := filepath.Join(clone, filepath.FromSlash(s.study().Records))
 	for name, data := range files {
 		if err := replaceFile(filepath.Join(target, name), data); err != nil {
 			return err
@@ -192,7 +192,7 @@ func (s *session) push(ctx context.Context, files map[string][]byte) error {
 			return err
 		}
 	}
-	if _, err := gitOutput(ctx, clone, "add", "--all", "--", recordsPath); err != nil {
+	if _, err := gitOutput(ctx, clone, "add", "--all", "--", s.study().Records); err != nil {
 		return err
 	}
 	if _, err := gitOutput(ctx, clone, "diff", "--cached", "--quiet"); err != nil {
@@ -200,13 +200,13 @@ func (s *session) push(ctx context.Context, files map[string][]byte) error {
 			return err
 		}
 	}
-	_, err := gitOutput(ctx, clone, "push", "--quiet", remote, "HEAD:refs/heads/"+resultsBranch)
+	_, err := gitOutput(ctx, clone, "push", "--quiet", remote, "HEAD:refs/heads/"+s.study().Results)
 	return err
 }
 
 // freshClone leaves an own repository on the newest commit of the results branch, or on none if there is no branch
 // yet. The commits have a neutral author, because the owner's name and address are nobody's business here.
-func freshClone(ctx context.Context, clone, remote string) error {
+func freshClone(ctx context.Context, clone, remote, branch string) error {
 	if err := os.MkdirAll(clone, 0o700); err != nil {
 		return err
 	}
@@ -220,14 +220,14 @@ func freshClone(ctx context.Context, clone, remote string) error {
 			return err
 		}
 	}
-	there, err := gitOutput(ctx, clone, "ls-remote", remote, "refs/heads/"+resultsBranch)
+	there, err := gitOutput(ctx, clone, "ls-remote", remote, "refs/heads/"+branch)
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(there) == "" {
 		return nil
 	}
-	if _, err := gitOutput(ctx, clone, "fetch", "--quiet", "--no-tags", remote, "+refs/heads/"+resultsBranch+":refs/remotes/results"); err != nil {
+	if _, err := gitOutput(ctx, clone, "fetch", "--quiet", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/results"); err != nil {
 		return err
 	}
 	_, err = gitOutput(ctx, clone, "reset", "--quiet", "--hard", "refs/remotes/results")
@@ -269,17 +269,17 @@ func encodeJSON(value any) ([]byte, error) {
 }
 
 // tryPush asks the remote whether it would take a push, and sends nothing.
-func tryPush(ctx context.Context, clone, remote string) error {
+func tryPush(ctx context.Context, clone, remote, branch string) error {
 	if err := os.RemoveAll(clone); err != nil {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(clone) }()
-	if err := freshClone(ctx, clone, remote); err != nil {
+	if err := freshClone(ctx, clone, remote, branch); err != nil {
 		return err
 	}
 	if _, err := gitOutput(ctx, clone, "commit", "--quiet", "--allow-empty", "--message", "Check"); err != nil {
 		return err
 	}
-	_, err := gitOutput(ctx, clone, "push", "--quiet", "--dry-run", remote, "HEAD:refs/heads/"+resultsBranch)
+	_, err := gitOutput(ctx, clone, "push", "--quiet", "--dry-run", remote, "HEAD:refs/heads/"+branch)
 	return err
 }

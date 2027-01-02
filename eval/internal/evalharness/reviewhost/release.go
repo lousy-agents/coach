@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -19,7 +20,6 @@ import (
 )
 
 const (
-	protocolPath   = "eval/protocol/coach-vs-blind-review.json"
 	studyRef       = "refs/heads/study"
 	lookEvery      = 5 * time.Minute
 	leastTimeToRun = time.Hour
@@ -55,9 +55,10 @@ func (s *session) worthWaiting() error {
 	block := s.state.longest(phasePilot)
 	runs, _ := reviewrun.ModelRuns(s.Draft.Arms)
 	trials, tokens := s.spent()
+	labels, tokensForLabels := s.Draft.labelReserve()
 	caps, most := s.Permission.Caps, min(s.Permission.Caps.TokensPerRun, s.Draft.Budget.pick(s.state.PilotBudget.Larger).TokensPerRun)
 	if !now.Before(s.Draft.Clock.LastStart) || s.Permission.expiry().Sub(now) < max(leastTimeToRun, block) || s.hoursLeft(now) <= block ||
-		trials+runs+labelCalls > caps.Trials || tokens+int64(runs)*most+labelCalls*labelTokens > caps.TokensTotal {
+		trials+runs+labels > caps.Trials || tokens+int64(runs)*most+tokensForLabels > caps.TokensTotal {
 		return &stopped{code: "no_frozen_protocol", text: "no frozen protocol came while the permission still left enough time, trials and tokens for a block"}
 	}
 	return nil
@@ -73,16 +74,16 @@ type candidate struct {
 // look fetches the study branch and reads one file of it. The reasons say why the runs may not start yet.
 func (s *session) look(ctx context.Context) (*candidate, []string) {
 	clone := s.Home.studyClone()
-	if err := FetchStudy(ctx, s.Home, s.Remotes); err != nil {
+	if err := FetchStudy(ctx, s.Home, s.Remotes, s.study()); err != nil {
 		s.say("%v", err)
 		return nil, []string{"the study branch cannot be fetched"}
 	}
-	commit, err := gitOutput(ctx, clone, "log", "-1", "--format=%H", studyRef, "--", protocolPath)
+	commit, err := gitOutput(ctx, clone, "log", "-1", "--format=%H", studyRef, "--", s.study().Frozen)
 	commit = strings.TrimSpace(commit)
 	if err != nil || commit == "" {
 		return nil, []string{"it is not on the study branch"}
 	}
-	data, err := gitOutput(ctx, clone, "show", studyRef+":"+protocolPath)
+	data, err := gitOutput(ctx, clone, "show", studyRef+":"+s.study().Frozen)
 	if err != nil {
 		return nil, []string{"it is not on the study branch"}
 	}
@@ -122,8 +123,13 @@ func (s *session) differences(found *candidate) []string {
 	if found.tasks, err = protocol.ChooseTasks(s.Tasks); err != nil {
 		reasons = append(reasons, err.Error())
 	}
+	if err := protocol.mainChoice(); err != nil {
+		return append(reasons, err.Error())
+	}
 	runs, err := reviewrun.ModelRuns(protocol.Arms)
-	if err != nil || trials+runs*len(found.tasks)+labelCalls > s.Permission.Caps.Trials {
+	units, _ := protocol.units(phaseConfirmatory, s.Tasks, found.tasks)
+	labels, _ := protocol.labelReserve()
+	if err != nil || trials+runs*len(units)+labels > s.Permission.Caps.Trials {
 		reasons = append(reasons, "it needs more trials than the permission has left")
 	}
 	return reasons
@@ -140,6 +146,9 @@ func (s *session) otherTasks(protocol Protocol) []string {
 				reasons = append(reasons, fmt.Sprintf("%s%s.%s is not the runner's", tasksPath, language, id))
 			}
 		}
+	}
+	if protocol.hasCells() && !maps.EqualFunc(protocol.Seeds.TasksWithoutRulesSHA256, s.TreesWithoutRules, maps.Equal) {
+		reasons = append(reasons, "seeds.tasks_without_rules_sha256 is not the runner's")
 	}
 	if protocol.Seeds.KeysSHA256 != s.KeysSHA256 {
 		reasons = append(reasons, "seeds.keys_sha256 is not the runner's")
@@ -179,7 +188,7 @@ func (s *session) acceptedBefore() (Protocol, []reviewtasks.Task, error) {
 // unannounced says why the final pull request does not show this protocol. Only a member's comment counts, because
 // anyone can comment on a public repository.
 func (s *session) unannounced(ctx context.Context, found *candidate) []string {
-	comments, err := announcements(ctx, s.Remotes.API)
+	comments, err := announcements(ctx, s.Remotes.API, s.study())
 	if err != nil {
 		s.say("%v", err)
 		return []string{"the final pull request's comments cannot be read"}
@@ -199,17 +208,17 @@ type comment struct {
 }
 
 // announcements are the comments on the open pull request from the study branch.
-func announcements(ctx context.Context, api string) ([]comment, error) {
+func announcements(ctx context.Context, api string, study Study) ([]comment, error) {
 	owner, _, _ := strings.Cut(repositoryName, "/")
 	var pulls []struct {
 		Number int `json:"number"`
 	}
-	query := url.Values{"head": {owner + ":" + studyBranch}, "state": {"open"}}
+	query := url.Values{"head": {owner + ":" + study.Branch}, "state": {"open"}}
 	if err := getJSON(ctx, api, "pulls?"+query.Encode(), &pulls); err != nil {
 		return nil, err
 	}
 	if len(pulls) == 0 {
-		return nil, fmt.Errorf("there is no open pull request from %s, where the frozen protocol is announced. This is for the study's maintainers, not for you", studyBranch)
+		return nil, fmt.Errorf("there is no open pull request from %s, where the frozen protocol is announced. This is for the study's maintainers, not for you", study.Branch)
 	}
 	var all []comment
 	for _, pull := range pulls {

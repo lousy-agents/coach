@@ -14,13 +14,10 @@ import (
 	"time"
 )
 
-// These are fixed in the program, so that nothing it reads can send it to another repository or branch.
+// These are fixed in the program, like a Study's branches, so that nothing it reads can send it to another repository.
 const (
 	repositoryName = "lousy-agents/coach"
 	repositoryURL  = "https://github.com/" + repositoryName + ".git"
-	studyBranch    = "claude/project-thread-06apl8"
-	resultsBranch  = "review-study-results"
-	recordsPath    = "eval/review-study/records"
 )
 
 // gitOutput runs git without ever waiting for a person: a login that needs one fails instead.
@@ -90,7 +87,7 @@ func GitHubRemotes(ctx context.Context, checkout string) (Remotes, error) {
 }
 
 // FetchStudy brings the study branch into the runner's own bare repository, never into the owner's checkout.
-func FetchStudy(ctx context.Context, home Home, remotes Remotes) error {
+func FetchStudy(ctx context.Context, home Home, remotes Remotes, study Study) error {
 	clone := home.studyClone()
 	dropStaleLocks(clone)
 	if err := os.MkdirAll(clone, 0o700); err != nil {
@@ -99,6 +96,6 @@ func FetchStudy(ctx context.Context, home Home, remotes Remotes) error {
 	if _, err := gitOutput(ctx, clone, "init", "--quiet", "--bare"); err != nil {
 		return err
 	}
-	_, err := gitOutput(ctx, clone, "fetch", "--quiet", "--no-tags", remotes.Study, "+refs/heads/"+studyBranch+":"+studyRef)
+	_, err := gitOutput(ctx, clone, "fetch", "--quiet", "--no-tags", remotes.Study, "+refs/heads/"+study.Branch+":"+studyRef)
 	return err
 }

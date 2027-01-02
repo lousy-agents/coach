@@ -28,6 +28,8 @@ type Task struct {
 
 	Dir     string `json:"-"`
 	Request string `json:"-"`
+	// NoRules builds the task without the project's written rules. Only WithoutRules sets it.
+	NoRules bool `json:"-"`
 }
 
 type Upstream struct {

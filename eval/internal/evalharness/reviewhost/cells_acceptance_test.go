@@ -39,7 +39,7 @@ func (s *study) useCells(change func(draft map[string]any)) {
 	s.draft["arms"] = []any{"coach_hook"}
 	s.draft["cells"] = cells
 	s.draft["trial"] = map[string]any{"tasks": []any{"go-01", "ts-02"}, "cells": []any{"sonnet_rules", "sonnet_no-rules", "opus_no-rules"}}
-	s.draft["main"] = map[string]any{"cells": []any{"undecided", "undecided"}, "repeats": 2, "questions": []any{"undecided"}}
+	s.draft["main"] = map[string]any{"cells": []any{"undecided", "undecided"}, "tasks": 4, "repeats": 2, "questions": map[string]any{"problems_left": "undecided", "complexity": "undecided"}}
 	if change != nil {
 		change(s.draft)
 	}
@@ -48,6 +48,7 @@ func (s *study) useCells(change func(draft map[string]any)) {
 	s.runner.Permission.Model, s.runner.Permission.Effort = "", ""
 	s.runner.Permission.Caps.TokensPerRun, s.runner.Permission.Caps.TimeoutSeconds = 5_000_000, 1200
 	s.runner.RunBlock = s.cellBlock
+	s.showWhy()
 }
 
 // cellBlock notes what the agent of a block would have run as.
@@ -60,10 +61,19 @@ func (s *study) cellBlock(ctx context.Context, settings reviewrun.Settings, bloc
 	return keep(record)
 }
 
+// showWhy prints the published status when a spec fails, because a waiting runner says there what it waits for.
+func (s *study) showWhy() {
+	DeferCleanup(func() {
+		if CurrentSpecReport().Failed() {
+			GinkgoWriter.Println(string(s.said.Contents()))
+		}
+	})
+}
+
 func decide(cells ...any) func(map[string]any) {
 	return func(protocol map[string]any) {
 		main := protocol["main"].(map[string]any)
-		main["cells"], main["questions"] = cells, []any{"problems_left", "complexity"}
+		main["cells"], main["questions"] = cells, map[string]any{"problems_left": "dropped", "complexity": "asked"}
 	}
 }
 

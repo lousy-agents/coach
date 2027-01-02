@@ -22,14 +22,18 @@ type (
 
 // Runner has everything the whole study needs, fixed before it starts.
 type Runner struct {
+	// Study is the first one when it is not set.
+	Study      Study
 	Home       Home
 	Commit     string
 	Permission Permission
 	Draft      Protocol
 	Tasks      []reviewtasks.Task
 	// TaskTrees has the hash of each confirmatory task's start tree, by language and task.
-	TaskTrees  map[string]map[string]string
-	KeysSHA256 string
+	TaskTrees map[string]map[string]string
+	// TreesWithoutRules has the same of the tasks in a project without written rules.
+	TreesWithoutRules map[string]map[string]string
+	KeysSHA256        string
 	// Unchanged says whether the tasks on disk are still the ones the runner started with.
 	Unchanged func() bool
 	Rehash    func() (reviewtasks.Hashes, error)
@@ -145,7 +149,7 @@ func (s *session) load() error {
 
 func (s *session) run(ctx context.Context) error {
 	s.say("Pilot")
-	pilot, err := s.blocksOf(phasePilot, s.Draft, pilotTasks(s.Tasks))
+	pilot, err := s.blocksOf(phasePilot, s.Draft, s.Draft.pilotOf(s.Tasks))
 	if err != nil {
 		return err
 	}
@@ -185,12 +189,14 @@ func (s *session) run(ctx context.Context) error {
 		}
 		s.say("%v. It is tried again after the labelling", err)
 	}
-	if err := s.labelling(ctx, protocol, tasks); err != nil {
-		if ctx.Err() != nil {
-			return err
+	if !protocol.hasCells() {
+		if err := s.labelling(ctx, protocol, tasks); err != nil {
+			if ctx.Err() != nil {
+				return err
+			}
+			s.say("The labelling is not complete: %v", err)
+			end.Reasons = append(end.Reasons, "labels_incomplete")
 		}
-		s.say("The labelling is not complete: %v", err)
-		end.Reasons = append(end.Reasons, "labels_incomplete")
 	}
 	if err := s.publishSurely(ctx, end); err != nil {
 		return err

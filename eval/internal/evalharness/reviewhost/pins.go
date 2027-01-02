@@ -22,7 +22,9 @@ type Pins struct {
 	Images       map[string]string            `json:"images"`
 	Prompts      map[string]string            `json:"prompts_sha256"`
 	Tasks        map[string]map[string]string `json:"seeds.tasks_sha256"`
-	Keys         string                       `json:"seeds.keys_sha256"`
+	// TasksWithoutRules matters only to a study that runs them.
+	TasksWithoutRules map[string]map[string]string `json:"seeds.tasks_without_rules_sha256"`
+	Keys              string                       `json:"seeds.keys_sha256"`
 }
 
 // CurrentPins hashes everything the runs depend on. It needs neither Docker nor a login.
@@ -36,18 +38,25 @@ func CurrentPins(ctx context.Context, recipe reviewsandbox.Recipe, prompts revie
 		return Pins{}, err
 	}
 	trees := map[string]map[string]string{"go": {}, "typescript": {}}
+	bare := map[string]map[string]string{"go": {}, "typescript": {}}
 	for _, task := range recipe.Tasks {
 		if task.Phase != phaseConfirmatory {
 			continue
 		}
-		if trees[task.Language][task.ID], err = reviewrun.StartTree(ctx, task); err != nil {
+		with, err := reviewrun.StartTree(ctx, task)
+		if err != nil {
 			return Pins{}, fmt.Errorf("%s: %w", task.ID, err)
 		}
+		without, err := reviewrun.StartTree(ctx, task.WithoutRules())
+		if err != nil {
+			return Pins{}, fmt.Errorf("%s without its rules: %w", task.ID, err)
+		}
+		trees[task.Language][task.ID], bare[task.Language][task.ID] = with, without
 	}
 	return Pins{
 		CoachVersion: reviewsandbox.CoachVersion, CoachCommit: reviewsandbox.CoachCommit, CoachBinary: reviewsandbox.CoachBinaries(),
 		HookScript: made.HookSHA, TypeScript: reviewsandbox.TypeScriptVersion, CLIVersion: reviewsandbox.AgentVersion,
-		Images: map[string]string{"go": made.Recipe, "typescript": made.Recipe}, Prompts: prompts.Hashes(), Tasks: trees, Keys: hashes.Keys,
+		Images: map[string]string{"go": made.Recipe, "typescript": made.Recipe}, Prompts: prompts.Hashes(), Tasks: trees, TasksWithoutRules: bare, Keys: hashes.Keys,
 	}, nil
 }
 
@@ -67,10 +76,15 @@ func (p Pins) mismatches(protocol Protocol, permission Permission) []string {
 		{"seeds.keys_sha256", protocol.Seeds.KeysSHA256, p.Keys},
 	}
 	// Without a record the check of the permission has failed already, and there is nothing to compare.
-	if permission.Model != "" {
+	if permission.given() && !protocol.hasCells() {
 		rows = append(rows, []struct{ name, stated, used string }{
 			{"pins.model", pins.Model, permission.Model}, {"pins.effort", pins.Effort, permission.Effort},
 		}...)
+	}
+	if protocol.hasCells() {
+		rows = append(rows, struct{ name, stated, used string }{
+			"seeds.tasks_without_rules_sha256", fmt.Sprint(protocol.Seeds.TasksWithoutRulesSHA256), fmt.Sprint(p.TasksWithoutRules),
+		})
 	}
 	var wrong []string
 	for _, row := range rows {

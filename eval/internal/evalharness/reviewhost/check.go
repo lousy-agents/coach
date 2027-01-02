@@ -24,6 +24,8 @@ type Docker struct {
 
 // Host is the owner's computer. The functions look at what a test cannot have; NewHost gives the real ones.
 type Host struct {
+	// Study is the first one when it is not set.
+	Study    Study
 	Checkout string
 	Home     Home
 	Out      io.Writer
@@ -61,7 +63,6 @@ type Ready struct {
 }
 
 const (
-	draftPath           = "docs/evaluation/review-study/protocol.draft.json"
 	leastDockerMajor    = 28
 	processorsPerBlock  = 2
 	memoryPerBlockMiB   = 3200
@@ -69,7 +70,6 @@ const (
 	mostClockSkew       = 2 * time.Minute
 	tokenPrefix         = "sk-ant-"
 	apiKeyPrefix        = "sk-ant-api"
-	startCommand        = "mise run eval-review-start"
 	tokenAdvice         = "Run `claude setup-token` and save the token, alone on one line, as %s"
 	checkNameColumnSize = 15
 )
@@ -131,7 +131,7 @@ func (h *Host) check(ctx context.Context, fresh bool) (Ready, bool) {
 		_, _ = fmt.Fprintf(h.Out, "\nResult: %d of %d checks failed. Nothing was started. Repair the lines marked FAIL and run the same command again.\n", len(failed), len(checks))
 		return Ready{}, false
 	}
-	_, _ = fmt.Fprintf(h.Out, "\nResult: ready. Start with: %s\n", startCommand)
+	_, _ = fmt.Fprintf(h.Out, "\nResult: ready. Start with: %s\n", h.study().Start)
 	return ready, true
 }
 
@@ -202,7 +202,7 @@ func (h *Host) studyBranch(ctx context.Context, ready *Ready) (string, error) {
 		return "", err
 	}
 	ready.Remotes = remotes
-	if err := FetchStudy(ctx, h.Home, remotes); err != nil {
+	if err := FetchStudy(ctx, h.Home, remotes, h.study()); err != nil {
 		return "", err
 	}
 	commit, err := gitOutput(ctx, h.Checkout, "rev-parse", "HEAD")
@@ -210,7 +210,7 @@ func (h *Host) studyBranch(ctx context.Context, ready *Ready) (string, error) {
 		return "", err
 	}
 	if _, err := gitOutput(ctx, h.Home.studyClone(), "merge-base", "--is-ancestor", strings.TrimSpace(commit), studyRef); err != nil {
-		return "", fmt.Errorf("this checkout's commit is not on the study branch %s. Push it there, or pull that branch", studyBranch)
+		return "", fmt.Errorf("this checkout's commit is not on the study branch %s. Push it there, or pull that branch", h.study().Branch)
 	}
 	return "can be fetched, and has this commit", nil
 }
@@ -220,8 +220,8 @@ func (h *Host) resultsBranch(ctx context.Context, _ *Ready) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := tryPush(ctx, h.Home.path("push-check"), remotes.Results); err != nil {
-		return "", fmt.Errorf("this computer's Git login cannot push to %s without asking: %w", resultsBranch, err)
+	if err := tryPush(ctx, h.Home.path("push-check"), remotes.Results, h.study().Results); err != nil {
+		return "", fmt.Errorf("this computer's Git login cannot push to %s without asking: %w", h.study().Results, err)
 	}
 	return "this computer's Git login can push to it", nil
 }
@@ -231,7 +231,7 @@ func (h *Host) pullRequest(ctx context.Context, ready *Ready) (string, error) {
 	if run, _, err := readState(h.Home.stateFile()); err == nil && run.Frozen != nil && !ready.fresh {
 		return "the frozen protocol has been accepted already", nil
 	}
-	if _, err := announcements(ctx, ready.Remotes.API); err != nil {
+	if _, err := announcements(ctx, ready.Remotes.API, h.study()); err != nil {
 		return "", err
 	}
 	return "the final one is open, and its comments can be read", nil
@@ -264,14 +264,14 @@ func (h *Host) startable(ready *Ready, draft Protocol) error {
 	if (ready.fresh || !going) && !h.Now().Before(draft.Clock.LastStart) {
 		return fmt.Errorf("clock.last_start in the draft, %s, has passed. This is for the study's maintainers, not for you", draft.Clock.LastStart.Format(time.RFC3339))
 	}
-	if ready.Permission.Model == "" {
+	if !ready.Permission.given() {
 		return nil
 	}
-	return ready.Permission.covers(draft.Budget)
+	return errors.Join(ready.Permission.permits(draft), ready.Permission.covers(draft.Budget))
 }
 
 func (h *Host) draft(ctx context.Context, ready *Ready) (string, error) {
-	data, err := os.ReadFile(filepath.Join(h.Checkout, filepath.FromSlash(draftPath)))
+	data, err := os.ReadFile(filepath.Join(h.Checkout, filepath.FromSlash(h.study().Draft)))
 	if err != nil {
 		return "", err
 	}
