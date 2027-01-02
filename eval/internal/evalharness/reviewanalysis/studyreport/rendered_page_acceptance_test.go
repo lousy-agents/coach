@@ -88,6 +88,22 @@ var _ = Describe("what a reader sees on the report page", func() {
 	}
 	text := func() string { return tags.ReplaceAllString(html(), "|") }
 
+	It("(R60) says beside the first picture how many planted problems the author had fixed before any review", func() {
+		blind := &analysis.Languages["go"].Arms["all"][0]
+		blind.Inside, blind.Outside = reviewanalysis.Rate{Count: 18, Of: 18}, reviewanalysis.Rate{Count: 17, Of: 18}
+		blind.StillThere = reviewanalysis.Rate{Count: 1, Of: 2}
+
+		Expect(text()).To(ContainSubstring("In Go, 34 of 36 planted problems were fixed before any review started. They count as missed by every review here, so this picture says little about which review finds more."))
+	})
+
+	It("(R60) leaves that sentence out when every planted problem was still there", func() {
+		blind := &analysis.Languages["go"].Arms["all"][0]
+		blind.Inside, blind.Outside = reviewanalysis.Rate{Count: 3, Of: 18}, reviewanalysis.Rate{Count: 2, Of: 18}
+		blind.StillThere = reviewanalysis.Rate{Count: 5, Of: 36}
+
+		Expect(text()).NotTo(ContainSubstring("fixed before any review"))
+	})
+
 	It("(R32) shows each claim with both values, its range and the right verdict", func() {
 		shown := text()
 
