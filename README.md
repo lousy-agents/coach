@@ -39,7 +39,7 @@ Use the full name. The npm package named only `coach` is an unrelated project.
 With [mise](https://mise.jdx.dev/), name a tag from the [releases page](https://github.com/lousy-agents/coach/releases). This changes your global mise config:
 
 ```sh
-mise use -g github:lousy-agents/coach@v0.18.0
+mise use -g github:lousy-agents/coach@v0.19.0
 ```
 
 With Go 1.26.7 or later:
