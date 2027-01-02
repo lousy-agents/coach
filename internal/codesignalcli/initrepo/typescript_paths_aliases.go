@@ -2,7 +2,9 @@ package initrepo
 
 import (
 	"io/fs"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/sourcescope"
@@ -11,21 +13,21 @@ import (
 // builtThroughPaths is the packages that some tsconfig paths entry names by a target that is not committed source.
 func (r declarations) builtThroughPaths(snapshot fs.FS, packages map[string]manifest) map[string]bool {
 	built := map[string]bool{}
-	for file, content := range r.tsconfigs {
-		baseURL, aliases := sourcescope.PathAliases(content)
-		for _, target := range pathTargets(path.Join(path.Dir(file), baseURL), aliases) {
-			for _, dir := range builtBy(snapshot, target, packages) {
-				built[dir] = true
-			}
+	for _, target := range r.pathTargets() {
+		for _, dir := range builtBy(snapshot, target, packages) {
+			built[dir] = true
 		}
 	}
 	return built
 }
 
-func pathTargets(base string, aliases map[string][]string) []string {
+// pathTargets is every paths target of every tsconfig file, from the root of the repository.
+func (r declarations) pathTargets() []string {
 	var joined []string
-	for _, targets := range aliases {
-		for _, target := range targets {
+	for file, content := range r.tsconfigs {
+		baseURL, aliases := sourcescope.PathAliases(content)
+		base := path.Join(path.Dir(file), baseURL)
+		for _, target := range slices.Concat(slices.Collect(maps.Values(aliases))...) {
 			joined = append(joined, path.Join(base, target))
 		}
 	}
