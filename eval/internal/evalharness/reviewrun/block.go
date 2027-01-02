@@ -1,6 +1,7 @@
 package reviewrun
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -97,9 +98,10 @@ func newRecord(settings Settings, block Block, name, taskSHA string) reviewrecor
 	return record
 }
 
+// sourceOf is never empty, because the schema refuses a record without a source.
 func sourceOf(task reviewtasks.Task) string {
 	if task.Upstream != nil {
 		return task.Upstream.Repository
 	}
-	return strings.Trim(fmt.Sprint(task.InspiredBy), "[]")
+	return cmp.Or(strings.Trim(fmt.Sprint(task.InspiredBy), "[]"), "none stated")
 }
