@@ -32,7 +32,7 @@ func Label(ctx context.Context, settings Settings, sandbox Sandbox, prompt strin
 	if err != nil {
 		return fault(exitHarness, err)
 	}
-	run := startAgent(ctx, settings, box, withoutTools(commandLine(settings, Plain, "")), prompt, limits)
+	run := startAgent(ctx, settings.inUTC(), box, withoutTools(commandLine(settings, Plain, "")), prompt, limits)
 	answer.Tokens = run.stream.tokens()
 	if err := errors.Join(run.cause, box.Close()); err != nil {
 		if run.cause == nil {
