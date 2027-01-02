@@ -1,6 +1,7 @@
 package noshow_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"runtime"
@@ -188,12 +189,13 @@ var _ = Describe("The memory and time frontmatter costs (review round 1, H1, M3,
 	DescribeTable("looks at its context at least every longestCheckGap while parsing one 4 MiB agent file (M7)",
 		func(frontmatter string) {
 			tree := instructionTree(frontmatter)
-			ctx := newGapContext()
 
-			_, err := noshow.Run(ctx, noshow.Input{FS: tree, Limits: noshow.Limits{MaxFileBytes: 4 << 20}})
+			gap := longestGap(func(ctx context.Context) {
+				_, err := noshow.Run(ctx, noshow.Input{FS: tree, Limits: noshow.Limits{MaxFileBytes: 4 << 20}})
+				Expect(err).NotTo(HaveOccurred())
+			})
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(ctx.longestUntilNow()).To(BeNumerically("<", longestCheckGap))
+			Expect(gap).To(BeNumerically("<", longestCheckGap))
 		},
 		Entry("a flow list of short items", "---\napplyTo: ["+strings.Repeat("a,", 1<<21-16)+"a]\n---\n"),
 		Entry("a block list of short items", "---\napplyTo:\n"+strings.Repeat("- a\n", 1<<20-8)+"---\n"),

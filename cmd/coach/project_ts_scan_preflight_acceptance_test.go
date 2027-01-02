@@ -441,17 +441,17 @@ func alsoFailingGapCodes(lines []string) []string {
 
 // undeclaredWordingLines is the undeclared-project wording as a scan's stderr prints it, one line at a time.
 var undeclaredWordingLines = []string{
-	"Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:",
-	"  mise use -g npm:typescript@7.0.2",
-	"Then rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html",
+	"Coach analyses with TypeScript 7.0.2 or 7.1.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:",
+	"  mise use -g npm:typescript@7.1.2",
+	"Then rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.1.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html",
 }
 
 // undeclaredWordingLinesMiseInstalled is that wording for a user whose mise is installed: the install sentence and the
 // first "Then rerun this scan." give way to the scan to rerun, as a --project-config project.json scan prints it.
 var undeclaredWordingLinesMiseInstalled = []string{
-	"Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:",
-	"  mise use -g npm:typescript@7.0.2",
-	"That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript.",
+	"Coach analyses with TypeScript 7.0.2 or 7.1.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:",
+	"  mise use -g npm:typescript@7.1.2",
+	"That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.1.2; undo with mise unuse -g npm:typescript.",
 	"Then rerun: coach codesignal --baseline --project-config project.json --project-language typescript",
 }
 
@@ -463,12 +463,12 @@ func forUserWithMise(wording, rerun string) string {
 
 // absentWordingLines is the wording for a project with no package.json, as a scan's stderr prints it, one line at a time.
 var absentWordingLines = []string{
-	"Coach analyses with TypeScript 7.0.2; this project has no package.json. To scan it without changing package.json, the lockfile or node_modules, run this command:",
-	"  mise use -g npm:typescript@7.0.2",
-	"Then rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html",
+	"Coach analyses with TypeScript 7.0.2 or 7.1.2; this project has no package.json. To scan it without changing package.json, the lockfile or node_modules, run this command:",
+	"  mise use -g npm:typescript@7.1.2",
+	"Then rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.1.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html",
 }
 
-const miseRouteSteps = "\n1) Install and activate mise: https://mise.jdx.dev/getting-started.html\n2) Pin TypeScript 7.0.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript. Run:\n   mise use -g npm:typescript@7.0.2\n3) Rerun in this directory: "
+const miseRouteSteps = "\n1) Install and activate mise: https://mise.jdx.dev/getting-started.html\n2) Pin TypeScript 7.1.2 in your global mise config. That changes tsc for every directory without its own mise pin, including this one. Coach changes no files in this project. Undo with mise unuse -g npm:typescript. Run:\n   mise use -g npm:typescript@7.1.2\n3) Rerun in this directory: "
 
 // noMiseRouteTail is how the numbered route ends for a scan run with --project-config project.json --project-language typescript
 const noMiseRouteTail = "and mise is not installed." + miseRouteSteps + "coach codesignal --baseline --project-config project.json --project-language typescript"

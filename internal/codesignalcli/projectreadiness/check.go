@@ -70,7 +70,9 @@ type Check struct {
 	// becomes. It is empty whenever a remedy names what to do.
 	PolicyCause PolicyCause `json:"-"`
 
-	DeclaredVersion   string          `json:"-"`
+	DeclaredVersion string `json:"-"`
+	// DeclaredRanges is what every selected root declares; DeclaredVersion is the one of them a message names.
+	DeclaredRanges    []string        `json:"-"`
 	DeclarationOrigin string          `json:"-"`
 	OriginFindings    []OriginFinding `json:"-"`
 

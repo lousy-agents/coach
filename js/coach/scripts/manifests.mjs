@@ -24,10 +24,26 @@ export function mainManifest(version) {
 	return {
 		name: mainPackage,
 		version,
-		description: "Reports structural risk in Go and TypeScript code before a person reads the diff",
+		description:
+			"Reports structural risk in Go and TypeScript code before a person reads the diff: complex functions, hidden input changes, and broken layer rules",
+		keywords: [
+			"cli",
+			"code-review",
+			"static-analysis",
+			"code-quality",
+			"complexity",
+			"architecture",
+			"go",
+			"golang",
+			"typescript",
+			"coding-agent",
+			"claude-code",
+			"codex",
+			"github-copilot",
+		],
 		...shared,
 		bin: { coach: "bin/coach.js" },
-		engines: { node: ">=20" },
+		engines: { node: ">=24" },
 		optionalDependencies: Object.fromEntries(platforms.map((platform) => [platformPackage(platform), version])),
 	};
 }
@@ -36,7 +52,7 @@ export function platformManifest(platform, version) {
 	return {
 		name: platformPackage(platform),
 		version,
-		description: `The ${platform.os} ${platform.cpu} binary for ${mainPackage}`,
+		description: `The ${platform.os} ${platform.cpu} binary for ${mainPackage}, which is the package to install`,
 		...shared,
 		os: [platform.os],
 		cpu: [platform.cpu],

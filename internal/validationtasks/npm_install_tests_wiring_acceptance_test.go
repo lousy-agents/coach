@@ -139,7 +139,7 @@ var _ = Describe("npm install tests in CI", func() {
 		Expect(json.Unmarshal([]byte(readRepoText(installTestTools)), &tools)).To(Succeed())
 		limits := versionLimitsFor(installTestTools)
 
-		Expect(limits).To(Equal(map[string]string{"npm10": "<11", "npm11": "<12", "npm12": "<13", "yarn1": "<2", "yarn4": "<5"}))
+		Expect(limits).To(Equal(map[string]string{"npm11": "<12", "npm12": "<13", "yarn1": "<2", "yarn4": "<5"}))
 		for name := range limits {
 			Expect(tools.Dependencies).To(HaveKey(name))
 		}

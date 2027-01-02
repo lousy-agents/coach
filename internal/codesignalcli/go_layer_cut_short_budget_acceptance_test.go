@@ -33,7 +33,7 @@ var _ = Describe("a Go layer cut short by the project-analysis budget names its 
 			Expect(countCutShortCode(diagnostics, budget.cause)).To(Equal(1), "the cut-short cause is reported once: %+v", diagnostics)
 		},
 		Entry("the input-byte budget", cutShortBudget{
-			setBudget: func() { goProjectBudgets.MaxInputBytes = 1 },
+			setBudget: func() { goProjectBudgets.MaxManifestBytes = 1 },
 			cause:     "project_root_incomplete",
 		}),
 		Entry("the wall-time deadline", cutShortBudget{

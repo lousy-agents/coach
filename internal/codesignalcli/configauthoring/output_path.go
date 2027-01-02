@@ -16,6 +16,17 @@ func ValidateAuthoringOutputPath(repositoryRootDir, outputPath string) (clean st
 	return validateOutputPath(repositoryRootDir, outputPath)
 }
 
+// ValidateOutputShape is ValidateAuthoringOutputPath without the check that the parent directories exist.
+func ValidateOutputShape(outputPath string) (clean string, err error) {
+	return validateSuggestOutputPathShape(outputPath)
+}
+
+// CreateOnly writes content to a new file at clean, a path ValidateAuthoringOutputPath returned. exists reports an
+// entry already there, which is left as it is.
+func CreateOnly(repositoryRootDir, clean string, content []byte) (exists bool, err error) {
+	return writeSuggestOutput(repositoryRootDir, clean, content)
+}
+
 // prepareSuggestOutputPath validates --output shape/parent confinement before
 // discovery. clean is the repository-relative form used later for the
 // create-only write; on a shape rejection clean is "" so the envelope path

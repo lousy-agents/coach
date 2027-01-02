@@ -13,11 +13,11 @@ import (
 // same in the readiness output and in the scan's stderr. No message suggests npm install. The exact sentences are pinned
 // once the wording is confirmed; these rows pin its structure.
 var _ = Describe("A project declaring an unsupported TypeScript version is told the mise pin of the supported compiler", Label("ts-project-backend"), func() {
-	const miseCommand = "mise use -g npm:typescript@7.0.2"
+	const miseCommand = "mise use -g npm:typescript@7.1.2"
 	const miseLink = "https://mise.jdx.dev/getting-started.html"
-	const supportedSentence = "Coach analyses with TypeScript 7.0.2."
-	const a0Declared = "Coach analyses with TypeScript 7.0.2. This project declares ^5.0.0 (installed 5.9.3). To scan it without changing the project, make 7.0.2 available through mise, with this command:\n  mise use -g npm:typescript@7.0.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
-	const a0Undeclared = "Coach analyses with TypeScript 7.0.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.0.2\nThen rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.0.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
+	const supportedSentence = "Coach analyses with TypeScript 7.0.2 or 7.1.2."
+	const a0Declared = "Coach analyses with TypeScript 7.0.2 or 7.1.2. This project declares ^5.0.0 (installed 5.9.3). To scan it without changing the project, make 7.1.2 available through mise, with this command:\n  mise use -g npm:typescript@7.1.2\nThat is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.1.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
+	const a0Undeclared = "Coach analyses with TypeScript 7.0.2 or 7.1.2; this project's package.json does not declare typescript. To scan it without changing package.json, the lockfile or node_modules, run this command:\n  mise use -g npm:typescript@7.1.2\nThen rerun this scan. That is a global mise pin: a bare tsc in any directory without its own mise pin, including this project, becomes 7.1.2; undo with mise unuse -g npm:typescript. If mise is not installed, install and activate it first: https://mise.jdx.dev/getting-started.html"
 	npmInstall := regexp.MustCompile(`(?i)npm install`)
 
 	unsupportedRepo := func() string {
@@ -30,7 +30,7 @@ var _ = Describe("A project declaring an unsupported TypeScript version is told 
 		return repo
 	}
 
-	It("the readiness text names the mise pin of TypeScript 7.0.2, with its link, and never npm install", func() {
+	It("the readiness text names the mise pin of TypeScript 7.1.2, with its link, and never npm install", func() {
 		repo := unsupportedRepo()
 
 		_, text := checkProjectBothFormats(repo, pathWithStubNode("v24.9.9"))

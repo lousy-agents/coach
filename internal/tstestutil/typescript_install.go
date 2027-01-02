@@ -24,6 +24,9 @@ var (
 // On success it prepends mise's Node 24 bin to PATH when the host node is
 // not major 24 or 26. Callers must be Ginkgo specs (it uses GinkgoT().Setenv).
 func EnsureTypeScriptCompilerAvailable() (skipReason string) {
+	if requested := os.Getenv(CompilerVersionEnv); requested != "" {
+		Expect(TypeScriptVersion()).To(Equal(requested), "%s names a version that is not installed", CompilerVersionEnv)
+	}
 	realCompilerOnce.Do(func() {
 		if _, err := exec.LookPath("node"); err != nil {
 			realCompilerSkip = fmt.Sprintf("node not found on PATH; skipping specs requiring the real installed TypeScript compiler (%s)", err)
@@ -41,6 +44,7 @@ func EnsureTypeScriptCompilerAvailable() (skipReason string) {
 		}
 	})
 	if realCompilerSkip != "" {
+		Expect(os.Getenv(CompilerVersionEnv)).To(BeEmpty(), "a TypeScript version was asked for, so a skip is a failure: %s", realCompilerSkip)
 		return realCompilerSkip
 	}
 	prependAllowedAnalysisNodeToPath()
@@ -62,6 +66,13 @@ func InstallTypeScriptCompiler(repo string, includeNativePackage bool) (packageD
 		copyFileTree(nativeTypescriptDir(), nativeDest)
 	}
 	return packageDir
+}
+
+// InstallTypeScriptCompilerVersion is InstallTypeScriptCompiler for one named version, whatever version the other specs run on.
+func InstallTypeScriptCompilerVersion(repo, version string) {
+	modules := compilerModules(version)
+	copyFileTree(filepath.Join(modules, "typescript"), filepath.Join(repo, "node_modules", "typescript"))
+	copyFileTree(nativeTypescriptDirIn(modules), nativeTypescriptDirIn(filepath.Join(repo, "node_modules")))
 }
 
 func copyFileTree(src, dst string) {

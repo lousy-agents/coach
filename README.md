@@ -1,6 +1,6 @@
 # coach
 
-Coach reports structural risk in Go and TypeScript code before a person reads the diff. You, or your coding agent, run it on your own machine. It calls no model, contacts no GitHub, writes nothing to your repository, and sends no telemetry. The same input gives the same report.
+Coach reports structural risk in Go and TypeScript code before a person reads the diff. You, or your coding agent, run it on your own machine. It calls no model, contacts no GitHub, writes nothing to your repository during a scan, and sends no telemetry. The same input gives the same report.
 
 This repository also has [`noshow`](#noshow-find-the-agent-instructions-that-never-load), a Go library that finds the `CLAUDE.md`, `AGENTS.md`, and Copilot instructions that your coding agent never loads.
 
@@ -12,24 +12,43 @@ Coach is for Go and TypeScript developers, and for the coding agents that work f
 
 Coach needs `git` 2.43 or later on your `PATH`.
 
-1. Install [mise](https://mise.jdx.dev/) if you do not have it. `curl https://mise.run | sh` puts it in `~/.local/bin`.
-2. Install Coach. Replace `<version>` with a release tag from the [releases page](https://github.com/lousy-agents/coach/releases), such as `v0.15.0`:
+```sh
+npm install -g @lousy-agents/coach
+```
 
-	```sh
-	mise use -g github:lousy-agents/coach@<version>
-	```
+This way of installing needs Node 24 or later, and `coach` needs Node each time it runs. A [TypeScript project scan](#typescript-projects) needs Node 24 or 26. Check the install with `coach --version`.
 
-	This command changes your global mise config. Give the version. Without it, mise installs the newest release it allows, which can be older than the newest release while mise's `minimum_release_age` holds a new one back.
+To give everyone on a project the same version, add Coach to its dev dependencies and commit the lockfile. Then run it as `npx @lousy-agents/coach`, or as `coach` in a `package.json` script:
 
-3. Put mise on your shell's `PATH`. For bash:
+```sh
+npm install -D @lousy-agents/coach
+```
 
-	```sh
-	echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc && eval "$(~/.local/bin/mise activate bash)"
-	```
+To try Coach without installing it, run this from the root of a Git repository:
 
-4. Check the install with `coach --version`. It prints the release tag.
+```sh
+npx @lousy-agents/coach codesignal --baseline --top 10
+```
 
-[Install](./docs/cli-codesignal.md#install) in the CLI contract covers other shells, release archives, signed archives, and building from source.
+Use the full name. The npm package named only `coach` is an unrelated project.
+
+### Install without Node
+
+With [mise](https://mise.jdx.dev/), name a tag from the [releases page](https://github.com/lousy-agents/coach/releases). This changes your global mise config:
+
+```sh
+mise use -g github:lousy-agents/coach@v0.18.0
+```
+
+With Go 1.26.7 or later:
+
+```sh
+go install github.com/lousy-agents/coach/cmd/coach@latest
+```
+
+You can also download a [signed archive](./docs/cli-codesignal.md#signed-archive-without-mise).
+
+[Install](./docs/cli-codesignal.md#install) in the CLI contract covers `PATH` for mise and Go, company npm mirrors, and what to do when an install fails.
 
 ## First run
 
@@ -38,6 +57,8 @@ From the root of a Git repository, run:
 ```sh
 coach codesignal --baseline --top 10
 ```
+
+If you run Coach through npx or as a dev dependency, write `npx @lousy-agents/coach` in place of `coach`, here and in the commands below.
 
 A coding agent that runs a scan adds `--no-interactive --format json --fail-on-incomplete-coverage`, and reads the JSON fields that [For coding agents](./docs/cli-codesignal.md#for-coding-agents) lists.
 
@@ -59,6 +80,22 @@ The default scope also leaves out vendored files: a Go file under a `vendor/` di
 Coach still analyzes a TypeScript file that no tsconfig selects, and labels it `source_scope: unknown`. Only a file that a tsconfig selects is `production`. To analyze every tracked Go and TypeScript file, add `--scope all`.
 
 ## Check your layers
+
+For a Go repository, Coach can propose a policy from the imports your committed code has today. A *policy* is a file that lists your *layers* and the imports between them that are not allowed. A *layer* is a named group of directories. Getting a proposal needs no terminal and writes nothing:
+
+```text
+coach codesignal --init
+```
+
+The proposal does not know your intent, so a person reads it and decides. Where your imports already run one way, the proposed rules are often imports that the Go compiler already rejects; the report says how many are rejected in every build of your code. To adopt the proposal:
+
+```text
+coach codesignal --init --output .lousy-agents/coach.json
+git add .lousy-agents/coach.json && git commit -m "Add Coach policy"
+coach codesignal --baseline
+```
+
+Coach never proposes a *required layer*, the layer every route handler must call through to reach the database (the `required_layer` key). TypeScript policies are not proposed yet.
 
 A policy at `.lousy-agents/coach.json` declares your layers and the rules between them. This policy is for a Go service whose HTTP handlers must reach the database through `internal/usecases`:
 
@@ -90,7 +127,7 @@ The report can also print notes that do not make coverage incomplete:
 
 To add a policy:
 
-1. Write `.lousy-agents/coach.json` by hand. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal.
+1. For Go, start from `coach codesignal --init`, or write `.lousy-agents/coach.json` by hand. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal.
 2. Commit the file. Until you commit it, a scan reads it from disk and warns that it is not committed.
 3. Run `coach codesignal --baseline`.
 
@@ -98,9 +135,9 @@ To add a policy:
 
 ## TypeScript projects
 
-A TypeScript project scan needs TypeScript 7.0.2 exactly, and Node 24 or 26. To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
+A TypeScript project scan needs TypeScript 7.0.2 or TypeScript 7.1.2, exactly, and Node 24 or 26. To see what your machine and project are missing, run `coach codesignal --baseline --check-project --project-language typescript`.
 
-The check reports the Node version it found and the compiler check, and it changes nothing in your repository. When it cannot resolve TypeScript 7.0.2, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.0.2`.
+The check reports the Node version it found and the compiler check, and it changes nothing in your repository. When it cannot resolve either version, it names the gap, for example `compiler: fail (typescript_compiler_missing) expected_version=7.1.2`. The two versions read a few settings differently. See [What differs between 7.0.2 and 7.1.2](./docs/cli-codesignal.md#what-differs-between-typescript-702-and-712).
 
 If the TypeScript project is in a subdirectory such as `web/`, run the check with a policy that sets `"language": "typescript"` and `"roots": ["web"]`. Without a policy, the check reports `policy: fail (policy_missing)` and leaves `project_shape` as `not_checked`.
 
@@ -132,7 +169,7 @@ A hook script runs the review each time your coding agent finishes a turn. When 
 
 The hook needs Coach v0.15.0 or later, the first release whose script checks TypeScript as described below. Releases before v0.14.0 have no `### The check` section, so the extraction command below writes an empty script.
 
-1. Save the script as `scripts/coach-self-review.sh`. Copy the `sh` block under [The check](./docs/cli-codesignal.md#the-check), or extract it from the CLI contract of your release. Replace `<version>` with the tag you passed to `mise use`:
+1. Save the script as `scripts/coach-self-review.sh`. Copy the `sh` block under [The check](./docs/cli-codesignal.md#the-check), or extract it from the CLI contract of your release. Replace `<version>` with the tag of your release: `v` and the version that `coach --version` prints, such as `v0.18.0`:
 
 	```sh
 	mkdir -p scripts && curl -fsSL https://raw.githubusercontent.com/lousy-agents/coach/<version>/docs/cli-codesignal.md | awk '/^### The check$/{f=1} f&&/^```sh$/{p=1;next} p&&/^```$/{exit} p' > scripts/coach-self-review.sh && head -n 1 scripts/coach-self-review.sh | grep -qx '#!/bin/sh' || echo 'coach self-review: extraction failed; check <version>' >&2
@@ -144,7 +181,12 @@ The hook needs Coach v0.15.0 or later, the first release whose script checks Typ
 
 2. Commit the script and your policy. While the policy on disk differs from the committed policy, the hook reports the review as not clean.
 3. Add the hook for your agent. The table names the file, and the snippets below give its content.
-4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`. With mise, start the hook command with `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`. Without mise, name each directory instead, for example `export PATH=\"/opt/coach/bin:/usr/local/go/bin:$PATH\";`. To find a directory, run `dirname "$(command -v coach)"`. A directory written this way is specific to one machine, so tell your team to change it. The quotes are escaped because the command sits inside a JSON string. Do not paste the value of your own `$PATH` into the file, because the file is committed.
+4. Make sure the hook's shell finds `coach`. That shell reads no startup file such as `~/.bashrc`, so start the hook command with an `export PATH=` line that fits your install. The quotes are escaped because the command sits inside a JSON string.
+	- With mise: `export PATH=\"$HOME/.local/share/mise/shims:$PATH\";`.
+	- With Coach as a dev dependency, name the project's `node_modules/.bin`, last, so that no dependency can replace `git`. For Claude Code: `export PATH=\"$PATH:${CLAUDE_PROJECT_DIR}/node_modules/.bin\";`. For Codex: `export PATH=\"$PATH:$(git rev-parse --show-toplevel)/node_modules/.bin\";`. For Copilot: `export PATH=\"$PATH:$PWD/node_modules/.bin\";`.
+	- Otherwise, name each directory, for example `export PATH=\"/opt/coach/bin:/usr/local/go/bin:$PATH\";`. To find the one for Coach, run `dirname "$(command -v coach)"`. If it prints `.`, `coach` is not on your `PATH`, so do not use that value.
+
+	After any npm install, the hook's shell also has to find `node`. If it does not, add the directory that `dirname "$(command -v node)"` prints. A directory written this way is specific to one machine, so tell your team to change it. Do not paste the value of your own `$PATH` into the file, because the file is committed.
 5. For a Go policy that sets `required_layer`, make sure the hook's shell also finds `go`. When mise installs `go`, the shims directory covers it. Otherwise, add the directory that holds `go` to the same `export PATH=` line.
 6. Test the hook. [Test the hook by hand](./docs/cli-codesignal.md#test-the-hook-by-hand) shows a clean run and a run that blocks.
 
@@ -222,7 +264,7 @@ The Copilot cloud agent runs on GitHub's infrastructure. It reads this file from
 The script runs `coach codesignal --worktree --no-interactive --fail-on-incomplete-coverage --format json`. It calls the review clean when all of these conditions hold:
 
 - Coach ran and exited `0`. Exit `1`, `2`, or `127` means the review did not run.
-- Coach read every in-scope file. Exit `3` means part of the project or the working tree went unread. Express and Fastify route handlers that the layer-bypass search could not enter are the exception. This release reports them but does not fail on them.
+- Coach read every in-scope file. Exit `3` means part of the project or the working tree went unread. Express and Fastify route handlers that the layer-bypass search could not enter are the exception. Coach reports them but does not fail on them, so it exits `0` and marks the report with `project_provenance.head.coverage.bypass_strict_exempt`. The hook script in releases after v0.18.0 reads that mark and calls the review not clean.
 - The project policy on disk is the committed policy, so `scope.policy.matches_head` is not `false`. An agent therefore cannot loosen `.lousy-agents/coach.json` and have its work reviewed against the loosened policy. With no policy, this condition always holds.
 - Coach analyzed at least one changed file, or every changed TypeScript file it left out is a test file (`test_only`) or, from v0.16.0, a file under `node_modules` (`vendored`). Otherwise, the hook says that no changed TypeScript file was analyzed, names the reason, and points to `coach codesignal --worktree --scope all`.
 

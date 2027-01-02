@@ -25,12 +25,15 @@ const viteAppLayerPolicy = `{"schema_version":"1","language":"typescript","roots
 
 const viteLayersPolicy = `{"schema_version":"1","language":"typescript","roots":["."],"layers":[{"name":"domain","prefixes":["src/domain"]},{"name":"ui","prefixes":["src/ui"]}],"forbidden_imports":[{"from":"domain","to":"ui"}]}` + "\n"
 
+// scaffoldTypescriptVersion is the supported compiler the scaffolds' ~7.0.2 admits, whichever version the other specs run on.
+const scaffoldTypescriptVersion = "7.0.2"
+
 // scaffoldRepo commits the scaffold, its policy, and the extra files, then installs the repository's own TypeScript compiler
-// beside them, as the other real-compiler specs do. The scaffold's own package.json and tsconfig files are committed as
+// beside them. The scaffold's own package.json and tsconfig files are committed as
 // generated.
 func scaffoldRepo(template, policy string, extra map[string]string) string {
 	repo := uninstalledScaffoldRepo(template, policy, extra)
-	installRealTypescriptCompiler(repo, true)
+	tstestutil.InstallTypeScriptCompilerVersion(repo, scaffoldTypescriptVersion)
 	return repo
 }
 
@@ -69,14 +72,14 @@ func scaffoldEntries() []TableEntry {
 	return entries
 }
 
-// requireSupportedTypeScript skips when the repository has no compiler, and fails when the compiler it has is outside the
-// range the scaffold declares.
+// requireSupportedTypeScript skips when the repository has no compiler, and fails when the version the scaffold specs
+// install is outside the range the scaffold declares.
 func requireSupportedTypeScript(scaffold viteScaffold) {
 	skipWithoutRealTypeScriptCompiler()
 	_, manifest := readScaffoldManifest(scaffold.template)
-	ExpectWithOffset(1, satisfiesTilde(tstestutil.TypeScriptVersion(), manifest.TypeScriptRange)).To(BeTrue(),
-		"the repository's pinned TypeScript %s is outside the %s this scaffold declares: refresh the scaffold, or the pin",
-		tstestutil.TypeScriptVersion(), manifest.TypeScriptRange)
+	ExpectWithOffset(1, satisfiesTilde(scaffoldTypescriptVersion, manifest.TypeScriptRange)).To(BeTrue(),
+		"TypeScript %s is outside the %s this scaffold declares: refresh the scaffold, or the pin",
+		scaffoldTypescriptVersion, manifest.TypeScriptRange)
 }
 
 func expectDeclaredSources(scaffold viteScaffold) {

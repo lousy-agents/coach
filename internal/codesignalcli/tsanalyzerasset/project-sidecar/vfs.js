@@ -2,12 +2,12 @@ import { isRecord, mirrorInSnapshotPackages } from "./vfs-package-mirror.js";
 import { fromVirtualPath, toVirtualPath } from "./vfs-paths.js";
 export { isRecord };
 export { fromVirtualPath, toVirtualPath, VIRTUAL_ROOT } from "./vfs-paths.js";
-export function buildProjectSnapshot(files, createVirtualFileSystem, listingPaths = [], readStandardLibrary = () => null) {
+export function buildProjectSnapshot(files, confineFileSystem, listingPaths = [], readStandardLibrary = () => null) {
     const inventory = indexSnapshotFiles(files);
     const packages = mirrorInSnapshotPackages(files, inventory.contentByPath);
     const record = { ...listingStubs(listingPaths), ...inventory.record, ...packages.mirrorRecord };
     return {
-        fs: confinedFileSystem(record, createVirtualFileSystem, readStandardLibrary),
+        fs: confineFileSystem(record, readStandardLibrary),
         nonMirrorVirtualPaths: inventory.nonMirrorVirtualPaths,
         packagesByName: packages.packagesByName,
         ...pathCanonicalizers(inventory.originalByLower, packages.mirrorToOriginal, packages.mirrorByLower),
@@ -48,6 +48,9 @@ function indexSnapshotFiles(files) {
 // declaration file, by readStandardLibrary: the compiler asks the host for
 // them, and a checker refused them types Array, Promise and Function as
 // nothing.
+export function confinedBy(createVirtualFileSystem) {
+    return (record, readStandardLibrary) => confinedFileSystem(record, createVirtualFileSystem, readStandardLibrary);
+}
 function confinedFileSystem(record, createVirtualFileSystem, readStandardLibrary) {
     const base = createVirtualFileSystem(record);
     return {

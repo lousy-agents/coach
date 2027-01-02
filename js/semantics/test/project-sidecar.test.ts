@@ -17,9 +17,12 @@ import { createVirtualFileSystem } from "typescript/unstable/fs";
 
 import { analyzeProject } from "../dist/project-sidecar/analyze.js";
 import { cycleDiagnostics } from "../dist/project-sidecar/reference-cycles.js";
-import { buildProjectSnapshot, toVirtualPath } from "../dist/project-sidecar/vfs.js";
+import { buildProjectSnapshot, confinedBy, toVirtualPath } from "../dist/project-sidecar/vfs.js";
+import { unstableApiSession } from "../dist/project-sidecar/compiler-session.js";
 
 import {
+  API_EXPORT_PREFIX,
+  DEFAULT_COMPILER_MODULE,
   DEFAULT_NATIVE_PACKAGE,
   edgesTo,
   file,
@@ -31,9 +34,9 @@ import {
 } from "./__tests__/project-sidecar-harness.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
-const REAL_TS_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", "typescript");
+const REAL_TS_PACKAGE_DIR = DEFAULT_COMPILER_MODULE;
 const NATIVE_PACKAGE_NAME = `@typescript/typescript-${process.platform}-${process.arch}`;
-const REAL_NATIVE_PACKAGE_DIR = join(PACKAGE_ROOT, "node_modules", ...NATIVE_PACKAGE_NAME.split("/"));
+const REAL_NATIVE_PACKAGE_DIR = DEFAULT_NATIVE_PACKAGE;
 
 function setupAlternateCompiler(opts: {
   includeNativePackage: boolean;
@@ -191,12 +194,12 @@ describe("analyzeProject compiler constructor", () => {
     analyzeProject({
       files: aliasImportSnapshot(),
       compiler: {
-        api: FakeApi as unknown as typeof import("typescript/unstable/sync").API,
+        startSession: unstableApiSession(FakeApi as unknown as typeof import("typescript/unstable/sync").API),
         symbolFlags: {} as typeof import("typescript/unstable/sync").SymbolFlags,
         typeFlags: {} as typeof import("typescript/unstable/sync").TypeFlags,
         signatureKind: {} as typeof import("typescript/unstable/sync").SignatureKind,
         ast: {} as typeof import("typescript/unstable/ast"),
-        createVirtualFileSystem,
+        confineFileSystem: confinedBy(createVirtualFileSystem),
       },
       tsserverPath,
     });
@@ -208,7 +211,7 @@ describe("analyzeProject compiler constructor", () => {
 
 describe("getAccessibleEntries", () => {
   test("a host path outside the snapshot returns an empty listing, not undefined or host entries", () => {
-    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), createVirtualFileSystem);
+    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), confinedBy(createVirtualFileSystem));
     const hostDir = mkdtempSync(join(tmpdir(), "coach-vfs-host-entries-"));
     try {
       mkdirSync(join(hostDir, "host-only-dir"));
@@ -226,7 +229,7 @@ describe("getAccessibleEntries", () => {
   });
 
   test("a snapshot directory still lists snapshot children", () => {
-    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), createVirtualFileSystem);
+    const snapshot = buildProjectSnapshot(aliasImportSnapshot(), confinedBy(createVirtualFileSystem));
     const listed = snapshot.fs.getAccessibleEntries?.(toVirtualPath("src"));
     assert.notEqual(listed, undefined);
     assert.ok((listed?.files ?? []).includes("a.ts"), JSON.stringify(listed));
@@ -340,7 +343,7 @@ describe("--compiler-module", () => {
   });
 
   test("a resolved compiler missing a required unstable API degrades to a structured error, not a crash", async () => {
-    const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true, removeExportSubpath: "./unstable/fs" });
+    const { root, packageDir } = setupAlternateCompiler({ includeNativePackage: true, removeExportSubpath: `${API_EXPORT_PREFIX}fs` });
     try {
       const { response, exitCode } = await runSidecar(
         { files: aliasImportSnapshot() },
@@ -349,11 +352,7 @@ describe("--compiler-module", () => {
       );
       assert.equal(exitCode, 0, JSON.stringify(response));
       assert.ok(response.error, JSON.stringify(response));
-      assert.match(
-        response.error?.message ?? "",
-        /does not declare a "\.\/unstable\/fs" export/,
-        JSON.stringify(response),
-      );
+      assert.ok((response.error?.message ?? "").includes(`does not declare a "${API_EXPORT_PREFIX}fs" export`), JSON.stringify(response));
       assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
     } finally {
       rmSync(root, { recursive: true, force: true });

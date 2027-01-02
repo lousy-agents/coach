@@ -50,10 +50,10 @@ var _ = Describe("packing a release for npm", func() {
 		}
 	})
 
-	It("puts only the launcher or the binary beside each license and manifest", func() {
-		Expect(released.packages[mainPackage].paths()).To(ConsistOf("LICENSE", "package.json", "bin/coach.js"))
+	It("puts only the launcher or the binary beside each license, README and manifest", func() {
+		Expect(released.packages[mainPackage].paths()).To(ConsistOf("LICENSE", "README.md", "package.json", "bin/coach.js"))
 		for _, build := range platformBuilds {
-			Expect(released.packages[platformPackage(build.target)].paths()).To(ConsistOf("LICENSE", "package.json", "bin/"+build.executable))
+			Expect(released.packages[platformPackage(build.target)].paths()).To(ConsistOf("LICENSE", "README.md", "package.json", "bin/"+build.executable))
 		}
 	})
 
@@ -73,12 +73,13 @@ var _ = Describe("packing a release for npm", func() {
 		Expect(released.packages[mainPackage].manifest).To(Equal(map[string]any{
 			"name":                 mainPackage,
 			"version":              "1.2.3",
-			"description":          "Reports structural risk in Go and TypeScript code before a person reads the diff",
+			"description":          "Reports structural risk in Go and TypeScript code before a person reads the diff: complex functions, hidden input changes, and broken layer rules",
+			"keywords":             []any{"cli", "code-review", "static-analysis", "code-quality", "complexity", "architecture", "go", "golang", "typescript", "coding-agent", "claude-code", "codex", "github-copilot"},
 			"license":              "BSD-2-Clause",
 			"repository":           map[string]any{"type": "git", "url": "git+https://github.com/lousy-agents/coach.git"},
 			"bin":                  map[string]any{"coach": "bin/coach.js"},
 			"files":                []any{"bin"},
-			"engines":              map[string]any{"node": ">=20"},
+			"engines":              map[string]any{"node": ">=24"},
 			"optionalDependencies": pins,
 			"publishConfig":        map[string]any{"access": "public"},
 		}))
@@ -91,7 +92,7 @@ var _ = Describe("packing a release for npm", func() {
 			Expect(released.packages[platformPackage(build.target)].manifest).To(Equal(map[string]any{
 				"name":            platformPackage(build.target),
 				"version":         "1.2.3",
-				"description":     "The " + operatingSystem + " " + cpu + " binary for " + mainPackage,
+				"description":     "The " + operatingSystem + " " + cpu + " binary for " + mainPackage + ", which is the package to install",
 				"license":         "BSD-2-Clause",
 				"repository":      map[string]any{"type": "git", "url": "git+https://github.com/lousy-agents/coach.git"},
 				"files":           []any{"bin"},

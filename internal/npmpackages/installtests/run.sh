@@ -21,9 +21,9 @@ pnpm="$(mise where pnpm)/node_modules/pnpm/bin/pnpm.cjs"
 arguments=(--packages "$packages" --suite "$suite" --fixture "$work/fixture" --findings "$findings" --pnpm "$pnpm" --bun "$(mise which bun)")
 if [ "$suite" = full ]; then
   # The lowest Node that the package promises. It is not in mise.toml, because nothing else here runs on it.
-  lowest_node="node@20.20.2"
+  lowest_node="node@24.0.0"
   mise install "$lowest_node"
-  arguments+=(--mise "$(command -v mise)" --node20 "$(mise where "$lowest_node")/bin/node")
+  arguments+=(--mise "$(command -v mise)" --lowest-node "$(mise where "$lowest_node")/bin/node")
 fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   arguments+=(--summary "$GITHUB_STEP_SUMMARY")

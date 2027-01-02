@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "noshow-scan answer, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "report"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "report": {
+      "type": "object",
+      "description": "noshow's Report, unchanged, with facts.files present. Validate it with pkg/noshow/schemas/<report.spec_version>/report.schema.json."
+    }
+  }
+}

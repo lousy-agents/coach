@@ -6,7 +6,9 @@ import { mainManifest, platformManifest, platforms } from "./manifests.mjs";
 import { extractRelease, verifyArchives } from "./release-archives.mjs";
 import { tarballName } from "./tarball-names.mjs";
 
-const launcher = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "coach.js");
+const source = join(dirname(fileURLToPath(import.meta.url)), "..");
+const launcher = join(source, "bin", "coach.js");
+const pages = { main: join(source, "npm-pages", "main.md"), platform: join(source, "npm-pages", "platform.md") };
 
 /** Reads the version from a release tag, such as 1.2.3 from v1.2.3. */
 export function versionFrom(tag) {
@@ -20,18 +22,20 @@ export function versionFrom(tag) {
 }
 
 /** Lays out one package. The modes are set by hand because npm packs them, and the user's umask would change them. */
-function stagePackage(directory, { manifest, license, program, programName }) {
+function stagePackage(directory, { manifest, license, page, program, programName }) {
 	const bin = join(directory, "bin");
 	mkdirSync(bin, { recursive: true });
 	copyFileSync(license, join(directory, "LICENSE"));
+	copyFileSync(page, join(directory, "README.md"));
 	copyFileSync(program, join(bin, programName));
 	writeFileSync(join(directory, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 	chmodSync(join(directory, "LICENSE"), 0o644);
+	chmodSync(join(directory, "README.md"), 0o644);
 	chmodSync(join(directory, "package.json"), 0o644);
 	chmodSync(join(bin, programName), 0o755);
 }
 
-async function npmPack(directory, { name, version }, destination, signal) {
+export async function npmPack(directory, { name, version }, destination, signal) {
 	const options = ["--loglevel=error", "--dry-run=false", "--ignore-scripts", "--pack-destination", destination];
 	await runProgram("npm", ["pack", ...options], { cwd: directory, signal });
 	const tarball = tarballName(name, version);
@@ -58,6 +62,7 @@ async function packInto(stage, { archives, version, signal }) {
 		await pack(target, {
 			manifest: platformManifest(platform, version),
 			license: join(extracted, "LICENSE"),
+			page: pages.platform,
 			program: join(extracted, platform.executable),
 			programName: platform.executable,
 		});
@@ -65,6 +70,7 @@ async function packInto(stage, { archives, version, signal }) {
 	await pack("main", {
 		manifest: mainManifest(version),
 		license: join(stage, "linux-x64", "LICENSE"),
+		page: pages.main,
 		program: launcher,
 		programName: "coach.js",
 	});

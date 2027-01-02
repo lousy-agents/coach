@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	. "github.com/onsi/gomega"
 )
@@ -48,11 +49,48 @@ func repoRoot() string {
 	return filepath.Join(filepath.Dir(thisFile), "..", "..")
 }
 
+// CompilerVersionEnv names the TypeScript version the specs copy into their fixtures. Unset, it is the version installed
+// in js/semantics; CI sets it to run the same specs on every supported version.
+const CompilerVersionEnv = "COACH_TEST_TYPESCRIPT"
+
+// compilerModules is the node_modules directory holding the TypeScript the specs run on: js/semantics/node_modules, or the
+// directory of its own that another version installs into, named for its major and minor.
+func compilerModules(version string) string {
+	semantics := filepath.Join(repoRoot(), "js", "semantics")
+	major, rest, _ := strings.Cut(version, ".")
+	minor, _, _ := strings.Cut(rest, ".")
+	apart := filepath.Join(semantics, "compilers", "ts-"+major+"."+minor, "node_modules")
+	if version != "" {
+		if _, err := os.Stat(apart); err == nil {
+			return apart
+		}
+	}
+	return filepath.Join(semantics, "node_modules")
+}
+
 func typescriptDir() string {
-	return filepath.Join(repoRoot(), "js", "semantics", "node_modules", "typescript")
+	return filepath.Join(compilerModules(os.Getenv(CompilerVersionEnv)), "typescript")
 }
 
 func nativeTypescriptDir() string {
-	name := fmt.Sprintf("typescript-%s-%s", runtime.GOOS, NPMArch())
-	return filepath.Join(repoRoot(), "js", "semantics", "node_modules", "@typescript", name)
+	return nativeTypescriptDirIn(compilerModules(os.Getenv(CompilerVersionEnv)))
+}
+
+func nativeTypescriptDirIn(modules string) string {
+	return filepath.Join(modules, "@typescript", fmt.Sprintf("typescript-%s-%s", runtime.GOOS, NPMArch()))
+}
+
+// APIExportPrefix is what the compiler the specs run on puts before "sync" and "fs" in its export names: 7.1 dropped
+// 7.0's "unstable/".
+func APIExportPrefix() string {
+	data, err := os.ReadFile(filepath.Join(typescriptDir(), "package.json"))
+	Expect(err).NotTo(HaveOccurred())
+	var manifest struct {
+		Exports map[string]any `json:"exports"`
+	}
+	Expect(json.Unmarshal(data, &manifest)).To(Succeed())
+	if _, ok := manifest.Exports["./unstable/sync"]; ok {
+		return "./unstable/"
+	}
+	return "./"
 }

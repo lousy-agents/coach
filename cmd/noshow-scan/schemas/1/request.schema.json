@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "noshow-scan request, version 1",
+  "description": "One request on stdin: UTF-8, at most 64 MiB, with no field given twice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "root",
+    "deadline"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "root": {
+      "type": "string",
+      "description": "Absolute path of the folder to scan."
+    },
+    "ignored": {
+      "type": "array",
+      "description": "Git's ignored files and folders, as paths from root with \"/\" between names; a folder's ends in \"/\". Required unless disable_ignore is true. Send [] when git ignores nothing.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "disable_ignore": {
+      "type": "boolean",
+      "description": "Run with no ignore source. Then ignored must be absent or empty."
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "noshow.Limits. A field that is absent or 0 takes noshow's default. Write each as a plain integer, such as 35 and not 35.0.",
+      "properties": {
+        "max_depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_entries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_link_copies": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_file_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_edges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_ignore_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_ignore_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_apply_to_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_rule_paths_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_related_locations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_findings_per_rule": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_references": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "deadline": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When to give up, as an RFC 3339 time."
+    }
+  },
+  "if": {
+    "not": {
+      "required": [
+        "disable_ignore"
+      ],
+      "properties": {
+        "disable_ignore": {
+          "const": true
+        }
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "ignored"
+    ]
+  },
+  "else": {
+    "properties": {
+      "ignored": {
+        "maxItems": 0
+      }
+    }
+  }
+}

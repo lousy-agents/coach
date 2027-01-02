@@ -11,7 +11,7 @@ import (
 )
 
 // The npm releases ship their dependencies inside their own tarballs, where no override reaches.
-var bundledNpmTrees = []string{"node_modules/npm10/", "node_modules/npm11/", "node_modules/npm12/"}
+var bundledNpmTrees = []string{"node_modules/npm11/", "node_modules/npm12/"}
 
 // installedVersions lists the versions of a package that the lock file installs outside the bundled npm trees, by path.
 func installedVersions(name string) map[string]string {

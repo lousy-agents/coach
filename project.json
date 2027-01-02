@@ -18,7 +18,8 @@
       "prefixes": [
         "pkg/usecases",
         "pkg/codesignal",
-        "internal/agentloop"
+        "internal/agentloop",
+        "internal/policyproposal"
       ]
     },
     {
@@ -46,6 +47,7 @@
         "cmd/coach-worker",
         "cmd/semantics-json",
         "cmd/codesignal-report",
+        "cmd/noshow-scan",
         "js/coach"
       ]
     },

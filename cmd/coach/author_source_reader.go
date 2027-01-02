@@ -34,15 +34,20 @@ func readAuthoringSources(dir string) (configauthoring.SourceReport, error) {
 		}
 	}
 	check := readiness.Checks.Compiler
+	excluded := tstoolchain.DeclarationExcludesSupportedTypescript(check.DeclaredVersion)
+	supported := check.SupportedVersions
+	if excluded {
+		supported = tstoolchain.SupportedTypescriptVersionsCopy()
+	}
 	return configauthoring.SourceReport{
 		Paths: paths,
 		Compiler: configauthoring.CompilerReadiness{
 			Passed:                       check.State == projectreadiness.Pass,
 			Code:                         check.Code,
 			FoundVersion:                 check.FoundVersion,
-			SupportedVersions:            check.SupportedVersions,
+			SupportedVersions:            supported,
 			DeclaredVersion:              check.DeclaredVersion,
-			DeclarationExcludesSupported: tstoolchain.DeclarationExcludesSupportedTypescript(check.DeclaredVersion),
+			DeclarationExcludesSupported: excluded,
 		},
 	}, nil
 }

@@ -2,6 +2,7 @@ package validationtasks
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -169,6 +170,18 @@ var _ = Describe("the npm half of the release workflow (#1533)", func() {
 		for _, name := range []string{"npm-publish", "npm-visible"} {
 			Expect(jobs[name].TimeoutMinutes).To(BeNumerically(">", 20), name)
 		}
+	})
+
+	It("lets the install test wait longer than the five minutes that npm keeps an answer, within its job's time", func() {
+		steps := jobs["npm-install-published"].Steps
+		last := steps[len(steps)-1]
+		Expect(last.Run).To(ContainSubstring(installTest))
+
+		seconds, err := strconv.Atoi(last.Env["COACH_INSTALL_TEST_SECONDS"])
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(seconds).To(BeNumerically(">", 5*60))
+		Expect(seconds).To(BeNumerically("<=", jobs["npm-install-published"].TimeoutMinutes*60/2), "the last try and the set-up need the rest")
 	})
 
 	It("tests the published version on the platforms that the install tests cover, and names each in its job", func() {

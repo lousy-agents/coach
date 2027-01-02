@@ -250,7 +250,7 @@ GHA is a parallel scheduler of atomic `mise run <task>` steps. The local
 `ci` / `ci-fast` / `ci-all` composites are serial bundles of the same tasks; the
 workflow does not invoke those composites.
 
-Eighteen independent leaf jobs plus a `status` aggregator:
+Nineteen independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
@@ -377,8 +377,8 @@ Eighteen independent leaf jobs plus a `status` aggregator:
 - `npm-install` — publishes those packages to an empty
   [Verdaccio](https://www.verdaccio.org/) on the runner, then installs and runs
   coach, each case with an empty home folder and cache. Linux x64 runs every
-  package manager (npm 10, 11 and 12, pnpm, Yarn 1 and 4, Bun, and mise) and the
-  launcher on Node 20; Linux arm64, macOS arm64, macOS x64 and Windows x64 run
+  package manager (npm 11 and 12, pnpm, Yarn 1 and 4, Bun, and mise) and the
+  launcher on Node 24.0.0; Linux arm64, macOS arm64, macOS x64 and Windows x64 run
   npm, pnpm and Bun. Each run ends with two controls that must fail: the
   runner's platform package is missing, and the launcher is broken. Windows also
   sends real Ctrl+C, Ctrl+Break and close events. The job summary lists every
@@ -390,6 +390,12 @@ Eighteen independent leaf jobs plus a `status` aggregator:
   `release.yml` uses.
 - `npm-install-alpine` — the npm cases and one scan in the `node` image for Alpine, which has
   musl in place of glibc.
+- `noshow-install` — installs the packages of `cmd/noshow-scan` from a registry on the runner and scans with the
+  installed program, on Linux x64 and arm64. Its arm64 leg repeats it on musl, and `npm-install-alpine` does on x64
+  musl. `npm-test-packages` packs them for every platform. No pull request or merge-queue run takes a Mac or Windows
+  runner for them, because GitHub has too few for a required check. `.github/workflows/noshow-install-desktop.yml`
+  installs and scans on macOS and Windows, each on x64 and arm64; it runs only when started by hand, which belongs
+  before a publish of those packages.
 - `plan` — no checkout, about a minute. Sets `slow` to `false` only when the
   repository variable `CI_MERGE_QUEUE` is `true` and the event is a pull request;
   every other case, a push to main included, and the variable unset, leaves it
@@ -429,7 +435,7 @@ the required check stays green.
 
 ### Socket Firewall
 
-`js-verify`, `projectmodel-sidecar`, both `ts-project-backend` legs and `npm-test-packages` run `npm ci` through
+`js-verify`, `projectmodel-sidecar`, both `ts-project-backend` legs, `npm-test-packages` and `noshow-install` run `npm ci` through
 [Socket Firewall Free](https://docs.socket.dev/docs/socket-firewall-free). The `SocketDev/action` step installs `sfw`,
 and the job's `COACH_NPM_FIREWALL` makes `js-install` and `npm-install-tools` run `sfw npm ci`. A local run leaves the
 variable unset and needs no `sfw`.

@@ -53,14 +53,14 @@ var _ = Describe("The suggest-project-config coverage preview does not claim a l
 			commitFile(repo, "app/page.tsx", "export default function Page() {\n  return null;\n}\n")
 			writeInstalledTypescript(repo, "4.9.5")
 			return repo
-		}, `^: files cannot be listed yet$`, "Coach cannot list this policy's files yet because the TypeScript compiler is not set up (this project declares ^4, which cannot supply 7.0.2). You can approve this policy now. Its file coverage is checked on the next scan, which will tell you what to run first."),
+		}, `^: files cannot be listed yet$`, "Coach cannot list this policy's files yet because the TypeScript compiler is not set up (this project declares ^4, which cannot supply 7.0.2 or 7.1.2). You can approve this policy now. Its file coverage is checked on the next scan, which will tell you what to run first."),
 		Entry("with TypeScript ^5 declared and nothing installed, the preview says the compiler is what is missing, and that approving now is fine", func() string {
 			repo := newTempGitRepo()
 			commitFile(repo, "package.json", `{"name":"example","version":"1.0.0","devDependencies":{"typescript":"^5"}}`+"\n")
 			commitFile(repo, "tsconfig.json", `{"compilerOptions":{}}`+"\n")
 			commitFile(repo, "app/page.tsx", "export default function Page() {\n  return null;\n}\n")
 			return repo
-		}, `^: files cannot be listed yet$`, "Coach cannot list this policy's files yet because the TypeScript compiler is not set up (this project declares ^5, which cannot supply 7.0.2). You can approve this policy now. Its file coverage is checked on the next scan, which will tell you what to run first."),
+		}, `^: files cannot be listed yet$`, "Coach cannot list this policy's files yet because the TypeScript compiler is not set up (this project declares ^5, which cannot supply 7.0.2 or 7.1.2). You can approve this policy now. Its file coverage is checked on the next scan, which will tell you what to run first."),
 		// A declaration file is not first-party: isDeclarationFile in pkg/projectmodel is the scan's rule.
 		Entry("a prefix that holds only a declaration file lists nothing, because the scan does not analyse .d.ts", func() string {
 			skipWithoutRealTypeScriptCompiler()

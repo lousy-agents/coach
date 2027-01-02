@@ -4,18 +4,30 @@
  * thresholds while this helper owns the process I/O state machine.
  */
 import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const BIN_PATH = join(PACKAGE_ROOT, "bin", "coach-ts-project-sidecar");
-export const DEFAULT_COMPILER_MODULE = join(PACKAGE_ROOT, "node_modules", "typescript");
-export const DEFAULT_NATIVE_PACKAGE = join(
-  PACKAGE_ROOT,
-  "node_modules",
-  "@typescript",
-  `typescript-${process.platform}-${process.arch}`,
-);
+
+// The TypeScript the suite runs on. Unset, it is the one installed in this package; CI sets it to run the suite on every
+// supported version, and a version that is not installed fails the run rather than falling back to another.
+function compilerModules(requested = process.env.COACH_TEST_TYPESCRIPT): string {
+  const own = join(PACKAGE_ROOT, "node_modules");
+  if (!requested) return own;
+  const apart = join(PACKAGE_ROOT, "compilers", `ts-${requested.split(".").slice(0, 2).join(".")}`, "node_modules");
+  const modules = existsSync(apart) ? apart : own;
+  const installed = JSON.parse(readFileSync(join(modules, "typescript", "package.json"), "utf8")).version;
+  if (installed !== requested) throw new Error(`COACH_TEST_TYPESCRIPT is ${requested}, but ${modules} holds ${installed}`);
+  return modules;
+}
+
+export const DEFAULT_COMPILER_MODULE = join(compilerModules(), "typescript");
+export const DEFAULT_NATIVE_PACKAGE = join(compilerModules(), "@typescript", `typescript-${process.platform}-${process.arch}`);
+
+/** What the compiler under test puts before "sync" and "fs" in its export names: 7.1 dropped 7.0's "unstable/". */
+export const API_EXPORT_PREFIX = "./unstable/sync" in JSON.parse(readFileSync(join(DEFAULT_COMPILER_MODULE, "package.json"), "utf8")).exports ? "./unstable/" : "./";
 
 export interface WireFile {
   path: string;

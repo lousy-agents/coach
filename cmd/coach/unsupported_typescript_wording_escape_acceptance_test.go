@@ -81,7 +81,7 @@ func expectSurfaceEscaped(name, surface, escaped string) bool {
 	Expect(surface).To(ContainSubstring(escaped), "%s: the value is shown escaped: %q", name, surface)
 	for _, line := range strings.Split(surface, "\n") {
 		if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "mise") {
-			Expect(trimmed).To(Equal("mise use -g npm:typescript@7.0.2"), "%s: the only line that starts with mise is the real command: %q", name, surface)
+			Expect(trimmed).To(Equal("mise use -g npm:typescript@7.1.2"), "%s: the only line that starts with mise is the real command: %q", name, surface)
 		}
 	}
 	return true

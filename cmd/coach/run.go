@@ -40,7 +40,7 @@ func runWith(ports scanPorts, args []string, stdout, stderr *os.File) int {
 }
 
 func runCodesignal(args []string, stdout, stderr *os.File, ports scanPorts) int {
-	parsed, exitCode, ok := parseCodesignalFlags(args, stdout, stderr)
+	parsed, exitCode, ok := parseCommandFlags(args, stdout, stderr)
 	if !ok {
 		return exitCode
 	}
@@ -60,11 +60,12 @@ func runCodesignal(args []string, stdout, stderr *os.File, ports scanPorts) int 
 		return exitCode
 	}
 
+	if parsed.init {
+		return runInit(dir, parsed, stdout, stderr)
+	}
+
 	if parsed.suggestProjectConfig {
-		if parsed.projectLanguage == "typescript" {
-			return runAuthorProjectConfigTypeScript(dir, parsed, stdout, stderr, ports)
-		}
-		return runSuggestProjectConfig(dir, parsed, stdout, stderr)
+		return runSuggestForLanguage(dir, parsed, stdout, stderr, ports)
 	}
 
 	if parsed.prepareCompiler {

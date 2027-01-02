@@ -8,7 +8,7 @@ import (
 // The undeclared wording says what the repository's package.json is. It is false to say "does not declare typescript" when
 // the package.json cannot be read, and when there is no package.json at all.
 var _ = Describe("The unsupported TypeScript wording says what the project's package.json is", Label("ts-project-backend"), func() {
-	const mise = "  mise use -g npm:typescript@7.0.2"
+	const mise = "  mise use -g npm:typescript@7.1.2"
 
 	It("an unreadable package.json is said to be unreadable, not to declare no TypeScript", func() {
 		repo := newTempGitRepo()

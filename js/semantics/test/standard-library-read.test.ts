@@ -6,7 +6,7 @@ import { describe, test } from "node:test";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
 
 import { compilerLibDirectories, standardLibraryReader, STANDARD_LIBRARY_MAX_BYTES, STANDARD_LIBRARY_MAX_READS } from "../dist/project-sidecar/standard-library-reader.js";
-import { buildProjectSnapshot } from "../dist/project-sidecar/vfs.js";
+import { buildProjectSnapshot, confinedBy } from "../dist/project-sidecar/vfs.js";
 
 // The compiler asks the host for the standard library declarations one lib.*.d.ts at a time. The snapshot answers for repository
 // files and nothing else, except for a lib file the compiler's own directory holds as a regular file.
@@ -95,10 +95,10 @@ describe("the snapshot reads the standard library declarations of the resolved c
 
   test("the snapshot answers a lib read from the reader and every other read outside the repository with a miss", () => {
     inDirectories((lib, outside) => {
-      const snapshot = buildProjectSnapshot([], createVirtualFileSystem, [], standardLibraryReader([lib]));
+      const snapshot = buildProjectSnapshot([], confinedBy(createVirtualFileSystem), [], standardLibraryReader([lib]));
       assert.equal(snapshot.fs.readFile?.(join(lib, "lib.es5.d.ts")), "// lib.es5.d.ts\n");
       assert.equal(snapshot.fs.readFile?.(join(outside, "secret.d.ts")), null);
-      assert.equal(buildProjectSnapshot([], createVirtualFileSystem, []).fs.readFile?.(join(lib, "lib.es5.d.ts")), null);
+      assert.equal(buildProjectSnapshot([], confinedBy(createVirtualFileSystem), []).fs.readFile?.(join(lib, "lib.es5.d.ts")), null);
     });
   });
 });

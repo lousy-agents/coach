@@ -1,6 +1,6 @@
 #!/bin/sh
 # coach-self-review.sh [exit2|json]: run when a coding agent finishes a turn; the harness's payload arrives on stdin.
-# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only or vendored still analyzed some file, and the project policy on disk is the committed one.
+# Clean means the review ran, no in-scope file went unread, a change that excluded TypeScript for a reason other than test_only or vendored still analyzed some file, the project policy on disk is the committed one, and the strict flag let no incompleteness through (bypass_strict_exempt).
 # New findings (lifecycle introduced) are passed to the agent as advice: at most 10, in whole lines of at most 4000 bytes.
 # exit2 (Claude Code, Codex): the reason goes to stderr with exit 2.
 # json (GitHub Copilot): the reason goes in {"decision":"block","reason":"..."} on stdout with exit 0.
@@ -27,8 +27,13 @@ if [ $have_jq = yes ]; then
     and ((.summary.files_analyzed // 1) == 0)
     and ([.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only" and (.reason // "") != "vendored")] | length > 0)' 2>/dev/null) || unanalyzed=false
   unanalyzed_reason=$(printf '%s' "$report" | jq -r '[.coverage.excluded[]? | select(.language == "typescript" or .language == "tsx") | select((.reason // "") != "test_only" and (.reason // "") != "vendored") | (.reason // "no reason given")] | first // "no reason given" | gsub("[^A-Za-z0-9_. -]"; "")' 2>/dev/null) || unanalyzed_reason=""
+  # exempt: the strict flag exited 0 on a bypass search it marked incomplete for a cause it does not fail on in this release.
+  exempt=$(printf '%s' "$report" | jq -r '.project_provenance.head.coverage.bypass_strict_exempt // false | tostring' 2>/dev/null) || exempt=false
   # cause: the first of incomplete_causes, the cause line of the text report, on one line and at most 300 characters.
-  cause=$(printf '%s' "$report" | jq -r '(.incomplete_causes // []) | first // "" | tostring | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | gsub("^ | $"; "") | if length > 300 then .[0:300] + "..." else . end' 2>/dev/null) || cause=""
+  # On exit 0 with the mark set it is the first cause the strict flag lets through, which coach may list after others.
+  cause=$(printf '%s' "$report" | jq -r --arg exempt "$exempt" --arg rc "$rc" '(.incomplete_causes // []) | map(tostring)
+    | (if $exempt == "true" and $rc == "0" then map(select(test("^ts_reachability_(unresolved_handler_gap|standard_library_gap|framework_types_unavailable):"))) else [] end) + .
+    | first // "" | gsub("[[:cntrl:]]"; " ") | gsub(" +"; " ") | gsub("^ | $"; "") | if length > 300 then .[0:300] + "..." else . end' 2>/dev/null) || cause=""
   others=$(printf '%s' "$report" | jq -r '(((.incomplete_causes // []) | length) - 1) | if . < 0 then 0 else . end' 2>/dev/null) || others=0
 else
   case $(printf '%s' "$report" | tr -d ' \t\r\n') in
@@ -39,6 +44,8 @@ else
   esac
   new=$(printf '%s' "$report" | tr -d ' \t\r\n' | sed -n 's/.*"summary":{[^}]*"introduced_signals":\([0-9]*\).*/\1/p')
   compact=$(printf '%s' "$report" | tr -d ' \t\r\n')
+  exempt=false
+  case $compact in *'"bypass_strict_exempt":true'*) exempt=true ;; esac
   worktree=$(printf '%s' "$compact" | sed -n 's/.*"worktree":{\([^}]*\)}.*/\1/p')
   analyzed=$(printf '%s' "$compact" | sed -n 's/.*"summary":{[^}]*"files_analyzed":\([0-9]*\).*/\1/p')
   excluded=$(printf '%s' "$compact" | sed -n 's/.*"excluded":\[\([^]]*\)\].*/\1/p')
@@ -61,7 +68,10 @@ else
   bs=$(printf '\001'); qt=$(printf '\002')
   causes=$(printf '%s' "$report" | tr '\n\r\t' '   ' | sed 's/\\\\/'"$bs"'/g; s/\\"/'"$qt"'/g' | sed -n 's/.*"incomplete_causes" *: *\[ *\(\("[^"]*" *,\{0,1\} *\)*\) *\].*/\1/p')
   strings=$(printf '%s' "$causes" | grep -o '"[^"]*"')
-  cause=$(printf '%s\n' "$strings" | head -n 1 | sed 's/^"//; s/"$//; s/\\[nrt]/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g' | tr '\001\002' '\\"' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
+  picked=""
+  [ "$rc" = 0 ] && [ "$exempt" = true ] && picked=$(printf '%s\n' "$strings" | grep -e '^"ts_reachability_unresolved_handler_gap:' -e '^"ts_reachability_standard_library_gap:' -e '^"ts_reachability_framework_types_unavailable:' | head -n 1)
+  [ -n "$picked" ] || picked=$(printf '%s\n' "$strings" | head -n 1)
+  cause=$(printf '%s\n' "$picked" | sed 's/^"//; s/"$//; s/\\[nrt]/ /g; s/\\u00[01][0-9a-fA-F]/ /g; s/\\u003c/</g; s/\\u003e/>/g; s/\\u0026/\&/g' | tr '\001\002' '\\"' | tr -cd ' -~' | tr -s ' ' | sed 's/^ //; s/ $//; s/^\(.\{300\}\).\{1,\}$/\1.../')
   others=0
   [ -n "$strings" ] && others=$(( $(printf '%s\n' "$strings" | grep -c '') - 1 ))
 fi
@@ -71,7 +81,12 @@ case $rc in
        null|true) ;;
        false) problem="the project policy on disk differs from HEAD" ;;
        *) problem="coach did not report scope.policy, so the policy check cannot run" ;;
-     esac ;;
+     esac
+     if [ -z "$problem" ] && [ "$exempt" = true ]; then
+       more=""
+       [ "${others:-0}" -gt 0 ] && more=" (+$others more: run coach codesignal --worktree to read them)"
+       problem="the review is incomplete: ${cause:-a route handler was not searched}$more (exit 0: the strict flag did not fail on unread route handlers in this release; this is a limit of Coach's search, so do not change code only to clear it)"
+     fi ;;
   127) problem="coach was not found on PATH (exit 127)" ;;
   1|2) problem="the review did not run (exit $rc)" ;;
   *) if [ -n "${cause:-}" ]; then

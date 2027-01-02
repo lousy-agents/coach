@@ -21,8 +21,8 @@ import (
 // accepted, vanishingly rare trade-off. Beyond that, replace outranks
 // exclude, which outranks require, since a module path can legally appear in
 // more than one of those lists (e.g. required and then excluded).
-func classifyGoImport(importPath string, owner *modfile.File, allModules map[string]*modfile.File, packageDirs map[string][]string) (kind, to string) {
-	if pkgDir, ok := bestInternalModulePackage(importPath, allModules, packageDirs); ok {
+func classifyGoImport(importPath string, owner *modfile.File, moduleDirs []string, allModules map[string]*modfile.File, packageDirs map[string][]string) (kind, to string) {
+	if pkgDir, ok := bestInternalModulePackage(importPath, moduleDirs, allModules, packageDirs); ok {
 		return "internal", "package:" + pkgDir
 	}
 	if isStdlibImport(importPath) {
@@ -37,16 +37,16 @@ func classifyGoImport(importPath string, owner *modfile.File, allModules map[str
 }
 
 // bestInternalModulePackage finds importPath's owning package directory
-// among allModules's declared modules, iterating in sorted directory order
+// among allModules's declared modules, iterating moduleDirs, their sorted directories
 // (never Go's randomized map order) and keeping the longest matching
 // module path so the result is deterministic and reproducible across
 // processes: two modules can legally declare colliding module paths, or a
 // nested module whose directory doesn't mirror its module path, and either
 // can otherwise leave the choice of which one "wins" to map iteration
 // order.
-func bestInternalModulePackage(importPath string, allModules map[string]*modfile.File, packageDirs map[string][]string) (pkgDir string, ok bool) {
+func bestInternalModulePackage(importPath string, moduleDirs []string, allModules map[string]*modfile.File, packageDirs map[string][]string) (pkgDir string, ok bool) {
 	bestModPath := ""
-	for _, mdir := range mapKeysSorted(allModules) {
+	for _, mdir := range moduleDirs {
 		mf := allModules[mdir]
 		if mf.Module == nil {
 			continue
