@@ -46,7 +46,7 @@ var panels = []panel{
 		func(c reviewanalysis.Claim) string {
 			return duration(c.Treatment) + " against " + duration(c.Comparator)
 		}, times},
-	{"Added tokens", func(c reviewanalysis.Comparison) reviewanalysis.Claim { return c.Tokens }, onLogScale,
+	{"Added tokens, not cached", func(c reviewanalysis.Comparison) reviewanalysis.Claim { return c.Tokens }, onLogScale,
 		func(c reviewanalysis.Claim) string {
 			return thousands(c.Treatment) + " against " + thousands(c.Comparator)
 		}, times},
@@ -126,18 +126,35 @@ func Chart(analysis Analysis) string {
 	var svg strings.Builder
 	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="Geist, Helvetica, Arial, sans-serif" fill="#121315"><rect width="100%%" height="100%%" fill="#ffffff"/>`, chartWidth, height, chartWidth, height)
 	write(&svg, 40, 58, "600 34px", "Coach against a blind AI review")
-	write(&svg, 40, 92, "19px", "Preliminary results. "+strings.Join(samples, ". ")+". Each review had one run per task.")
+	write(&svg, 40, 86, "17px", "Preliminary results, one run of each review per task. "+strings.Join(samples, ". ")+".")
+	if gone, planted := analysis.fixedBeforeReview(); gone > 0 {
+		write(&svg, 40, 112, "600 17px", fmt.Sprintf("The coding agent had fixed %d of %d planted problems before any review.", gone, planted))
+		write(&svg, 40, 134, "600 17px", "So this cannot show which review misses less, and less time or fewer tokens is no win by itself.")
+	}
 	for i, each := range panels {
 		x := panelStart + i*panelSpread
-		write(&svg, x, 140, "600 19px", each.title)
-		write(&svg, x, 166, "14px", "← Coach lower")
-		fmt.Fprintf(&svg, `<text x="%d" y="166" font-size="14" text-anchor="end">Coach higher →</text>`, x+panelWidth)
+		write(&svg, x, 172, "600 19px", each.title)
+		write(&svg, x, 194, "14px", "← Coach lower")
+		fmt.Fprintf(&svg, `<text x="%d" y="194" font-size="14" text-anchor="end">Coach higher →</text>`, x+panelWidth)
 	}
 	svg.WriteString(body.String())
 	write(&svg, 40, height-28, "15px", "Lower is better. The grey mark means no difference, and a verdict needs the whole orange line on one side. The study was run by Coach’s maker.")
 	write(&svg, 40, height-52, "15px", "Problems that Coach has rules for have half of the weight in “missed”, and all others the other half.")
 	svg.WriteString("</svg>\n")
 	return svg.String()
+}
+
+// fixedBeforeReview goes by the blind review, which starts from the author's work without any hook.
+func (a Analysis) fixedBeforeReview() (gone, planted int) {
+	for _, language := range a.Languages {
+		for _, arm := range language.Arms["all"] {
+			if arm.Arm == "blind" {
+				of := arm.Inside.Of + arm.Outside.Of
+				gone, planted = gone+of-arm.StillThere.Of, planted+of
+			}
+		}
+	}
+	return gone, planted
 }
 
 func (p panel) draw(svg *strings.Builder, x, y int, comparison reviewanalysis.Comparison) {

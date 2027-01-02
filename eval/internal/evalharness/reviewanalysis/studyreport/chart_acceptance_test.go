@@ -95,7 +95,7 @@ var _ = Describe("coach-eval review-chart", func() {
 
 	It("(R52) points to lower values on the left and draws more missed problems on the right", func() {
 		svg := studyreport.Chart(analysis)
-		Expect(svg).To(MatchRegexp(`<text x="250" y="166"[^>]*>← Coach lower`))
+		Expect(svg).To(MatchRegexp(`<text x="250" y="\d+"[^>]*>← Coach lower`))
 		// 55% against 30% is 25 points more, on a scale of 100 points to each side across 270 pixels from 250.
 		Expect(svg).To(ContainSubstring(`cx="418.8"`))
 	})
