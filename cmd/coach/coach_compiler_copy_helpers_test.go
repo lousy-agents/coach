@@ -46,9 +46,6 @@ func giveFetchedCompiler(home string) {
 // compiler setup on a PATH with no npm, and reads no download notice whichever spec ran before it. With no network it does
 // nothing, and the specs that need the compiler fail on their own.
 func primeUserCacheWithCompiler() {
-	if ensureRealTypeScriptCompilerAvailable() != "" {
-		return
-	}
 	caches := []string{filepath.Join(os.Getenv("HOME"), ".cache")}
 	if userCache, err := os.UserCacheDir(); err == nil && userCache != caches[0] {
 		caches = append(caches, userCache)
