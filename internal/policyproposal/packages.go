@@ -6,9 +6,6 @@ import (
 	"strings"
 )
 
-// sideFolderNames name folders that usually hold code around a product and not the product.
-var sideFolderNames = []string{"scripts", "example", "examples", "bench", "benchmark", "benchmarks", "build", "dist"}
-
 // layout is what the files and imports show about how a repository is divided.
 type layout struct {
 	// productSideFolders are the folders with a side folder's name that other code imports, which is what shows they
@@ -34,18 +31,6 @@ func layoutOf(files []File) layout {
 	return l
 }
 
-// noteProductImports records the side folders that a file outside every side folder imports.
-func (l layout) noteProductImports(file File) {
-	if _, side := sideFolderHolding(path.Dir(file.Path)); side {
-		return
-	}
-	for _, imported := range file.Imports {
-		if folder, side := sideFolderHolding(imported); side {
-			l.productSideFolders[folder] = true
-		}
-	}
-}
-
 func (l layout) crossesPackages(file File, packageOfDir map[string]string) bool {
 	dir := path.Dir(file.Path)
 	return !l.leftOut(file, dir) && slices.ContainsFunc(file.Imports, func(imported string) bool {
@@ -56,22 +41,6 @@ func (l layout) crossesPackages(file File, packageOfDir map[string]string) bool 
 		}
 		return to != file.Package
 	})
-}
-
-// sideFolderHolding is the outermost folder on the way to dir, itself included, that has a side folder's name.
-func sideFolderHolding(dir string) (string, bool) {
-	segments := strings.Split(dir, "/")
-	i := slices.IndexFunc(segments, func(s string) bool { return slices.Contains(sideFolderNames, s) })
-	if i < 0 {
-		return "", false
-	}
-	return strings.Join(segments[:i+1], "/"), true
-}
-
-// leftOut is whether dir is in a side folder that nothing shows to hold product code. Go folders are not judged.
-func (l layout) leftOut(file File, dir string) bool {
-	folder, side := sideFolderHolding(dir)
-	return side && path.Ext(file.Path) != ".go" && !l.productSideFolders[folder]
 }
 
 // unitFor is the unit that the file's directory makes. Where packages import each other each is one unit. Where none

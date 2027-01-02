@@ -19,10 +19,12 @@ func (r *Repository) withPackages(files []policyproposal.File) ([]policyproposal
 	defer revisionfs.Release(snapshot)
 
 	packages := packageFinder{snapshot: snapshot, found: map[string]string{}}
-	for i := range files {
-		files[i].Package = packages.holding(path.Dir(files[i].Path))
+	placed := make([]policyproposal.File, len(files))
+	for i, file := range files {
+		file.Package = packages.holding(path.Dir(file.Path))
+		placed[i] = file
 	}
-	return files, nil
+	return placed, nil
 }
 
 type packageFinder struct {
