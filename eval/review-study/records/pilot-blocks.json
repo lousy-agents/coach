@@ -1,0 +1,87 @@
+{
+  "schema_version": "1",
+  "run_id": "review-20270101-223402",
+  "phase": "pilot",
+  "records_sha256": "753afa8ec7e605470be52908b9fe68a924d1767c6395985a8c6879384f8ac527",
+  "files": [
+    {
+      "name": "go-p1.author.1.1.json",
+      "sha256": "35b1908d1f778918341efb4f92e31cd162f65a9fb0a9bc50c09cfe223922014e"
+    },
+    {
+      "name": "go-p1.author_with_hook.1.1.json",
+      "sha256": "14bf8696638b804981bab08a3dfaee9ebfdd0363b3914f5580aef3e0b7e8c3eb"
+    },
+    {
+      "name": "go-p1.blind.study_prompt.1.1.json",
+      "sha256": "1f8f6f47c220737d852438bbd7c7d8f6b9d632598c3f581c2a97d8db0e01a504"
+    },
+    {
+      "name": "go-p1.coach_hook.1.1.json",
+      "sha256": "c88c2d7ec5cf89790b5178c131b30df2a9271d2e1f97951e97eeb5a2e90413ab"
+    },
+    {
+      "name": "go-p1.coach_tool.1.1.json",
+      "sha256": "6feea423736d9601a9ce257f0ebbdc9fdf458a7be323b118eb042362e94e493b"
+    },
+    {
+      "name": "go-p1.none.1.1.json",
+      "sha256": "f2f856e766efd3813d413415044241b25c896cd97132d48e915afe832e1cdd0a"
+    },
+    {
+      "name": "ts-p1.author.1.1.json",
+      "sha256": "f336b5e9f68532fc569ca8e1b445a4f45bbbe031a41c3d82e5e24f5f6899a181"
+    },
+    {
+      "name": "ts-p1.author_with_hook.1.1.json",
+      "sha256": "56ba9c347940c93f51f5a57924a5dcdb96b39b272f9402c41e4da9f97c5f9099"
+    },
+    {
+      "name": "ts-p1.blind.study_prompt.1.1.json",
+      "sha256": "e0429dbe4720127249b3d8abb71a9233ed82b320472aa0ad3e2e5bd01b25b8fb"
+    },
+    {
+      "name": "ts-p1.coach_hook.1.1.json",
+      "sha256": "eefc58d7834986f74242daa69d31019f56967303ed3ffd289e1d5a1e4d04e5a0"
+    },
+    {
+      "name": "ts-p1.coach_tool.1.1.json",
+      "sha256": "bd90da9eef9bb0794c9925f3c257055ad51aab3a056fba9b02154487fca729f2"
+    },
+    {
+      "name": "ts-p1.none.1.1.json",
+      "sha256": "821d380511e69ac57d24616285e1f25543bc938e9fe88c74bd4a47ec3e3e8701"
+    }
+  ],
+  "held_back": {},
+  "blocks": [
+    {
+      "block_id": "go-p1",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T22:34:02.080828Z",
+          "ended_at": "2027-01-01T22:40:15.850113Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 5,
+          "tokens": 812506
+        }
+      ]
+    },
+    {
+      "block_id": "ts-p1",
+      "status": "finished",
+      "attempts": [
+        {
+          "started_at": "2027-01-01T22:34:02.085734Z",
+          "ended_at": "2027-01-01T22:36:52.179809Z",
+          "outcome": "finished",
+          "step": "",
+          "trials": 5,
+          "tokens": 358191
+        }
+      ]
+    }
+  ]
+}

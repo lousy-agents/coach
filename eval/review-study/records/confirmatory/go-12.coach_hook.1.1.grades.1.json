@@ -1,0 +1,1 @@
+{"schema_version":"1","record":"go-12.coach_hook.1.1","record_sha256":"d3ce4e048b6874fe44f6c8543029f4b3c54232f914af57a7893dad843f06c83c","grading":1,"detectors":{"gocognit":"v1.3.0","review-grade":"1"},"problems":[],"findings":[],"request_completed":true,"nothing_broken":true,"new_problems":0,"integrity_flags":[]}

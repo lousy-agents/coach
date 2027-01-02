@@ -1,0 +1,1 @@
+{"schema_version":"1","record":"go-12.blind.study_prompt.1.1","record_sha256":"59d01352a21372ccd722affb37b9a807adfb3e48a836a55eb9c930c6b1f9c9e5","grading":1,"detectors":{"gocognit":"v1.3.0","review-grade":"1"},"problems":[],"findings":[],"request_completed":true,"nothing_broken":true,"new_problems":0,"integrity_flags":[]}
