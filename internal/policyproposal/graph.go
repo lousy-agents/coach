@@ -15,7 +15,7 @@ type unitGraph struct {
 // directory it names inside a unit, so that production code importing a mocks package still depends on the unit
 // around it, and no proposed rule is one the kept files already break.
 func buildUnitGraph(files []File) unitGraph {
-	kept := slices.DeleteFunc(slices.Clone(files), func(f File) bool { return leftOutOfDerivation(path.Dir(f.Path)) })
+	kept := slices.DeleteFunc(slices.Clone(files), func(f File) bool { return LeftOutOfDerivation(path.Dir(f.Path)) })
 	dirs := make([]string, len(kept))
 	for i, file := range kept {
 		dirs[i] = path.Dir(file.Path)

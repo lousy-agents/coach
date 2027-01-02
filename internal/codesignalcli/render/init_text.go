@@ -14,17 +14,22 @@ const initPolicyDefinition = "A policy is a file that lists your layers (named g
 // InitText writes the report of coach codesignal --init for a person.
 func InitText(w io.Writer, outcome policyproposal.Outcome) error {
 	var out strings.Builder
-	fmt.Fprintf(&out, "coach codesignal --init: status %s (commit %.7s, %s)\n", outcome.Status, outcome.Revision, languageName(outcome.Language))
+	fmt.Fprintf(&out, "coach codesignal --init: status %s (commit %.7s, %s)\n", outcome.Status, outcome.Revision, languagesFound(outcome))
 	switch outcome.Status {
 	case policyproposal.StatusProposed:
 		writeProposalText(&out, outcome)
 	case policyproposal.StatusNoRules:
 		fmt.Fprintf(&out, "Nothing was written.\n\n%s\nOff: import rules. Why: %s.\nOff: required layer. Why: it needs the names of the layers first.\n",
 			fileChecksLine(outcome), shellword.Display(outcome.Reason))
+		writeOtherLanguagesText(&out, outcome.OtherLanguages)
 		writeUnproposedText(&out, outcome)
 		fmt.Fprintf(&out, "\nNext: %s\n", shellword.Join(outcome.NextAction.Words))
+	case policyproposal.StatusNeedsPrerequisite:
+		writePrerequisiteText(&out, outcome)
 	default:
-		fmt.Fprintf(&out, "Nothing was written. A policy is already at %s.\nNext: %s\n", shellword.Display(outcome.PolicyPath), shellword.Join(outcome.NextAction.Words))
+		fmt.Fprintf(&out, "Nothing was written. A policy is already at %s.\n", shellword.Display(outcome.PolicyPath))
+		writeOtherLanguagesText(&out, outcome.OtherLanguages)
+		fmt.Fprintf(&out, "Next: %s\n", shellword.Join(outcome.NextAction.Words))
 	}
 	_, err := io.WriteString(w, out.String())
 	return err
@@ -49,6 +54,7 @@ func writeProposalText(out *strings.Builder, outcome policyproposal.Outcome) {
 	writeUnproposedText(out, outcome)
 	fmt.Fprintf(out, "\nOff: required layer (a layer that every route handler must pass through to reach the database).\n  Why: %s.\n"+
 		"  Until it is set, a handler that calls the database directly is not reported.\n  Turn on: %s\n\n", requiredLayerReason, requiredLayerTurnOn(outcome))
+	writeOtherLanguagesBlock(out, outcome.OtherLanguages)
 	writeRuleBreaksText(out, outcome.Verification, brokenRuleState(outcome.Written))
 	out.WriteString("Next: a person decides whether to adopt these rules. If you are an agent, show this list and stop.\n")
 	writeAdoptionSteps(out, outcome)
@@ -99,7 +105,7 @@ func writeAdoptionSteps(out *strings.Builder, outcome policyproposal.Outcome) {
 		if !policyproposal.LoadedByDefaultScan(file) {
 			heading = "To adopt:"
 		}
-		fmt.Fprintf(out, "%s\n  coach codesignal --init --output %s\n", heading, shellword.Word(file))
+		fmt.Fprintf(out, "%s\n  %s --output %s\n", heading, shellword.Join(outcome.InitWords), shellword.Word(file))
 	} else {
 		out.WriteString("To adopt:\n")
 	}

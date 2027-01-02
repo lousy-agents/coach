@@ -16,13 +16,17 @@ import (
 
 // Verify runs a baseline scan's project analysis at HEAD with the policy held in memory. No file is selected, so only
 // the project rules report.
-func (r *Repository) Verify(policyPath string, content []byte) (policyproposal.Verification, error) {
+func (r *Repository) Verify(language, policyPath string, content []byte) (policyproposal.Verification, error) {
+	backend := codesignalcli.NewGoProjectBackend()
+	if language == string(projectconfig.LanguageTypeScript) {
+		backend = codesignalcli.NewTSProjectBackend()
+	}
 	report, err := codesignalcli.AnalyzeBaseline(context.Background(), r.root, r.revision, nil, nil, "production", codesignal.Coverage{}, &codesignalcli.ProjectAnalysis{
 		Policy:       policyref.Discovered(policyPath),
-		Language:     string(projectconfig.LanguageGo),
+		Language:     language,
 		Config:       content,
 		ConfigDigest: projectconfig.Digest(content),
-		Backend:      codesignalcli.NewGoProjectBackend(),
+		Backend:      backend,
 		TestOnly:     sourcescope.IsTestOnlyPath,
 	})
 	if err != nil {

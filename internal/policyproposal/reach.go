@@ -22,7 +22,7 @@ func buildCodeGraph(files []File, units unitGraph) codeGraph {
 
 // nodeOf keeps a left-out directory apart from the unit around it, so its own imports count only where it is imported.
 func (g unitGraph) nodeOf(dir string) string {
-	if unit, ok := g.unitHolding(dir); ok && !leftOutOfDerivation(dir) {
+	if unit, ok := g.unitHolding(dir); ok && !LeftOutOfDerivation(dir) {
 		return unit
 	}
 	return dir

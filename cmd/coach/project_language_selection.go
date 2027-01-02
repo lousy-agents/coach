@@ -47,3 +47,11 @@ func (c chosenProjectLanguage) overrideDiagnostic(policyPath string) (codesignal
 		Message: fmt.Sprintf("--project-language %s was used; the project policy names %s", c.scope.Language, c.overridden),
 	}, true
 }
+
+// named is the language the command line named, "" when it named none.
+func (l projectLanguageFlag) named() string {
+	if l.given {
+		return l.value
+	}
+	return ""
+}

@@ -1,19 +1,60 @@
 package policyproposal
 
-// typeScript answers for a TypeScript project, which has no proposal yet: its policy where it has one, and otherwise
-// the authoring command that can write one where nothing is in the way.
-func typeScript(repository Repository, revision string) (Outcome, error) {
-	path, existing, err := policyPathFor(repository, languageTypeScript)
+import "strings"
+
+// Prerequisite is what has to be in place before imports can be read.
+type Prerequisite struct {
+	// Action is the NextAction kind that supplies it.
+	Action string
+	// Reason says what is missing.
+	Reason string
+	// Instruction is the one step to take, as a clause.
+	Instruction string
+}
+
+func proposeTypeScript(repository Repository, request Request, outcome Outcome) (Outcome, error) {
+	if err := refuseOutput(repository, request.Output, outcome); err != nil {
+		return Outcome{}, err
+	}
+	sources, err := repository.TypeScriptSources()
 	if err != nil {
 		return Outcome{}, err
 	}
-	if existing.Found {
-		return alreadyConfigured(Outcome{Revision: revision, Language: languageTypeScript, PolicyPath: path, FileRules: []string{}}, existing), nil
+	if sources.Missing != nil {
+		return needsPrerequisite(outcome, sources.Missing), nil
 	}
-	next := "coach codesignal --baseline --suggest-project-config --project-language typescript"
-	// An explicit --output creates no directory.
-	if path != canonicalPolicyPath {
-		next = "mkdir -p .lousy-agents && " + next + " --output " + path
+	if len(sources.Unread) > 0 {
+		return unreadTypeScript(outcome, sources), nil
 	}
-	return Outcome{}, &UsageError{Message: "TypeScript policies are not proposed yet. Next: in a terminal, run " + next}
+	proposal := Derive(sources.Files).withoutCompilerEnforcement()
+	outcome.Cycles, outcome.Unrelated = proposal.Cycles, proposal.Unrelated
+	if len(proposal.Rules) == 0 {
+		return noRules(outcome, noDirection), nil
+	}
+	policy := proposal.Policy(sources.Roots)
+	policy.Language = languageTypeScript
+	return adoptable(repository, request.Output, outcome, proposal, policy)
+}
+
+// withoutCompilerEnforcement drops the marks that hold only for Go, whose compiler rejects import cycles.
+func (p Proposal) withoutCompilerEnforcement() Proposal {
+	for i := range p.Rules {
+		p.Rules[i].CompilerEnforced = false
+	}
+	return p
+}
+
+func needsPrerequisite(outcome Outcome, missing *Prerequisite) Outcome {
+	outcome.Status = StatusNeedsPrerequisite
+	outcome.Missing, outcome.Reason = missing, missing.Reason
+	outcome.NextAction = NextAction{Kind: missing.Action, RequiresPerson: true}
+	return outcome
+}
+
+// unreadTypeScript asks for a rerun only where an edit can supply everything that was not read.
+func unreadTypeScript(outcome Outcome, sources Sources) Outcome {
+	if !sources.Unsupported {
+		return unread(outcome, "TypeScript", sources.Unread)
+	}
+	return noRules(outcome, unreadReason("TypeScript")+"Coach cannot read it yet: "+strings.Join(sources.Unread, " "))
 }

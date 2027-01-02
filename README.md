@@ -83,13 +83,13 @@ Coach still analyzes a TypeScript file that no tsconfig selects, and labels it `
 
 ## Check your layers
 
-For a Go repository, Coach can propose a policy from the imports your committed code has today. A *policy* is a file that lists your *layers* and the imports between them that are not allowed. A *layer* is a named group of directories. Getting a proposal needs no terminal and writes nothing:
+For a Go or TypeScript repository, Coach can propose a policy from the imports your committed code has today. A *policy* is a file that lists your *layers* and the imports between them that are not allowed. A *layer* is a named group of directories. Getting a proposal needs no terminal and writes nothing:
 
 ```text
 coach codesignal --init
 ```
 
-The proposal does not know your intent, so a person reads it and decides. Where your imports already run one way, the proposed rules are often imports that the Go compiler already rejects; the report says how many are rejected in every build of your code. To adopt the proposal:
+The proposal does not know your intent, so a person reads it and decides. In Go, where your imports already run one way, the proposed rules are often imports that the Go compiler already rejects; the report says how many are rejected in every build of your code. To adopt the proposal:
 
 ```text
 coach codesignal --init --output .lousy-agents/coach.json
@@ -97,7 +97,7 @@ git add .lousy-agents/coach.json && git commit -m "Add Coach policy"
 coach codesignal --baseline
 ```
 
-Coach never proposes a *required layer*, the layer every route handler must call through to reach the database (the `required_layer` key). TypeScript policies are not proposed yet.
+Coach never proposes a *required layer*, the layer every route handler must call through to reach the database (the `required_layer` key). A TypeScript policy needs Node 24 or 26 and a supported TypeScript installed in the project, and the first proposal for a TypeScript project downloads Coach's own copy of that TypeScript with npm. Where something is missing, `--init` names the one next step.
 
 A policy at `.lousy-agents/coach.json` declares your layers and the rules between them. This policy is for a Go service whose HTTP handlers must reach the database through `internal/usecases`:
 
@@ -129,7 +129,7 @@ The report can also print notes that do not make coverage incomplete:
 
 To add a policy:
 
-1. For Go, start from `coach codesignal --init`, or write `.lousy-agents/coach.json` by hand. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal.
+1. Start from `coach codesignal --init`, or write `.lousy-agents/coach.json` by hand. `--suggest-project-config` writes only `roots`, and it needs a person at a terminal.
 2. Commit the file. Until you commit it, a scan reads it from disk and warns that it is not committed.
 3. Run `coach codesignal --baseline`.
 

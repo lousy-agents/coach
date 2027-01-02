@@ -157,27 +157,20 @@ var _ = Describe("coach codesignal --init asked about TypeScript", func() {
 		}, initPolicyPath, "coach codesignal --baseline", []string(nil)),
 	)
 
-	It("AC-2.6: gives an authoring command with a free path where a Go policy holds the default one", func() {
-		repo := newShopRepo()
-		commitFile(repo, initPolicyPath, initExistingGoPolicy)
+	DescribeTable("AC-2.8: puts a TypeScript policy in its own file where a Go policy holds the default one",
+		func(goPolicy string) {
+			repo := newShopRepo()
+			commitFile(repo, goPolicy, initExistingGoPolicy)
 
-		_, stderr, exitCode := runCoachInit(repo, "--project-language", "typescript")
+			report, _ := runCoachInitLanguages(repo, nil, "--project-language", "typescript")
 
-		Expect(exitCode).To(Equal(2))
-		Expect(string(stderr)).To(ContainSubstring(
-			"coach codesignal --baseline --suggest-project-config --project-language typescript --output .lousy-agents/coach.typescript.json"))
-	})
-
-	It("AC-2.6: makes the directory first where a Go project.json leaves none for the policy", func() {
-		repo := newShopRepo()
-		commitFile(repo, "project.json", initExistingGoPolicy)
-
-		_, stderr, exitCode := runCoachInit(repo, "--project-language", "typescript")
-
-		Expect(exitCode).To(Equal(2))
-		Expect(string(stderr)).To(ContainSubstring(
-			"mkdir -p .lousy-agents && coach codesignal --baseline --suggest-project-config --project-language typescript --output .lousy-agents/coach.typescript.json"))
-	})
+			Expect(report.PolicyPath).To(Equal(".lousy-agents/coach.typescript.json"))
+			Expect(report.Status).To(Equal("needs_prerequisite"))
+			Expect(report.NextAction.Kind).To(Equal("add_tsconfig"))
+		},
+		Entry("at the canonical path", initPolicyPath),
+		Entry("at the root project.json", "project.json"),
+	)
 
 	It("AC-2.9: refuses --init=false rather than running --init", func() {
 		repo := newShopRepo()
