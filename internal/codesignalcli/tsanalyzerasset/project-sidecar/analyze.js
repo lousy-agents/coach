@@ -15,7 +15,7 @@ import { buildProjectSnapshot, toVirtualPath } from "./vfs.js";
 export { SidecarBackendError };
 export function analyzeProject(opts) {
     const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-    const snapshot = snapshotOf(opts, opts.files);
+    const snapshot = buildProjectSnapshot(opts.files, opts.compiler.confineFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));
     const discovery = discoverProjectConfigs(opts.files, opts.roots);
     const tsconfigPaths = discovery.paths;
     const counts = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
