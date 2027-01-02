@@ -5,6 +5,9 @@ go 1.26.0
 // The review tasks hold Go programs of their own.
 ignore ./fixtures
 
+// The TypeScript tools that are installed there bring a Go package.
+ignore ./model-study
+
 require (
 	github.com/fzipp/gocyclo v0.6.0
 	github.com/onsi/ginkgo/v2 v2.41.2
