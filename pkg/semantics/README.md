@@ -158,7 +158,7 @@ The detectors read one file's syntax. They do not track a value copied to anothe
 | `ErrEmptyContent` | `Content` is empty. | No |
 | `ErrUnsupportedLanguage` | The language is not Go, TypeScript, or TSX, or it is not in `AnalyzerOptions.Languages`. | No |
 | `ErrFileTooLarge` | `Content` is larger than `MaxFileBytes` (2 MiB by default). | No |
-| `ErrBinaryContent` | `Content` looks binary. | No |
+| `ErrBinaryContent` | `Content` looks binary: it holds a NUL byte. TypeScript and TSX may hold NUL bytes inside strings, templates, regular expressions, comments, and JSX text. They are still refused when a NUL is anywhere else, when the content is not UTF-8, or when it holds more than 1024 NUL bytes. | No |
 | `ErrParseFailure` | Tree-sitter produced no tree. | No |
 
 A canceled `context.Context` also returns a nil `Result` and the context's error.

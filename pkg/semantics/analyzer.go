@@ -32,13 +32,19 @@ func (a *Analyzer) AnalyzeBytes(ctx context.Context, in FileInput) (*Result, err
 		return nil, err
 	}
 
-	tree, err := parseSource(ctx, in)
+	parsed := in
+	var nulOffsets []uint
+	parsed.Content, nulOffsets = parseableContent(in.Content)
+	tree, err := parseSource(ctx, parsed)
 	if err != nil {
 		return nil, err
 	}
 	defer tree.Close()
 
 	root := tree.RootNode()
+	if nulsOutsideLiterals(root, nulOffsets) {
+		return nil, ErrBinaryContent
+	}
 	if root.HasError() {
 		issues := collectSyntaxIssues(root)
 		result := &Result{
