@@ -120,7 +120,7 @@ func (c *computer) useDraft(draft map[string]any, permission string) {
 	GinkgoHelper()
 	var document map[string]any
 	Expect(json.Unmarshal([]byte(c.draft(func(own map[string]any) {
-		for _, name := range []string{"arms", "cells", "trial", "main"} {
+		for _, name := range []string{"arms", "cells", "trial", "main", "judging"} {
 			own[name] = draft[name]
 		}
 		own["trial"] = map[string]any{"tasks": []any{"go-01", "ts-01"}, "cells": draft["trial"].(map[string]any)["cells"]}

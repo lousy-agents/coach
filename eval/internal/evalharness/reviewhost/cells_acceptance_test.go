@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -39,6 +41,7 @@ func (s *study) useCells(change func(draft map[string]any)) {
 	s.draft["arms"] = []any{"coach_hook"}
 	s.draft["cells"] = cells
 	s.draft["trial"] = map[string]any{"tasks": []any{"go-01", "ts-02"}, "cells": []any{"sonnet_rules", "sonnet_no-rules", "opus_no-rules"}}
+	s.draft["judging"] = map[string]any{"cheaper": "claude-sonnet-5-6", "stronger": "claude-opus-5-6"}
 	s.draft["main"] = map[string]any{"cells": []any{"undecided", "undecided"}, "tasks": 4, "repeats": 2, "questions": map[string]any{"problems_left": "undecided", "complexity": "undecided"}}
 	if change != nil {
 		change(s.draft)
@@ -144,6 +147,11 @@ var _ = Describe("A study of cells, each a model and effort with or without the 
 		Entry("a cell that is not in the draft", decide("sonnet_rules", "haiku_rules"), "main.cells"),
 		Entry("two settings of the rules", decide("sonnet_rules", "opus_no-rules"), "main.cells"),
 		Entry("one model twice", decide("sonnet_rules", "sonnet_rules"), "main.cells"),
+		Entry("the stronger model first, which would turn the answer around", decide("opus_rules", "sonnet_rules"), "main.cells"),
+		Entry("a question that is left out", func(p map[string]any) {
+			decide("sonnet_rules", "opus_rules")(p)
+			p["main"].(map[string]any)["questions"] = map[string]any{"complexity": "asked"}
+		}, "main.questions"),
 		Entry("another number of repeats", func(p map[string]any) {
 			decide("sonnet_rules", "opus_rules")(p)
 			p["main"].(map[string]any)["repeats"] = 3
@@ -176,6 +184,22 @@ var _ = Describe("A study of cells, each a model and effort with or without the 
 		s.useCells(nil)
 		c.useDraft(s.draft, permissionRecord(twoModels))
 		Expect(c.check()).To(ContainSubstring("ok    Protocol draft"))
+	})
+
+	It("starts a new run where the computer still has one of the other study, and keeps that one (R75)", func() {
+		c := newComputer()
+		Expect(os.MkdirAll(filepath.Join(c.home, "state"), 0o700)).To(Succeed())
+		c.writeHome(filepath.Join("state", "state.json"), `{"study": "hook-and-model", "frozen": {"sha256": "x", "commit": "y"}}`, 0o600)
+		c.pulls = "[]"
+		Expect(c.check()).To(ContainSubstring("FAIL  Pull request"), "the other study's accepted plan is not this one's")
+
+		c.pulls = `[{"number": 77}]`
+		begun := false
+		c.host.Begin = func(context.Context, reviewhost.Ready) error { begun = true; return nil }
+		Expect(c.host.Start(context.Background(), false)).To(Equal(0))
+		Expect(begun).To(BeTrue())
+		Expect(filepath.Join(c.home, "state", "state.json")).NotTo(BeAnExistingFile())
+		Expect(filepath.Glob(filepath.Join(c.home, "earlier", "*", "state", "state.json"))).To(HaveLen(1), "put aside, and not deleted")
 	})
 
 	It("reads its plan, branch and records from places of its own (R64)", func() {

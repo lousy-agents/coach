@@ -24,6 +24,19 @@ func tree(files map[string]string) string {
 	return dir
 }
 
+// typeScriptTools installs the pinned packages when they are not there.
+func typeScriptTools() reviewquality.TypeScriptTools {
+	GinkgoHelper()
+	tools := reviewquality.TypeScriptTools{Dir: filepath.Join("..", "..", "..", "model-study", "quality")}
+	if _, err := os.Stat(filepath.Join(tools.Dir, "node_modules")); err != nil {
+		install := exec.Command("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund")
+		install.Dir = tools.Dir
+		output, err := install.CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), string(output))
+	}
+	return tools
+}
+
 const (
 	goStart = "package shop\n\nfunc Same(a int) int {\n\tif a > 0 {\n\t\treturn a\n\t}\n\treturn 0\n}\n\nfunc Edited(a int) int { return a }\n"
 	goEnd   = "package shop\n\nfunc Same(a int) int {\n\tif a > 0 {\n\t\treturn a\n\t}\n\treturn 0\n}\n\n" +
@@ -60,14 +73,40 @@ var _ = Describe("The complexity of what a change edits", func() {
 		Expect(err).To(MatchError(reviewquality.ErrUnreadable))
 	})
 
+	It("counts Go functions that a package variable holds (R74)", func() {
+		held := "package shop\n\nvar commands = map[string]func(int) int{\n\t\"a\": func(a int) int {\n\t\tif a > 0 {\n\t\t\treturn 1\n\t\t}\n\t\treturn 0\n\t},\n}\n"
+
+		got, err := reviewquality.Change(GinkgoT().Context(), "go", tree(nil), tree(map[string]string{"a.go": held}), reviewquality.TypeScriptTools{})
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(Equal(reviewquality.Quality{Functions: 1, Cognitive: 1, HighestCognitive: 1, Cyclomatic: 2, Lines: 6}))
+	})
+
+	It("counts TypeScript functions that a property or a class field holds (R74)", func() {
+		body := "{ if (x > 1) { return 1; } return 0; }"
+
+		got, err := reviewquality.Change(GinkgoT().Context(), "typescript", tree(nil), tree(map[string]string{
+			"a.ts": "export const table = {\n  f: (x: number) => " + body + ",\n  g: function (x: number) " + body + ",\n};\nexport class C {\n  h = (x: number) => " + body + ";\n}\n",
+		}), typeScriptTools())
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Functions).To(Equal(3))
+		Expect(got.Cognitive).To(Equal(3))
+		Expect(got.Cyclomatic).To(Equal(6))
+	})
+
+	It("does not count a function without a name again because another one was put above it (R74)", func() {
+		first := "run((x: number) => (x > 1 ? 1 : 0));\n"
+
+		got, err := reviewquality.Change(GinkgoT().Context(), "typescript", tree(map[string]string{"a.ts": first}), tree(map[string]string{"a.ts": "run((y: number) => y);\n" + first}), typeScriptTools())
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Functions).To(Equal(1))
+		Expect(got.Cognitive).To(BeZero())
+	})
+
 	It("counts a nested TypeScript function inside the one that holds it (R66)", func() {
-		tools := reviewquality.TypeScriptTools{Dir: filepath.Join("..", "..", "..", "model-study", "quality")}
-		if _, err := os.Stat(filepath.Join(tools.Dir, "node_modules")); err != nil {
-			install := exec.Command("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund")
-			install.Dir = tools.Dir
-			output, err := install.CombinedOutput()
-			Expect(err).NotTo(HaveOccurred(), string(output))
-		}
+		tools := typeScriptTools()
 		start := tree(map[string]string{"src/a.ts": "export function same(a: number) { return a > 0 ? 1 : 0; }\n"})
 		end := tree(map[string]string{
 			"src/a.ts": "export function same(a: number) { return a > 0 ? 1 : 0; }\n" +

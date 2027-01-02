@@ -82,37 +82,62 @@ func oneSession(task reviewtasks.Task, hookRan bool) reviewrecords.Record {
 
 var _ = Describe("coach-eval model-measure", func() {
 	tasks := filepath.Join("..", "..", "..", "fixtures", "review")
-	// measured saves the record with grades that say p1 was there before the hook and not at the end.
-	measured := func(hookRan bool, more ...string) []modelstudy.Session {
+	type place struct{ records, held, plan, out string }
+	newPlace := func() place {
 		GinkgoHelper()
 		dir := GinkgoT().TempDir()
-		records, plan, out := filepath.Join(dir, "records"), filepath.Join(dir, "plan.json"), filepath.Join(dir, "sessions.json")
-		Expect(os.WriteFile(plan, []byte(planText), 0o600)).To(Succeed())
+		at := place{filepath.Join(dir, "records"), filepath.Join(dir, "held"), filepath.Join(dir, "plan.json"), filepath.Join(dir, "sessions.json")}
+		Expect(os.WriteFile(at.plan, []byte(planText), 0o600)).To(Succeed())
+		return at
+	}
+	session := func(hookRan bool) reviewrecords.Record {
+		GinkgoHelper()
 		task, err := reviewtasks.Load(filepath.Join(tasks, "go", "go-01"))
 		Expect(err).NotTo(HaveOccurred())
-		record := oneSession(task, hookRan)
-		store := reviewrecords.Store{Dir: records, HeldDir: filepath.Join(dir, "held"), Known: []string{"sample-host"}}
-		_, err = store.Write(record)
+		return oneSession(task, hookRan)
+	}
+	save := func(at place, record reviewrecords.Record) string {
+		GinkgoHelper()
+		receipt, err := reviewrecords.Store{Dir: at.records, HeldDir: at.held, Known: []string{"sample-host"}}.Write(record)
 		Expect(err).NotTo(HaveOccurred())
-		data, err := os.ReadFile(filepath.Join(records, record.Name()+".json"))
+		return receipt.Path
+	}
+	// grade says that p1 was there before the hook and not at the end.
+	grade := func(at place, record reviewrecords.Record, path string) {
+		GinkgoHelper()
+		data, err := os.ReadFile(path)
 		Expect(err).NotTo(HaveOccurred())
 		yes := reviewrecords.Known(true)
-		_, err = store.WriteGrades(reviewrecords.Grades{
+		_, err = reviewrecords.Store{Dir: at.records, HeldDir: at.held, Known: []string{"sample-host"}}.WriteGrades(reviewrecords.Grades{
 			SchemaVersion: "1", Record: record.Name(), RecordSHA256: reviewrecords.SHA256(data), Grading: 1, Detectors: map[string]string{"review-grade": "1"},
 			Problems: []reviewrecords.Problem{{ID: "p1", Class: "parameter_mutation", CoachRules: "inside", Present: map[string]reviewrecords.Measured[bool]{"review": yes, "end": reviewrecords.Known(false)}}},
 			Findings: []reviewrecords.FindingMark{}, RequestCompleted: yes, NothingBroken: yes, NewProblems: reviewrecords.Known[int64](0), IntegrityFlags: []string{},
 			BeforeHook: &reviewrecords.BeforeHook{RequestCompleted: reviewrecords.Known(false), NothingBroken: yes, NewProblems: reviewrecords.Known[int64](0)},
 		})
 		Expect(err).NotTo(HaveOccurred())
+	}
+	run := func(at place, more ...string) (int, string, modelstudy.Measurements) {
+		GinkgoHelper()
 		var stdout, stderr bytes.Buffer
-		args := append([]string{"--plan", plan, "--tasks", tasks, "--records", records, "--quality-tools", "../../../model-study/quality", "--out", out}, more...)
-		Expect(modelstudy.MeasureCommand(args, &stdout, &stderr)).To(Equal(0), stderr.String())
-		data, err = os.ReadFile(out)
-		Expect(err).NotTo(HaveOccurred())
-		var sessions []modelstudy.Session
-		Expect(json.Unmarshal(data, &sessions)).To(Succeed())
-		Expect(sessions).To(HaveLen(1))
-		return sessions
+		args := append([]string{"--plan", at.plan, "--tasks", tasks, "--records", at.records, "--quality-tools", "../../../model-study/quality", "--out", at.out}, more...)
+		code := modelstudy.MeasureCommand(args, &stdout, &stderr)
+		var made modelstudy.Measurements
+		if code == 0 {
+			data, err := os.ReadFile(at.out)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(json.Unmarshal(data, &made)).To(Succeed())
+		}
+		return code, stderr.String(), made
+	}
+	measured := func(hookRan bool, more ...string) []modelstudy.Session {
+		GinkgoHelper()
+		at, record := newPlace(), session(hookRan)
+		grade(at, record, save(at, record))
+		code, problem, made := run(at, more...)
+		Expect(code).To(Equal(0), problem)
+		Expect(made.LeftOut).To(BeEmpty())
+		Expect(made.Sessions).To(HaveLen(1))
+		return made.Sessions
 	}
 
 	It("gives problems, complexity, time, tokens and dollars of both states (R69)", func() {
@@ -151,5 +176,59 @@ var _ = Describe("coach-eval model-measure", func() {
 
 	It("names the cell of sessions from a study without cells (R69)", func() {
 		Expect(measured(true, "--cell", "opus_rules")[0].Cell).To(Equal("opus_rules"))
+	})
+
+	const block = "go-01_sonnet_rules.1"
+
+	It("names a planned session without a record (R73)", func() {
+		at := newPlace()
+		Expect(os.WriteFile(at.plan, []byte(strings.Replace(planText, `"tasks": ["go-01"]`, `"tasks": ["go-01", "ts-03"]`, 1)), 0o600)).To(Succeed())
+		record := session(true)
+		data, err := os.ReadFile(at.plan)
+		Expect(err).NotTo(HaveOccurred())
+		record.Protocol.SHA256 = reviewrecords.SHA256(data)
+		grade(at, record, save(at, record))
+
+		_, problem, made := run(at)
+
+		Expect(problem).To(BeEmpty())
+		Expect(made.Sessions).To(HaveLen(1))
+		Expect(made.LeftOut).To(Equal([]modelstudy.LeftOut{{Session: "ts-03_sonnet_rules.1", Reason: "no_record"}}))
+	})
+
+	It("refuses a record that nobody graded (R73)", func() {
+		at := newPlace()
+		save(at, session(true))
+
+		code, problem, _ := run(at)
+
+		Expect(code).NotTo(Equal(0))
+		Expect(problem).To(ContainSubstring("not graded"))
+	})
+
+	It("leaves out a session that a fault of the runner ended, and says so (R73)", func() {
+		at, record := newPlace(), session(true)
+		record.Exit = reviewrecords.Exit{Reason: "harness_error", Code: reviewrecords.Unknown[int64]("harness_error")}
+		grade(at, record, save(at, record))
+
+		_, _, made := run(at)
+
+		Expect(made.Sessions).To(BeEmpty())
+		Expect(made.LeftOut).To(Equal([]modelstudy.LeftOut{{Session: block, Reason: "harness_error"}}))
+	})
+
+	It("names a held-back record, and measures it where it can be read (R73)", func() {
+		at, record := newPlace(), session(true)
+		record.Trees[1].Diff += "\n# sample-host\n"
+		path := save(at, record)
+		Expect(path).To(HavePrefix(at.held))
+		grade(at, record, path)
+
+		_, _, made := run(at)
+		Expect(made.LeftOut).To(Equal([]modelstudy.LeftOut{{Session: block, Reason: "held_back"}}))
+
+		_, problem, made := run(at, "--held", at.held)
+		Expect(problem).To(BeEmpty())
+		Expect(made.Sessions).To(HaveLen(1))
 	})
 })

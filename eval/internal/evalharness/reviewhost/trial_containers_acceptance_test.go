@@ -67,10 +67,11 @@ var _ = Describe("The second study's trial on the real containers, with a stand-
 
 		data, err := os.ReadFile(sessions)
 		Expect(err).NotTo(HaveOccurred())
-		var measured []modelstudy.Session
+		var measured modelstudy.Measurements
 		Expect(json.Unmarshal(data, &measured)).To(Succeed())
-		Expect(measured).To(HaveLen(8), "two tasks in four cells")
-		for _, session := range measured {
+		Expect(measured.LeftOut).To(BeEmpty())
+		Expect(measured.Sessions).To(HaveLen(8), "two tasks in four cells")
+		for _, session := range measured.Sessions {
 			Expect(session.Before.Unmeasured).To(BeEmpty(), session.Record)
 			Expect(session.Before.Dollars).NotTo(BeNil())
 			Expect(session.Before.NothingBroken).NotTo(BeNil())

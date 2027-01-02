@@ -99,4 +99,18 @@ var _ = Describe("The analysis of the main runs", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got.Questions).NotTo(HaveKey("problems_left"))
 	})
+
+	DescribeTable("refuses a plan that would answer another question (R72)", func(change func(*modelstudy.Plan)) {
+		wrong := plan()
+		change(&wrong)
+
+		_, err := modelstudy.Analyse(wrong, runs(none, none, none, none))
+
+		Expect(err).To(HaveOccurred())
+	},
+		Entry("the models swapped", func(p *modelstudy.Plan) { p.Main.Cells = []string{"opus_rules", "sonnet_rules"} }),
+		Entry("two settings of the rules", func(p *modelstudy.Plan) { p.Main.Cells = []string{"sonnet_rules", "opus_no-rules"} }),
+		Entry("a question that is not named", func(p *modelstudy.Plan) { delete(p.Main.Questions, "complexity") }),
+		Entry("a question that is undecided", func(p *modelstudy.Plan) { p.Main.Questions["complexity"] = "undecided" }),
+	)
 })
