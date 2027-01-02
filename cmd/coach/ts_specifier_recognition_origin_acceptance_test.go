@@ -10,7 +10,7 @@ import (
 // What a binding is recognised by is where it comes from, never what it is called (#1185). With no types for express or
 // @prisma/client, an import of express makes what it names an Express application whatever the import is called and
 // however many first-party modules it passes through, and a function that only happens to be called express is not.
-var _ = Describe("Express recognised by the origin of a binding, not by its name, when its types are not visible (#1185)", Label("ts-project-backend"), func() {
+var _ = Describe("Express recognised by the origin of a binding, not by its name, when its types are not visible (#1185)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})

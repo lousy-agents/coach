@@ -25,7 +25,7 @@ import (
 //     under .react-router/types, which the scaffold's own .gitignore hides, so a user's git holds none of them (6 sources).
 //     A user who tracks the typegen output adds its three .ts files and one .d.ts file, all listed by the include (10).
 //   - The scaffold declares typescript ^5.9.3 and Coach reads with its own compiler, as for the Next.js scaffold.
-var _ = Describe("The create-react-router scaffold is the committed proof that a standard React Router repository is supported (#1132)", Label("ts-project-backend"), func() {
+var _ = Describe("The create-react-router scaffold is the committed proof that a standard React Router repository is supported (#1132)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})

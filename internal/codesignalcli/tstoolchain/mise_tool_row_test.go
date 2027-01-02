@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -11,28 +13,78 @@ import (
 // `min_version = "2026.9.5"` -> "2026.9.5".
 var miseTomlMinVersionPattern = regexp.MustCompile(`(?m)^min_version\s*=\s*"([^"]+)"`)
 
-// TestMiseToolSupportedCalverYearTracksMiseToml guards against the row's
-// year silently drifting from mise.toml's min_version after a bump: it reads
-// the repository's actual mise.toml and derives the year from its
-// min_version, rather than comparing against a second hardcoded literal, so
-// a real mise.toml bump makes this test fail rather than staying green
-// alongside the drift it exists to catch.
-func TestMiseToolSupportedCalverYearTracksMiseToml(t *testing.T) {
-	path := filepath.Join("..", "..", "..", "mise.toml")
-	data, err := os.ReadFile(path)
+// ciJobPattern splits a workflow's jobs: a job key is the only line indented by two spaces that ends in a colon.
+var ciJobPattern = regexp.MustCompile(`(?m)^  ([A-Za-z0-9_-]+):\s*$`)
+
+var ciMiseVersionPattern = regexp.MustCompile(`(?m)^\s+version:\s*"(\d{4}\.\d+\.\d+)"`)
+
+func ciJobs(t *testing.T) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "ci.yml"))
 	if err != nil {
-		t.Fatalf("reading %s: %v", path, err)
+		t.Fatalf("reading ci.yml: %v", err)
+	}
+	keys := ciJobPattern.FindAllSubmatchIndex(data, -1)
+	jobs := map[string]string{}
+	for i, key := range keys {
+		end := len(data)
+		if i+1 < len(keys) {
+			end = keys[i+1][0]
+		}
+		jobs[string(data[key[2]:key[3]])] = string(data[key[1]:end])
+	}
+	return jobs
+}
+
+// TestEveryAcceptedMiseYearHasItsOwnCILeg holds the accepted years to their proof: a year with no leg that pins one of
+// its releases and runs the real-mise specs is a year Coach accepts on nobody's evidence.
+func TestEveryAcceptedMiseYearHasItsOwnCILeg(t *testing.T) {
+	jobs := ciJobs(t)
+	var proven []string
+	for _, year := range miseSupportedYears {
+		job := jobs["real-mise-"+year]
+		pin := ciMiseVersionPattern.FindStringSubmatch(job)
+		if pin == nil || !strings.HasPrefix(pin[1], year+".") {
+			t.Errorf("mise %s is accepted but job real-mise-%s pins no %s release", year, year, year)
+			continue
+		}
+		if !strings.Contains(job, "mise run real-mise-acceptance") {
+			t.Errorf("job real-mise-%s does not run the real-mise specs", year)
+		}
+		proven = append(proven, pin[1])
+	}
+	if !slices.Contains(proven, miseNamedRelease) {
+		t.Errorf("Coach tells a user to install mise %s, which no real-mise leg pins: %v", miseNamedRelease, proven)
+	}
+}
+
+// TestRealMiseSpecFilesCarryTheLabel keeps a spec that runs a real mise in the per-year legs.
+func TestRealMiseSpecFilesCarryTheLabel(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "cmd", "coach", "*_acceptance_test.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("listing cmd/coach specs: %v (%d files)", err, len(files))
+	}
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("reading %s: %v", file, err)
+		}
+		realMise := strings.Contains(string(data), "newTSToolchain(true)") || strings.Contains(string(data), `LookPath("mise")`)
+		if realMise && !strings.Contains(string(data), `Label("real-mise"`) && !strings.Contains(string(data), `"real-mise")`) {
+			t.Errorf("%s runs a real mise but has no Label(\"real-mise\")", filepath.Base(file))
+		}
+	}
+}
+
+// TestMiseTomlFloorIsAnAcceptedRelease keeps mise.toml's own floor inside the accepted years.
+func TestMiseTomlFloorIsAnAcceptedRelease(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "mise.toml"))
+	if err != nil {
+		t.Fatalf("reading mise.toml: %v", err)
 	}
 	m := miseTomlMinVersionPattern.FindSubmatch(data)
-	if m == nil {
-		t.Fatalf("%s has no `min_version = \"...\"` line; update this test to match its new format", path)
-	}
-	year, ok := miseCalverYear(string(m[1]))
-	if !ok {
-		t.Fatalf("mise.toml min_version %q is not a parseable calver version (want YYYY.M.P)", string(m[1]))
-	}
-	if miseToolSupportedCalverYear != year {
-		t.Errorf("miseToolSupportedCalverYear = %q, want %q (mise.toml min_version's year)", miseToolSupportedCalverYear, year)
+	if m == nil || !isMiseToolVersionInRow(string(m[1])) {
+		t.Errorf("mise.toml min_version is not a release Coach accepts (years %v)", miseSupportedYears)
 	}
 }
 

@@ -16,7 +16,7 @@ const stubMiseInvocationLog = "mise-invocations.log"
 const stubMiseCwdLog = "mise-probe-cwd.log"
 
 // defaultStubMiseToolVersion is a supported mise-tool-version response
-// (matching miseToolSupportedCalverYear), used as the default so this
+// (a year in miseSupportedYears), used as the default so this
 // file's specs that predate mise-tool-version/config-hazard gating
 // (SA-280-015/SA-280-045) keep resolving through mise exactly as before.
 const defaultStubMiseToolVersion = "2026.9.5 linux-x64 (2026-09-10)"

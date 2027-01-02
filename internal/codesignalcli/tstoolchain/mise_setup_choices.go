@@ -35,7 +35,7 @@ func MiseScopeDeclaresInstallableCompiler(origin, worktreeRoot string) (version 
 }
 
 func miseReadinessChoice(kind string, trust MiseTrust) projectreadiness.MiseChoice {
-	return projectreadiness.MiseChoice{Kind: kind, Verified: trust.Trusted, Code: trust.Code}
+	return projectreadiness.MiseChoice{Kind: kind, Verified: trust.Trusted, Code: trust.Code, RefusedVersion: trust.RefusedVersion}
 }
 
 // miseSetupChoice withholds a trusted scope that has no installable pin
@@ -49,6 +49,9 @@ func miseSetupChoice(kind, worktreeRoot string, trust MiseTrust) projectreadines
 	if !trust.Trusted {
 		choice := miseReadinessChoice(kind, trust)
 		choice.Reason = projectreadiness.ReasonMiseUnverifiable
+		if trust.Code == projectreadiness.GapPackageManagerVersionUnsupported {
+			choice.Reason = projectreadiness.ReasonMiseVersionUnsupported
+		}
 		return choice
 	}
 	if reason := miseScopeSetupWithholdReason(kind, worktreeRoot); reason != "" {

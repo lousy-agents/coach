@@ -15,7 +15,7 @@ import (
 // A user's global mise config is the user's own file, and a dotfiles manager (stow, chezmoi) makes it a symlink into a
 // repository of the user's dotfiles. The snapshot boundary is for files a checkout supplies, so it does not apply to it:
 // the config is followed to the file it names, which is still read as a regular file of bounded size (#1178).
-var _ = Describe("A global mise pin of TypeScript that lives behind a symlink is still honoured (#1178)", Label("ts-project-backend"), func() {
+var _ = Describe("A global mise pin of TypeScript that lives behind a symlink is still honoured (#1178)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
 	symlinkGlobalConfigIntoDotfiles := func(toolchain tsToolchain) {

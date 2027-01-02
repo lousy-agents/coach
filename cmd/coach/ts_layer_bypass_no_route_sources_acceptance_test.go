@@ -45,7 +45,7 @@ func noRouteSourcesMessages(report *codesignal.Report) []string {
 	return messages
 }
 
-var _ = Describe("coach codesignal --project-language typescript does not call a bypass search over no route handler complete", Label("ts-project-backend"), func() {
+var _ = Describe("coach codesignal --project-language typescript does not call a bypass search over no route handler complete", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})
@@ -104,7 +104,7 @@ var _ = Describe("coach codesignal --project-language typescript does not call a
 	})
 })
 
-var _ = Describe("coach codesignal --project-language typescript does not raise the no-route cause where a handler was entered", Label("ts-project-backend"), func() {
+var _ = Describe("coach codesignal --project-language typescript does not raise the no-route cause where a handler was entered", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})

@@ -59,10 +59,16 @@ var _ = Describe("Renovate jdx/mise workflow updates", func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				extracted := extractMatchedVersions(workflowMatchers, relPath, string(rawWorkflow))
+				for jobName, job := range wf.parsed.Jobs {
+					for _, step := range job.Steps {
+						if version, ok := stepWithString(step, "version"); ok && isMiseActionUses(step.Uses) && !isRealMiseLeg(jobName) {
+							distinctPins[version] = true
+						}
+					}
+				}
 				Expect(extracted).To(HaveLen(expectedSteps),
 					"renovate.json must match all %d jdx/mise-action step(s) in %s", expectedSteps, relPath)
 				for _, got := range extracted {
-					distinctPins[got] = true
 					Expect(calverAtLeast(got, minVersion)).To(BeTrue(),
 						"workflow pin %s must not be below mise.toml min_version %s", got, minVersion)
 				}
@@ -95,7 +101,7 @@ type compiledRenovateMatcher struct {
 func collectMiseWorkflowMatchers(config renovateMiseConfig) []compiledRenovateMatcher {
 	var out []compiledRenovateMatcher
 	for _, manager := range config.CustomManagers {
-		if manager.CustomType != "regex" || manager.DepNameTemplate != "jdx/mise" {
+		if manager.CustomType != "regex" || (manager.DepNameTemplate != "jdx/mise" && manager.DepNameTemplate != "jdx/mise-2026") {
 			continue
 		}
 		var fileRes []*regexp.Regexp

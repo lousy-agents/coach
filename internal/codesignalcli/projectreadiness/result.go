@@ -94,9 +94,14 @@ type MiseChoice struct {
 	Verified bool
 	Code     string
 	Reason   string
+	// RefusedVersion is the mise release on PATH when Code rejects it as unsupported.
+	RefusedVersion string
 }
 
 const (
 	ReasonMiseUnconfigured = "mise_unconfigured"
 	ReasonMiseUnverifiable = "mise_unverifiable"
+	// ReasonMiseVersionUnsupported is kept apart from ReasonMiseUnverifiable so that an installed mise of a refused
+	// release is never told that mise is not installed.
+	ReasonMiseVersionUnsupported = "mise_version_unsupported"
 )

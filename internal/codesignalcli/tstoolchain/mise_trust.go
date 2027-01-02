@@ -15,8 +15,9 @@ import (
 // scope names the mise origin it withholds; it never blocks a different
 // origin.
 type MiseTrust struct {
-	Trusted bool
-	Code    string
+	Trusted        bool
+	Code           string
+	RefusedVersion string
 }
 
 // EvaluateMiseProjectTrust checks the mise tool version plus the repository-
@@ -42,7 +43,7 @@ func EvaluateMiseGlobalTrust(ctx context.Context) MiseTrust {
 
 func miseTrustFromChecks(toolReadiness miseToolReadiness, hazardCheck func() bool) MiseTrust {
 	if !toolReadiness.ready {
-		return MiseTrust{Code: toolReadiness.code}
+		return MiseTrust{Code: toolReadiness.code, RefusedVersion: toolReadiness.refusedVersion}
 	}
 	if hazardCheck() {
 		return MiseTrust{Code: projectreadiness.GapPackageManagerConfigUnverifiable}

@@ -6,6 +6,7 @@ package projectcheck
 
 import (
 	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
+	"github.com/lousy-agents/coach/internal/codesignalcli/invocation"
 	"github.com/lousy-agents/coach/internal/codesignalcli/pkgmanager"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
@@ -36,7 +37,11 @@ func runBy(run gitrepo.Runner, locate tstoolchain.MiseLocator, dir, revision str
 	if err != nil {
 		return projectreadiness.Result{}, err
 	}
-	return evaluate(run, locate, dir, revision, judgment)
+	result, err := evaluate(run, locate, dir, revision, judgment)
+	if err != nil {
+		return result, err
+	}
+	return withRefusedMise(result, invocation.Command{Mode: invocation.CheckProject, Policy: policy}), nil
 }
 
 // evaluate is Run for a policy already judged.

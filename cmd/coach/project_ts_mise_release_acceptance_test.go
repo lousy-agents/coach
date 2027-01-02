@@ -12,10 +12,17 @@ import (
 )
 
 const (
-	miseReleaseSwitch   = "mise self-update 2027.1.0"
-	miseAcceptedPhrase  = "Coach accepts only mise 2026.x or 2027.x"
-	misePinCommandLine  = "\n  mise use -g npm:typescript@7.1.2\n"
-	miseNotInstalledSay = "and mise is not installed"
+	miseAcceptedPhrase  = "This Coach accepts mise 2026 and 2027"
+	miseSelfUpdateStep  = "run `mise self-update 2027.1.1`"
+	miseReleaseDownload = "https://github.com/jdx/mise/releases/tag/v2027.1.1"
+	miseNewerAdvice     = ", so `mise use` will not change this result. Upgrade Coach if a newer release accepts mise 2028. Otherwise install mise 2027.1.1, then rerun: `"
+	miseOlderAdvice     = ". Install mise 2027.1.1, then rerun: `"
+	misePinStep         = "mise use -g npm:typescript"
+	miseInstallStep     = "mise install npm:typescript"
+	miseNotInstalledSay = "mise is not installed"
+	misePolicyFlag      = "--project-config project.json"
+	miseCheckRerun      = "coach codesignal --baseline --check-project --project-language typescript " + misePolicyFlag
+	miseScanRerun       = "coach codesignal --baseline " + misePolicyFlag + " --project-language typescript"
 )
 
 var _ = Describe("coach codesignal with a TypeScript project and the mise release on PATH (MISE-1, MISE-2)", func() {
@@ -49,38 +56,67 @@ var _ = Describe("coach codesignal with a TypeScript project and the mise releas
 		Entry("the current 2027 release", "2027.1.1 linux-x64 (2027-01-02)"),
 	)
 
-	DescribeTable("MISE-2: a refused mise release is answered with the accepted releases and a switch before the pin",
-		func(release, version, manifest string) {
+	DescribeTable("MISE-2: a refused mise release is answered with the release to install and no pin step",
+		func(release, version, advice, manifest string) {
 			repo := repoWith(manifest)
 			path, _ := pathWithVersionedStubMise("v24.9.9", "7.1.2", release, "[]", "7.1.2")
+			found := "Coach found mise " + version + ". " + miseAcceptedPhrase + advice
 
 			doc, text := checkProjectBothFormats(repo, path, "--project-config", "project.json")
 			scanText := scan(repo, path)
+			initOut, initErr, _ := runCoachBinary(commandPath, repo, stubToolchainEnv(path), "codesignal", "--init")
 
-			for surface, said := range map[string]string{"check detail": doc.Checks.Compiler.Detail, "check text": text, "scan": scanText} {
-				Expect(said).To(ContainSubstring("mise on your PATH is "+version), surface)
-				Expect(said).To(ContainSubstring(miseAcceptedPhrase), surface)
-				Expect(said).To(MatchRegexp(regexp.QuoteMeta("\n  "+miseReleaseSwitch)+`\n\s*mise use -g npm:typescript@7\.1\.2\n`), surface)
+			for surface, said := range map[string]string{"check detail": doc.Checks.Compiler.Detail, "check text": text} {
+				Expect(said).To(ContainSubstring(found+miseCheckRerun+"`"), surface)
+			}
+			Expect(scanText).To(ContainSubstring(found + miseScanRerun + "`"))
+			for surface, said := range map[string]string{"check detail": doc.Checks.Compiler.Detail, "check text": text, "scan": scanText, "init": string(initOut) + string(initErr)} {
+				Expect(said).NotTo(ContainSubstring(misePinStep), surface)
+				Expect(said).NotTo(ContainSubstring(miseInstallStep), surface)
 				Expect(said).NotTo(ContainSubstring(miseNotInstalledSay), surface)
 			}
+			for surface, said := range map[string]string{"check text": text, "scan": scanText} {
+				Expect(said).To(ContainSubstring(miseSelfUpdateStep), surface)
+				Expect(said).To(ContainSubstring(miseReleaseDownload), surface)
+			}
 		},
-		Entry("newer than accepted, TypeScript 5 declared", "2028.1.0 linux-x64", "2028.1.0", `{"devDependencies":{"typescript":"^5.6.0"}}`),
-		Entry("older than accepted, TypeScript 6 declared", "2025.12.1 linux-x64", "2025.12.1", `{"devDependencies":{"typescript":"^6.0.0"}}`),
-		Entry("newer than accepted, no TypeScript declared", "2028.1.0 linux-x64", "2028.1.0", `{"name":"example"}`),
+		Entry("newer than accepted, TypeScript 5.4 declared", "2028.1.0 linux-x64", "2028.1.0", miseNewerAdvice, `{"devDependencies":{"typescript":"^5.4.0"}}`),
+		Entry("older than accepted, TypeScript 6 declared", "2025.12.1 linux-x64", "2025.12.1", miseOlderAdvice, `{"devDependencies":{"typescript":"^6.0.0"}}`),
+		Entry("newer than accepted, no TypeScript declared", "2028.1.0 linux-x64", "2028.1.0", miseNewerAdvice, `{"name":"example"}`),
 	)
 
-	It("MISE-2: says which mise releases are accepted where only a package manager install is needed", func() {
+	It("MISE-2: --prepare-compiler names itself as the command to rerun", func() {
+		path, _ := pathWithVersionedStubMise("v24.9.9", "7.1.2", "2028.1.0 linux-x64", "[]", "7.1.2")
+
+		_, stderr, _, exitCode := runCoachBinaryWithControllingTerminal(commandPath, declaring("^5.6.0"), stubToolchainEnv(path), "", "codesignal", "--baseline", "--prepare-compiler", "--project-language", "typescript", "--project-config", "project.json")
+
+		Expect(exitCode).To(Equal(2), "stderr: %s", stderr)
+		Expect(string(stderr)).To(ContainSubstring(miseNewerAdvice + "coach codesignal --baseline --prepare-compiler --project-language typescript " + misePolicyFlag + "`"))
+		Expect(string(stderr)).NotTo(ContainSubstring(misePinStep))
+	})
+
+	It("MISE-2: names the accepted releases where only a package manager install is needed", func() {
 		path, _ := pathWithVersionedStubMise("v24.9.9", "7.1.2", "2028.1.0 linux-x64", "[]", "7.1.2")
 
 		doc, text := checkProjectBothFormats(declaring("7.1.2"), path, "--project-config", "project.json")
 
 		Expect(doc.Checks.Compiler.State).To(Equal("fail"))
-		Expect(text).To(ContainSubstring("mise on your PATH is 2028.1.0"))
-		Expect(text).To(ContainSubstring(miseAcceptedPhrase))
-		Expect(text).NotTo(ContainSubstring(misePinCommandLine))
+		Expect(text).To(ContainSubstring("Coach found mise 2028.1.0. " + miseAcceptedPhrase))
+		Expect(text).To(ContainSubstring(miseSelfUpdateStep))
+		Expect(text).NotTo(ContainSubstring(misePinStep))
 	})
 
-	DescribeTable("MISE-1: following the printed steps with the real mise reaches a proposed policy", Label("ts-project-backend"),
+	DescribeTable("MISE-2: an installed mise that Coach cannot use is never reported as not installed",
+		func(release, configList string) {
+			path, _ := pathWithVersionedStubMise("v24.9.9", "7.1.2", release, configList, "7.1.2")
+
+			Expect(scan(declaring("^5.6.0"), path)).NotTo(ContainSubstring(miseNotInstalledSay))
+		},
+		Entry("its version cannot be read", "", "[]"),
+		Entry("its config cannot be listed", "2027.1.1 linux-x64", "not json"),
+	)
+
+	DescribeTable("MISE-1: following the printed steps with the real mise reaches a proposed policy", Label("ts-project-backend", "real-mise"),
 		func(declared string) {
 			repo := declaring(declared)
 			commitFile(repo, "src/db/query.ts", "export const query = 1;\n")

@@ -7,7 +7,7 @@ import (
 // Each standard scaffold carries one test-file row (#1132 AC9, #1111): the scope decides which files the project rules judge,
 // so a layer-violating import written in a test file is no finding at the default scope and is stamped test_only under
 // --scope all. The scaffold specs hold the rest of what a scaffold proves.
-var _ = Describe("A test file's layer-violating import in a create-next-app scaffold follows --scope (#1132)", Label("ts-project-backend"), func() {
+var _ = Describe("A test file's layer-violating import in a create-next-app scaffold follows --scope (#1132)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})
@@ -30,7 +30,7 @@ var _ = Describe("A test file's layer-violating import in a create-next-app scaf
 	)
 })
 
-var _ = Describe("A test file's layer-violating import in a create-react-router scaffold follows --scope (#1132)", Label("ts-project-backend"), func() {
+var _ = Describe("A test file's layer-violating import in a create-react-router scaffold follows --scope (#1132)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})

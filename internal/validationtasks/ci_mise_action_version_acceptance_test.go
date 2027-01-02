@@ -70,7 +70,7 @@ func expectAllWorkflowsMiseActionPinnedAtOrAboveMinVersion(workflows []workflowD
 				location := fmt.Sprintf("%s job %s step %d (%s)", wf.name, jobName, idx+1, step.Uses)
 				miseActionRefs[strings.TrimSpace(step.Uses)] = append(miseActionRefs[strings.TrimSpace(step.Uses)], location)
 				version, ok := stepWithString(step, "version")
-				if ok {
+				if ok && !isRealMiseLeg(jobName) {
 					pinnedVersions[version] = true
 				}
 				if !ok || !calverAtLeast(version, minVersion) {

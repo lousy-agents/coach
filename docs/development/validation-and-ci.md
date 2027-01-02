@@ -250,7 +250,7 @@ GHA is a parallel scheduler of atomic `mise run <task>` steps. The local
 `ci` / `ci-fast` / `ci-all` composites are serial bundles of the same tasks; the
 workflow does not invoke those composites.
 
-Nineteen independent leaf jobs plus a `status` aggregator:
+Twenty-one independent leaf jobs plus a `status` aggregator:
 
 - `verify` — `ci-go`'s steps, with `test-rest-packages` for `test`: gofmt / go-vet /
   tidy-check / acceptance-style-check / source-layout-check /
@@ -273,6 +273,16 @@ Nineteen independent leaf jobs plus a `status` aggregator:
   rows, and those fail rather than skip when their binary is absent; npm needs
   no entry because it ships with Node. Toolchain comes from `mise.toml`
   (`go = "1.27.5"`), not `go.mod`'s language version.
+- `real-mise-2026` and `real-mise-2027` — `mise run real-mise-acceptance`: the
+  `internal/codesignalcli/tssetup` specs and the `cmd/coach` specs labelled
+  `real-mise`, with `COACH_REQUIRE_REAL_MISE=1`, each leg against a pinned mise
+  release of one calendar year that coach accepts. Each asserts the year of the
+  mise it resolved. A year is accepted only while its leg runs; adding one means
+  adding a leg. Renovate holds the 2026 pin inside 2026, moves the 2027 pin with
+  every other workflow's, and does not automerge a new year. Apart from these,
+  `.github/workflows/mise-newest.yml` runs the same task daily against the newest
+  mise. It is not required, and it fails when coach does not accept that release;
+  @zpratt watches it.
 - `verify-coach` — `mise run test-rest-coach`: the plain `Test` functions of
   `cmd/coach` and every one of its specs outside the `policy_` files. It has
   `verify`'s runner, mise, cache and env. `test-rest` aggregates

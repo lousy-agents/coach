@@ -34,6 +34,12 @@ func compilerGapRouteLine(readiness *projectreadiness.Result, policy policyref.R
 // without the sentence about installing mise, and with the scan to rerun after the pin.
 func scanGuidance(readiness *projectreadiness.Result, policy policyref.Ref, dir string) string {
 	guidance := tstoolchain.GuidanceOfResult(readiness)
+	if guidance != "" {
+		rerun := tssetup.ScanRerun(readiness.Checks.Runtime, invocation.Command{Mode: invocation.Scan, Policy: policy}.Phrase(""))
+		if refused, ok := tstoolchain.RefusedMiseGuidance(guidance, tstoolchain.RefusedMiseVersion(readiness.MiseChoices), rerun); ok {
+			return refused
+		}
+	}
 	if guidance == "" || tssetup.MiseNotInstalled(tssetup.ResolvedMenu(*readiness, dir, policy).Withheld) {
 		return guidance
 	}

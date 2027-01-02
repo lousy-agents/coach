@@ -97,3 +97,9 @@ func effectiveEnvValue(workflowEnv, jobEnv map[string]string, key string) string
 func jobLocksGoToolchainLocal(workflowEnv, jobEnv map[string]string) bool {
 	return effectiveEnvValue(workflowEnv, jobEnv, "GOTOOLCHAIN") == "local"
 }
+
+// isRealMiseLeg names the jobs that each prove one mise year coach accepts: they pin their own release, so they are
+// outside the rule that every other step pins the same one.
+func isRealMiseLeg(jobName string) bool {
+	return jobName == "real-mise-2026" || jobName == "real-mise-2027"
+}

@@ -50,7 +50,7 @@ var _ = Describe("coach codesignal --baseline --check-project --project-language
 			})
 
 			It("rejects both mise scopes with package_manager_version_unsupported for a newer-than-row version too, not only an older one", func() {
-				path, _ := pathWithVersionedStubMise("v24.9.9", "7.0.2", "2027.1.0 linux-x64 (2027-01-01)", "[]", "7.0.2")
+				path, _ := pathWithVersionedStubMise("v24.9.9", "7.0.2", "2028.1.0 linux-x64 (2028-01-01)", "[]", "7.0.2")
 
 				doc, _ := checkProjectBothFormats(repo, path, "--project-config", "project.json")
 

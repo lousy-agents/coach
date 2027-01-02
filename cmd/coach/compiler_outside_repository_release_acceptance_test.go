@@ -8,7 +8,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-var _ = Describe("a refused compiler is said, and a plain scan starts nothing from outside the repository (#1199)", Label("ts-project-backend"), func() {
+var _ = Describe("a refused compiler is said, and a plain scan starts nothing from outside the repository (#1199)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
 	// With a compiler of another origin to fall back to, the refusal is still said: in the scan's diagnostics and, for

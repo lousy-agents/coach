@@ -437,6 +437,108 @@ jobs:
         if: always()
         run: mise run platform-down
 
+  # One leg per mise calendar year Coach accepts (internal/codesignalcli/tstoolchain/mise_tool_support.go): a year is
+  # accepted only while the real-mise specs run against a pinned release of it. The 2026 pin never leaves 2026; the
+  # 2027 pin moves with every other workflow's, and moving it to a new year is a change to the accepted years by hand.
+  real-mise-2026:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COACH_NPM_FIREWALL: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
+        with:
+          # renovate: mise-year=2026
+          version: "2026.12.23"
+          install_args: go node pnpm bun
+          experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      # strace is an Ubuntu package, so apt reads only Ubuntu's archive: a
+      # refresh of every source fails when one of the image's third-party
+      # sources does, as packages.microsoft.com did in run 50730736906.
+      # SourceParts names no directory, and List-Cleanup=0 keeps the other
+      # sources' lists the image already has.
+      - name: install file-syscall tracer
+        env:
+          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0
+        run: sudo apt-get update $UBUNTU_ARCHIVE_ONLY && sudo apt-get install -y $UBUNTU_ARCHIVE_ONLY strace
+
+      - name: this leg runs a mise 2026 release
+        run: |
+          mise --version
+          mise --version | grep -E '^2026\.'
+
+      - name: real-mise-acceptance
+        run: mise run real-mise-acceptance
+
+  real-mise-2027:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COACH_NPM_FIREWALL: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
+        with:
+          version: "2027.1.1"
+          install_args: go node pnpm bun
+          experimental: true
+
+      - uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
+        with:
+          mode: firewall-free
+          shims: false
+          job-summary: none
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      # strace is an Ubuntu package, so apt reads only Ubuntu's archive: a
+      # refresh of every source fails when one of the image's third-party
+      # sources does, as packages.microsoft.com did in run 50730736906.
+      # SourceParts names no directory, and List-Cleanup=0 keeps the other
+      # sources' lists the image already has.
+      - name: install file-syscall tracer
+        env:
+          UBUNTU_ARCHIVE_ONLY: -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0
+        run: sudo apt-get update $UBUNTU_ARCHIVE_ONLY && sudo apt-get install -y $UBUNTU_ARCHIVE_ONLY strace
+
+      - name: this leg runs a mise 2027 release
+        run: |
+          mise --version
+          mise --version | grep -E '^2027\.'
+
+      - name: real-mise-acceptance
+        run: mise run real-mise-acceptance
+
   # Parallel with verify. govulncheck loads the whole module, and verify is
   # already the race-test job, so the scan is its own leaf (same split as
   # wasm-build). install_args names Go and the pinned govulncheck; the task
@@ -865,7 +967,7 @@ jobs:
   # failed leaf still produces a failed status rather than a missing check.
   status:
     if: always()
-    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy, npm-test-packages, npm-install, npm-install-alpine, noshow-install]
+    needs: [plan, verify, verify-coach, verify-policy, js-verify, projectmodel-sidecar, real-mise-2026, real-mise-2027, ts-project-backend, ts-project-backend-node26, wasm-build, vulncheck, noshow-latency, platform-smoke, distro-git, distro-git-coach, distro-git-policy, npm-test-packages, npm-install, npm-install-alpine, noshow-install]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
