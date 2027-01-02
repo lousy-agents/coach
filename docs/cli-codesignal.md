@@ -95,7 +95,7 @@ This way needs no Node. Install [mise](https://mise.jdx.dev/) if you do not have
 
 ```sh
 curl https://mise.run | sh
-~/.local/bin/mise use -g github:lousy-agents/coach@v0.18.0
+~/.local/bin/mise use -g github:lousy-agents/coach@v0.19.0
 ```
 
 `mise use -g` changes your **global** mise config. Without a tag, mise installs the newest release it allows, which can be older than the newest release while mise's `minimum_release_age` holds a new one back.
@@ -108,7 +108,7 @@ echo 'eval "$(~/.local/bin/mise activate bash)"' >> ~/.bashrc && eval "$(~/.loca
 # ~/.local/bin/mise activate fish | source
 ```
 
-To run without changing a global toolchain, prefix the command with `mise exec`: `mise exec github:lousy-agents/coach@v0.18.0 -- coach codesignal --baseline`.
+To run without changing a global toolchain, prefix the command with `mise exec`: `mise exec github:lousy-agents/coach@v0.19.0 -- coach codesignal --baseline`.
 
 mise downloads from GitHub, which can fail in two ways that npm does not have:
 
