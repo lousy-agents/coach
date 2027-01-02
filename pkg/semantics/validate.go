@@ -1,7 +1,6 @@
 package semantics
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 )
@@ -12,7 +11,7 @@ const defaultMaxFileBytes = 2 * 1024 * 1024 // 2 MiB
 
 // validate applies precondition checks to content before parsing, in the
 // order: context cancellation, emptiness, language support, size limit, then
-// binary (NUL byte) detection. The *Result return is always nil; it exists
+// binary detection (see isBinary). The *Result return is always nil; it exists
 // so callers (e.g. the AnalyzeBytes facade) can propagate (result, err)
 // uniformly without a separate branch for validation failures.
 //
@@ -45,7 +44,7 @@ func validate(ctx context.Context, content []byte, lang Language, maxFileBytes i
 	if len(content) > max {
 		return nil, fmt.Errorf("%w: content is %d bytes, exceeds max %d bytes", ErrFileTooLarge, len(content), max)
 	}
-	if bytes.IndexByte(content, 0x00) != -1 {
+	if isBinary(content, lang) {
 		return nil, ErrBinaryContent
 	}
 	return nil, nil

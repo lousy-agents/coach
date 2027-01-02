@@ -15,8 +15,9 @@ func computeChangedRanges(run gitrepo.Runner, dir, mergeBaseSHA, path string) ([
 	// hunk headers this reads do not need either, and a read-only scan must not execute them. --no-color
 	// is on the command because a configured color.diff=always would put escape codes in front of the hunk
 	// headers and the parse would find no ranges; it is not a leading -c option, which would hide the
-	// subcommand from the budget that holds the read.
-	output, err := run(dir, "diff", "--no-color", "--unified=0", "--no-ext-diff", "--no-textconv", mergeBaseSHA, "HEAD", "--", path)
+	// subcommand from the budget that holds the read. --text is there because git calls a file with a NUL
+	// binary and prints no hunks, and only a file the analyzer has accepted as source reaches this diff.
+	output, err := run(dir, "diff", "--no-color", "--unified=0", "--text", "--no-ext-diff", "--no-textconv", mergeBaseSHA, "HEAD", "--", path)
 	if stalled := gitrepo.TimedOut(err); stalled != nil {
 		return nil, nil, stalled
 	}
