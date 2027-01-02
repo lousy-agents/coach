@@ -13,7 +13,7 @@ import (
 // Gate 6: a person with a TypeScript ^5 project, no compiler Coach can use, and no mise is told, in order, what to do: install
 // and activate mise, pin 7.0.2, rerun the scan. A person who has mise is told the pin command without a line above it that
 // says nothing is executable. A project that only needs its dependencies installed is told that, on the scan itself.
-var _ = Describe("The scan's compiler message is a numbered route a literal reader can follow", Label("ts-project-backend"), func() {
+var _ = Describe("The scan's compiler message is a numbered route a literal reader can follow", Label("real-mise"), Label("ts-project-backend"), func() {
 	const numbered = "coach codesignal: the TypeScript project analysis did not run. This project declares TypeScript ^5, which cannot supply 7.0.2 or 7.1.2, and mise is not installed." + miseRouteSteps + "coach codesignal --baseline"
 	const notExecutable = "no compiler-setup choice is executable here"
 

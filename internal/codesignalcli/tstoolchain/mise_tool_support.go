@@ -3,19 +3,20 @@ package tstoolchain
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
 )
 
-// miseToolSupportedCalverYear is the calver year of the mise release this
-// codebase is tested against, per the frozen mise-origin row: "supported
-// mise 2026.x (calver year of the tested release)". mise releases use
-// calver (YYYY.M.P); the tested release is whatever mise.toml already pins
-// via min_version, not a value chosen during coding. This constant must be
-// updated together with mise.toml's min_version year -- see
-// TestMiseToolSupportedCalverYearTracksMiseToml.
-const miseToolSupportedCalverYear = "2026"
+// miseSupportedYears is the one list of mise calendar years (YYYY.M.P) Coach accepts, the mise-origin row of the adapter
+// matrix in coach#280. Coach reads and installs through mise only for a year whose releases the ts-project-backend specs
+// have run against; a year outside the list is refused, never assumed to behave like the last one.
+var miseSupportedYears = []string{"2026", "2027"}
+
+// miseNamedRelease is the release a user of a refused mise is told to install. A CI job pins and proves it, and
+// Renovate moves this name with that pin.
+const miseNamedRelease = "2027.1.1"
 
 const MiseNpmTypescriptTool = "npm:typescript"
 
@@ -43,15 +44,15 @@ func MiseInstallCommand(version string) string {
 }
 
 // isMiseToolVersionInRow reports whether a detected `mise` tool version
-// falls within the frozen mise-origin row's supported release: the same
-// calver year as miseToolSupportedCalverYear. version is an already-detected
+// falls within the frozen mise-origin row's supported releases: a calver
+// year in miseSupportedYears. version is an already-detected
 // version token (e.g. "2026.9.5"); extracting that token out of `mise
 // --version`'s full output, and any config-hazard detection, is a later
 // task's concern, not this function's. See miseToolReadiness for how this
 // differs from classifying which TypeScript version mise installed.
 func isMiseToolVersionInRow(version string) bool {
 	year, ok := miseCalverYear(version)
-	return ok && year == miseToolSupportedCalverYear
+	return ok && slices.Contains(miseSupportedYears, year)
 }
 
 func miseCalverYear(version string) (string, bool) {
@@ -86,6 +87,8 @@ func miseCalverYear(version string) (string, bool) {
 type miseToolReadiness struct {
 	ready bool
 	code  string
+	// refusedVersion is set only when code is package_manager_version_unsupported.
+	refusedVersion string
 }
 
 // evaluateMiseToolVersionReadiness probes and classifies the mise tool's own
@@ -102,7 +105,7 @@ func evaluateMiseToolVersionReadiness(ctx context.Context) miseToolReadiness {
 		return miseToolReadiness{code: projectreadiness.GapPackageManagerVersionUnverifiable}
 	}
 	if !isMiseToolVersionInRow(token) {
-		return miseToolReadiness{code: projectreadiness.GapPackageManagerVersionUnsupported}
+		return miseToolReadiness{code: projectreadiness.GapPackageManagerVersionUnsupported, refusedVersion: token}
 	}
 	return miseToolReadiness{ready: true}
 }

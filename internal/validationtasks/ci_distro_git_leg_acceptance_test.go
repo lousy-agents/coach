@@ -38,7 +38,7 @@ var _ = Describe("the CI leg on Ubuntu 24.04's own git (#737)", func() {
 
 	It("#920: counts the leaf jobs in AGENTS.md and in the CI document as the workflow has them", func() {
 		leaves := len(leafJobs(readRepoText(".github/workflows/ci.yml")))
-		words := map[int]string{9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen", 18: "Eighteen", 19: "Nineteen"}
+		words := map[int]string{9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen", 18: "Eighteen", 19: "Nineteen", 20: "Twenty", 21: "Twenty-one"}
 		Expect(words).To(HaveKey(leaves), "name the count of %d leaf jobs in this table, and in the two documents", leaves)
 
 		Expect(readRepoText("AGENTS.md")).To(ContainSubstring(words[leaves] + " independent leaf jobs"))

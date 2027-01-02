@@ -235,6 +235,15 @@ description = "ts-project-backend-acceptance shard: every other cmd/coach spec f
 depends = ["js-install"]
 run = "go tool ginkgo --race -p --keep-going --timeout=35m --fail-on-empty --label-filter=ts-project-backend --skip-file=/ts_layer_bypass_[a-r] --skip-file=/ts_layer_bypass_[s-z] --skip-file=/project_ --skip-file=/unsupported_typescript_ ./cmd/coach/... ./internal/codesignalcli -- -test.run=Acceptance"
 
+[tasks.real-mise-acceptance]
+description = "The specs that run a real mise (tssetup's, and cmd/coach's real-mise label): CI runs it once per mise year Coach accepts"
+depends = ["js-install"]
+env = { COACH_REQUIRE_REAL_MISE = "1" }
+run = [
+  "go test -race -timeout 25m ./internal/codesignalcli/tssetup -run Acceptance -ginkgo.fail-on-empty",
+  "go tool ginkgo --race -p --timeout=25m --fail-on-empty --label-filter=real-mise ./cmd/coach -- -test.run=Acceptance",
+]
+
 [tasks.foreign-clone-snapshot-acceptance]
 description = "Run the GoReleaser snapshot foreign-repository TypeScript scan (AC-REL-1); not part of ts-project-backend"
 depends = ["js-install"]

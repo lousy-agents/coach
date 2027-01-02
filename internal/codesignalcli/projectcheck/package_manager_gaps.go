@@ -29,7 +29,7 @@ func packageManagerGapEntries(checks projectreadiness.Checks, miseChoices []proj
 		verified = append(verified, checks.PackageManager.Kind)
 	}
 	if checks.PackageManager.State == projectreadiness.Fail && projectreadiness.IsPackageManagerGapCode(checks.PackageManager.Code) {
-		gaps, actions, status = appendPackageManagerFinding(gaps, actions, status, checks.PackageManager.Code, checks.PackageManager.Kind, checks.PackageManager.FoundVersion)
+		gaps, actions, status = appendPackageManagerFinding(gaps, actions, status, checks.PackageManager.Code, checks.PackageManager.Kind, checks.PackageManager.FoundVersion, "")
 	}
 
 	for _, choice := range miseChoices {
@@ -40,32 +40,28 @@ func packageManagerGapEntries(checks projectreadiness.Checks, miseChoices []proj
 		if !projectreadiness.IsPackageManagerGapCode(choice.Code) {
 			continue
 		}
-		gaps, actions, status = appendPackageManagerFinding(gaps, actions, status, choice.Code, choice.Kind, "")
+		gaps, actions, status = appendPackageManagerFinding(gaps, actions, status, choice.Code, choice.Kind, "", miseScopeDetail(choice))
 	}
 
 	return gaps, actions, status, verified
 }
 
 // appendPackageManagerFinding's foundVersion is set only for the project
-// adapter's own finding: projectreadiness.MiseChoice carries no version, since a
-// rejected mise scope is unverifiable before any version is ever read.
-func appendPackageManagerFinding(gaps []projectreadiness.Gap, actions []projectreadiness.NextAction, status projectreadiness.Status, code, kind, foundVersion string) ([]projectreadiness.Gap, []projectreadiness.NextAction, projectreadiness.Status) {
+// adapter's own finding: it is a package manager's version, never mise's.
+func appendPackageManagerFinding(gaps []projectreadiness.Gap, actions []projectreadiness.NextAction, status projectreadiness.Status, code, kind, foundVersion, detail string) ([]projectreadiness.Gap, []projectreadiness.NextAction, projectreadiness.Status) {
 	gaps = append(gaps, projectreadiness.Gap{Code: code, PackageManagerKind: kind})
 	if actionKind, ok := projectreadiness.NextActionForGapCode(code); ok {
-		actions = append(actions, projectreadiness.NextAction{Kind: actionKind, Executable: projectreadiness.NextActionExecutable(actionKind), PackageManagerKind: kind, FoundVersion: foundVersion, Detail: miseScopeUnverifiableDetail(code, kind)})
+		actions = append(actions, projectreadiness.NextAction{Kind: actionKind, Executable: projectreadiness.NextActionExecutable(actionKind), PackageManagerKind: kind, FoundVersion: foundVersion, Detail: detail})
 	}
 	status = raiseStatus(status, projectreadiness.StatusForGapCode(code))
 	return gaps, actions, status
 }
 
-// miseScopeUnverifiableDetail says what a mise scope Coach could not check means for the scan: it is a setup route
-// Coach could not verify, not a step the scan needs, and without mise the project's own TypeScript is used.
-func miseScopeUnverifiableDetail(code, kind string) string {
-	if code != projectreadiness.GapPackageManagerVersionUnverifiable {
-		return ""
-	}
+// miseScopeDetail says what a mise scope Coach could not check means for the scan: it is a setup route Coach could not
+// verify, not a step the scan needs, and without mise the project's own TypeScript is used.
+func miseScopeDetail(choice projectreadiness.MiseChoice) string {
 	var scope string
-	switch kind {
+	switch choice.Kind {
 	case tstoolchain.OriginMiseProject:
 		scope = "this project's mise config"
 	case tstoolchain.OriginMiseGlobal:
@@ -73,5 +69,9 @@ func miseScopeUnverifiableDetail(code, kind string) string {
 	default:
 		return ""
 	}
-	return "Coach could not run mise, or read its version, to check " + scope + " for TypeScript; this only matters if you use mise for TypeScript. Without mise, Coach uses the TypeScript this project installs."
+	switch choice.Code {
+	case projectreadiness.GapPackageManagerVersionUnverifiable:
+		return "Coach could not run mise, or read its version, to check " + scope + " for TypeScript; this only matters if you use mise for TypeScript. Without mise, Coach uses the TypeScript this project installs."
+	}
+	return ""
 }

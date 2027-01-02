@@ -36,7 +36,11 @@ func runBy(run gitrepo.Runner, locate tstoolchain.MiseLocator, dir, revision str
 	if err != nil {
 		return projectreadiness.Result{}, err
 	}
-	return evaluate(run, locate, dir, revision, judgment)
+	result, err := evaluate(run, locate, dir, revision, judgment)
+	if err != nil {
+		return result, err
+	}
+	return tstoolchain.WithRefusedMise(result, policy), nil
 }
 
 // evaluate is Run for a policy already judged.

@@ -12,7 +12,7 @@ import (
 	"github.com/lousy-agents/coach/internal/tstestutil"
 )
 
-var _ = Describe("coach scans with either supported TypeScript version (TSV-3, TSV-5, TSV-9)", Label("ts-project-backend"), func() {
+var _ = Describe("coach scans with either supported TypeScript version (TSV-3, TSV-5, TSV-9)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})

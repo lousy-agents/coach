@@ -22,7 +22,7 @@ import (
 //     TypeScript sources are app/layout.tsx, app/page.tsx and next.config.ts, so 3. next-env.d.ts is a declaration file.
 //   - The scaffold declares typescript ^5 and Coach reads with its own 7.0.2, so a scan that works says so as a limit.
 //   - A user with no compiler is told to pin one with mise, and a user with the pin gets a complete scan that changes nothing.
-var _ = Describe("The create-next-app scaffold is the committed proof that a standard Next.js repository is supported (#1132)", Label("ts-project-backend"), func() {
+var _ = Describe("The create-next-app scaffold is the committed proof that a standard Next.js repository is supported (#1132)", Label("real-mise"), Label("ts-project-backend"), func() {
 	const checkProject = "--check-project"
 
 	BeforeEach(func() {

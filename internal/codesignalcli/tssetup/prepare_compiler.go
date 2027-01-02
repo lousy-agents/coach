@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 
+	"github.com/lousy-agents/coach/internal/codesignalcli/invocation"
 	"github.com/lousy-agents/coach/internal/codesignalcli/policyref"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectcheck"
 	"github.com/lousy-agents/coach/internal/codesignalcli/projectreadiness"
@@ -154,11 +155,11 @@ func runPrepareCompilerMiseSetupWith(locate tstoolchain.MiseLocator, ctx context
 	}
 	action, ok := prepareCompilerNextAction(readiness)
 	if !ok || !action.Executable {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: tstoolchain.GuidanceOfResult(readiness)}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, CompilerGuidance: prepareCompilerGuidance(readiness, policy)}
 	}
 	choices := miseChoicesForPrepareCompiler(action)
 	if len(choices) == 0 {
-		return PrepareCompilerMiseResult{NoChoicesOffered: true, ScanRoute: scanRouteFor(readiness, dir, policy), CompilerGuidance: tstoolchain.GuidanceOfResult(readiness)}
+		return PrepareCompilerMiseResult{NoChoicesOffered: true, ScanRoute: scanRouteFor(readiness, dir, policy), CompilerGuidance: prepareCompilerGuidance(readiness, policy)}
 	}
 
 	printPolicyDisclosure(out, readiness)
@@ -218,4 +219,16 @@ func runSelectedMiseInstall(locate tstoolchain.MiseLocator, ctx context.Context,
 	default:
 		return miseInstallResult{}
 	}
+}
+
+// prepareCompilerGuidance is the wording --prepare-compiler prints, with this command as the one to rerun where the mise on
+// PATH is refused.
+func prepareCompilerGuidance(readiness *projectreadiness.Result, policy policyref.Ref) string {
+	guidance := tstoolchain.GuidanceOfResult(readiness)
+	if guidance == "" {
+		return ""
+	}
+	rerun := invocation.Command{Mode: invocation.PrepareCompiler, Policy: policy}.Phrase("")
+	guidance, _ = tstoolchain.RefusedMiseGuidance(guidance, tstoolchain.RefusedMiseVersion(readiness.MiseChoices), rerun)
+	return guidance
 }

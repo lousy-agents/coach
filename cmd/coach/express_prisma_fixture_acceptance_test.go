@@ -21,7 +21,7 @@ const expressPrismaFixtureDirectory = "testdata/fixtures/express-prisma"
 //   - src/routes/admin.ts registers /users/:id on a router src/routes/router.ts creates: one bypass.
 //   - /drafts reaches prisma through listDrafts, a helper the depth-1 search does not follow, and /people through the service
 //     layer: neither is a finding, and the unfollowed helper calls make the search bounded.
-var _ = Describe("The hand-written Express and Prisma fixture, with no node_modules, is searched for layer bypasses (#1185)", Label("ts-project-backend"), func() {
+var _ = Describe("The hand-written Express and Prisma fixture, with no node_modules, is searched for layer bypasses (#1185)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})

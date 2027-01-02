@@ -115,6 +115,12 @@ mise downloads from GitHub, which can fail in two ways that npm does not have:
 - **GitHub's rate limit.** GitHub limits requests that carry no token. Export a GitHub token as `MISE_GITHUB_TOKEN`; a classic token needs no scopes for public releases. An existing `GITHUB_TOKEN` also works. See [mise's page on tokens](https://mise.jdx.dev/dev-tools/github-tokens.html).
 - **A network that blocks the attestation servers.** mise checks the release's attestation after the download, and the install fails with `attestations verification error` if it can't reach the servers for it. The message names them, such as `tuf-repo.github.com` and `tuf-repo-cdn.sigstore.dev`. Ask for them to be allowed, or install from npm. Do not turn the check off.
 
+### mise releases that a TypeScript scan accepts
+
+For a project whose TypeScript comes from a mise pin, Coach accepts mise **2026 and 2027**, both for reading a pin and for `mise install`. With another year, Coach says which release it found and which to install, and it prints no `mise use` step. An installed mise that Coach can't run or trust is not reported as missing.
+
+Coach v0.19.0 accepts mise 2026 only. With that version, use a 2026 mise, for example with `mise self-update 2026.12.23`.
+
 ### With Go
 
 If you have Go 1.26.7 or later, `go install` builds the newest release from source. For another one, name its tag in place of `latest`:

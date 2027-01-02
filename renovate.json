@@ -53,6 +53,18 @@
             "groupName": "jdx/mise"
         },
         {
+            "description": "A new mise calendar year is a new accepted year in coach and a new CI leg, so a person takes it",
+            "matchPackageNames": ["jdx/mise"],
+            "matchUpdateTypes": ["major"],
+            "automerge": false
+        },
+        {
+            "description": "Keep the 2026 real-mise leg in 2026: it is the CI proof that coach still works with that year",
+            "matchPackageNames": ["jdx/mise"],
+            "matchDepNames": ["jdx/mise-2026"],
+            "allowedVersions": "<2027"
+        },
+        {
             "description": "Hold Node.js major updates for owner approval: a new Node major changes coach's supported runtimes and ships only once it is LTS",
             "matchPackageNames": ["nodejs/node", "node", "@types/node"],
             "matchUpdateTypes": ["major"],
@@ -224,6 +236,31 @@
             ],
             "matchStrings": [
                 "uses: jdx/mise-action[^\\n]+\\n\\s+with:\\n\\s+version:\\s*\"(?<currentValue>[^\"]+)\""
+            ],
+            "depNameTemplate": "jdx/mise",
+            "datasourceTemplate": "github-releases"
+        },
+        {
+            "description": "Track the mise pin of the 2026 real-mise leg, which is held inside 2026",
+            "customType": "regex",
+            "managerFilePatterns": [
+                "/(^|/)\\.github/workflows/ci\\.yml$/"
+            ],
+            "matchStrings": [
+                "# renovate: mise-year=2026\\n\\s+version:\\s*\"(?<currentValue>[^\"]+)\""
+            ],
+            "depNameTemplate": "jdx/mise-2026",
+            "packageNameTemplate": "jdx/mise",
+            "datasourceTemplate": "github-releases"
+        },
+        {
+            "description": "Move the mise release coach tells a refused mise to install together with the CI pin that proves it",
+            "customType": "regex",
+            "managerFilePatterns": [
+                "/^internal/codesignalcli/tstoolchain/mise_tool_support\\.go$/"
+            ],
+            "matchStrings": [
+                "const miseNamedRelease = \"(?<currentValue>[^\"]+)\""
             ],
             "depNameTemplate": "jdx/mise",
             "datasourceTemplate": "github-releases"

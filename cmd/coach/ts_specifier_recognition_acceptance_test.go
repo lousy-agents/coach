@@ -40,7 +40,7 @@ func specifierBypassLifecycles(report *codesignal.Report) []codesignal.Lifecycle
 	return lifecycles
 }
 
-var _ = Describe("Express and Prisma recognised by import specifier when their types are not visible (#1185)", Label("ts-project-backend"), func() {
+var _ = Describe("Express and Prisma recognised by import specifier when their types are not visible (#1185)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(func() {
 		skipWithoutRealTypeScriptCompiler()
 	})

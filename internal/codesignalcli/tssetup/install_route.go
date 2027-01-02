@@ -75,6 +75,9 @@ func miseExecInstallClause(runtime projectreadiness.Check, manager string) strin
 // MiseNotInstalled is whether the setup menu ruled out both mise scopes because no mise could be run, as opposed to mise
 // being installed and holding no pin.
 func MiseNotInstalled(withheld []WithheldChoice) bool {
+	if tstoolchain.MiseOnPath() {
+		return false
+	}
 	for _, entry := range withheld {
 		if (entry.Kind == ChoiceGlobalMise || entry.Kind == ChoiceProjectMise) && entry.Reason == projectreadiness.ReasonMiseUnverifiable {
 			return true

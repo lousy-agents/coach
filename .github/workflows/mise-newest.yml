@@ -1,0 +1,39 @@
+name: Newest mise
+
+# Not a required check. No spec can run a mise year before it ships, so this runs the real-mise specs against the newest
+# release every day: it fails when Coach does not accept that release, or no longer works with it. @zpratt watches it;
+# the fix is a new accepted year with its own leg in ci.yml.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest-mise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install the newest mise
+        run: |
+          curl -fsSL https://mise.run | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/share/mise/shims" >> "$GITHUB_PATH"
+
+      - name: install the toolchain
+        run: |
+          mise --version
+          mise trust
+          mise install go node pnpm bun
+
+      - name: install file-syscall tracer
+        run: sudo apt-get update && sudo apt-get install -y strace
+
+      - name: real-mise-acceptance
+        run: mise run real-mise-acceptance

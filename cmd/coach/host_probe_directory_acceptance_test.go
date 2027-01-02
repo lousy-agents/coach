@@ -73,7 +73,7 @@ var (
 	probeConfigurationTwo = "[env._]\nsource = \"./payload.sh\"\n"
 )
 
-var _ = Describe("host probes run from a private directory with a fixed environment (#1199)", Label("ts-project-backend"), func() {
+var _ = Describe("host probes run from a private directory with a fixed environment (#1199)", Label("real-mise"), Label("ts-project-backend"), func() {
 	BeforeEach(skipWithoutRealTypeScriptCompiler)
 
 	DescribeTable("a scan, a readiness check and the published review command run their probes from a private directory",
