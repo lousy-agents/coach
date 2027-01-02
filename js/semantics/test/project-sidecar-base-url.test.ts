@@ -87,16 +87,15 @@ describe("resolution under baseUrl follows TypeScript 5's order (ALIAS-1, #1632)
     assert.deepEqual(await targetsWith("infra/db", { "infra/*": ["lib/infra/*"] }, LIB, shadow), ["file:lib/infra/db.ts"]);
   });
 
-  test("ALIAS-1: baseUrl answers when every paths target of the matching pattern is missing", async () => {
-    assert.deepEqual(await targetsWith("src/infra/db", { "src/*": ["nowhere/*"] }), ["file:src/infra/db.ts"]);
+  test("ALIAS-2: baseUrl does not answer for a pattern whose targets are all missing", async () => {
+    const response = await scan('import "src/infra/db";\n', tsconfig({ compilerOptions: { baseUrl: ".", paths: { "src/*": ["nowhere/*"] } } }));
+
+    assert.deepEqual(targets(response), ["unresolved:src/infra/db"]);
+    assert.equal(response.coverage.complete, false, JSON.stringify(response.coverage));
   });
 
   test('ALIAS-1: a "*" entry keeps its targets', async () => {
     assert.deepEqual(await targetsWith("infra/db", { "*": ["lib/*"] }, LIB), ["file:lib/infra/db.ts"]);
-  });
-
-  test('ALIAS-1: baseUrl follows the targets of a "*" entry', async () => {
-    assert.deepEqual(await targetsWith("src/infra/db", { "*": ["lib/*"] }, LIB), ["file:src/infra/db.ts"]);
   });
 
   test("ALIAS-1: baseUrl and paths declared by different configs", async () => {
@@ -138,6 +137,22 @@ describe("an import coach cannot follow under baseUrl leaves coverage incomplete
     const response = await scan('import "@/infra/gone";\n', tsconfig({ compilerOptions: { baseUrl: "src", paths: { "@/*": ["*"] } } }));
 
     assertIncomplete(response, "@/infra/gone");
+  });
+
+  test("ALIAS-2: a package whose name only starts a file's name under baseUrl stays external", async () => {
+    const response = await scan('import "redis";\n', tsconfig({ compilerOptions: { baseUrl: "src" } }), file("src/redis.config.ts", "export {};\n"));
+
+    assert.deepEqual(targets(response).filter((to) => to.includes("redis")), ["external:redis"]);
+    assert.equal(response.coverage.complete, true, JSON.stringify(response.coverage));
+  });
+
+  test("ALIAS-2: the cause does not claim a correct import is wrong", async () => {
+    const response = await scan('import "@/infra/App.vue";\n', tsconfig({ compilerOptions: { baseUrl: "src", paths: { "@/*": ["*"] } } }), file("src/infra/App.vue", "<template/>\n"));
+
+    const [cause] = causes(response);
+    assert.match(cause ?? "", /does not read/);
+    assert.match(cause ?? "", /no change is needed/);
+    assert.equal(response.coverage.complete, false);
   });
 
   test("ALIAS-2: a baseUrl outside the repository cannot be applied", async () => {
