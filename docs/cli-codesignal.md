@@ -332,7 +332,7 @@ Later scans that do not pass `--project-config` read that file, so it turns on p
 
 TypeScript writes the file only after you type `approve`, and does not print it on stdout. `--output` still wins. An `--output` of `.lousy-agents/coach.json` is read by later scans like the default; one of the root `project.json` is read, with a deprecation warning, while `.lousy-agents/coach.json` is absent; any other path is read only through `--project-config <path>`, or after it is moved to `.lousy-agents/coach.json`. Never invents layers.
 
-A text baseline scan of a TypeScript repository that reads no project policy prints one line on stderr naming this flag as the next step; that line is never printed for `--base`, for a `--worktree` scan without `--baseline`, for JSON output, or for `--no-interactive`. It prints only on an interactive terminal, so it is also suppressed when `CI` is set.
+A text baseline scan of a TypeScript repository that reads no project policy prints one line on stderr naming [`--init`](#propose-a-policy---init) as the next step; that line is never printed for `--base`, for a `--worktree` scan without `--baseline`, or for JSON output. It is printed under `--no-interactive`, with `CI` set and without a terminal.
 
 After a TypeScript approval, one line on stderr gives the path written, then `(untracked)` when git holds no entry for it or `(it replaces the committed copy)` when it does, and the next step. For a path other than the default `.lousy-agents/coach.json`, the next step names `--project-config <path>`, because a scan reads that file only with that flag. When git's index cannot be read, the line prints neither clause.
 
