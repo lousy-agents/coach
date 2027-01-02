@@ -147,7 +147,7 @@ describe("an import coach cannot follow under baseUrl leaves coverage incomplete
   });
 
   test("ALIAS-2: the cause does not claim a correct import is wrong", async () => {
-    const response = await scan('import "@/infra/App.vue";\n', tsconfig({ compilerOptions: { baseUrl: "src", paths: { "@/*": ["*"] } } }), file("src/infra/App.vue", "<template/>\n"));
+    const response = await scan('import "@/infra/App.vue";\n', tsconfig({ compilerOptions: { baseUrl: "src", paths: { "@/*": ["*"] } } }));
 
     const [cause] = causes(response);
     assert.match(cause ?? "", /does not read/);

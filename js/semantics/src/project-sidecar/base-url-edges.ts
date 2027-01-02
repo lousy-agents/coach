@@ -63,12 +63,15 @@ export function judgeBaseUrlEdges(
   return { edges: judged, diagnostics: unfollowedCause(config, unfollowed) };
 }
 
+/** The endings an import can leave off a file it names. */
+const OMITTED_EXTENSIONS = ["ts", "tsx", "d.ts", "mts", "cts", "js", "jsx", "mjs", "cjs", "vue"];
+
 /** Whether the specifier's first segment is a directory, or a source file, directly under the directory. */
 function isHeldUnder(directory: string, specifier: string, repositoryPaths: readonly string[]): boolean {
   const named = `${directory}/${specifier.split("/")[0]}`;
   return repositoryPaths.some((path) => {
     const virtual = toVirtualPath(path);
-    return virtual.startsWith(`${named}/`) || virtual.startsWith(`${named}.`);
+    return virtual === named || virtual.startsWith(`${named}/`) || OMITTED_EXTENSIONS.some((extension) => virtual === `${named}.${extension}`);
   });
 }
 
@@ -79,7 +82,7 @@ function unfollowedCause(config: string, unfollowed: readonly ImportEdgeFact[]):
   return [
     cause(
       config,
-      `${config} declares "baseUrl", and "${first.to.slice("unresolved:".length)}" at ${first.site}${more} resolves to no source file coach read, so layer rules cannot place it; point the import at a file in the repository, or write its alias under "paths" with a target that exists`,
+      `${config} declares "baseUrl", and "${first.to.slice("unresolved:".length)}" at ${first.site}${more} resolves to no source file coach read, so layer rules cannot check it. Coach does not read a .vue file, or a file left out of git, and no change is needed for a correct import of one; repair an import that is broken, or write its alias under "paths" with a target that exists`,
     ),
   ];
 }

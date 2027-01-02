@@ -2,7 +2,7 @@
  * TypeScript 7 removed `baseUrl`: its checker resolves `paths` against the declaring config's directory and no bare
  * specifier against anything else. A project that declares it builds on TypeScript 5 or 6, where it still works, so
  * the compiler here reads a copy of each such config rewritten as TypeScript's own migration advises: every `paths`
- * target anchored on `baseUrl`, and `baseUrl` itself tried after the targets. The repository's files are not changed.
+ * target anchored on `baseUrl`, and `baseUrl` itself tried for a specifier no pattern matches. The repository's files are not changed.
  */
 import { posix } from "node:path";
 
@@ -62,10 +62,10 @@ function rewrite(
     const relative = posix.relative(configDirectory, posix.resolve(baseDirectory, target));
     return relative.startsWith("../") ? relative : `./${relative}`;
   };
-  // TypeScript 5 falls back to baseUrl when every target of the matching pattern misses, so the pattern itself is the
-  // last target; "*" does the same for a specifier no pattern matches.
+  // TypeScript 5 tries baseUrl only for a specifier no pattern matches, never after a matched pattern's targets miss:
+  // "*" stands for that, unless the project declares its own.
   const migrated = Object.fromEntries(
-    Object.entries({ "*": [], ...paths }).map(([pattern, targets]) => [pattern, [...new Set([...targets, pattern].map(anchored))]]),
+    Object.entries({ "*": ["*"], ...paths }).map(([pattern, targets]) => [pattern, targets.map(anchored)]),
   );
   return JSON.stringify({ ...parsed, compilerOptions: { ...(parsed.compilerOptions as object | undefined), paths: migrated } });
 }

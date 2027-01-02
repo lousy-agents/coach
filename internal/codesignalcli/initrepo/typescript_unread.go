@@ -37,10 +37,13 @@ func typeScriptGap(diagnostic projectmodel.Diagnostic) string {
 	return diagnostic.Path + ": " + message + "."
 }
 
-// notReadableYet is whether a cause stays however the repository is edited: an analyzer that did not run, or a
-// configuration that an npm package supplies.
+// notReadableYet is whether a cause can stay however the repository is edited: an analyzer that did not run, a
+// configuration that an npm package supplies, or a baseUrl import of a file coach does not read.
 func notReadableYet(diagnostic projectmodel.Diagnostic) bool {
-	return diagnostic.Code == projectmodel.DiagBackendUnavailable || strings.Contains(diagnostic.Message, unsupportedWording)
+	return diagnostic.Code == projectmodel.DiagBackendUnavailable || diagnostic.Code == baseURLUnresolvedCode || strings.Contains(diagnostic.Message, unsupportedWording)
 }
 
-const unsupportedWording = "not yet supported"
+const (
+	unsupportedWording    = "not yet supported"
+	baseURLUnresolvedCode = "ts_base_url_unresolved_import"
+)

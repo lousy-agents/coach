@@ -48,9 +48,7 @@ func noTypeScriptRules(outcome Outcome, files []File) Outcome {
 	if count == 0 {
 		return noRules(outcome, noDirection)
 	}
-	outcome = noRules(outcome, fmt.Sprintf("%d of the imports in the parts of the code did not resolve, the first %q in %s, so coach cannot say how the parts depend on each other. Fix the path and commit", count, specifier, path))
-	outcome.NextAction = NextAction{Kind: ActionFixAndRerun, Words: outcome.InitWords}
-	return outcome
+	return noRules(outcome, fmt.Sprintf("%d of the imports in the parts of the code did not resolve, the first %q in %s, so coach cannot say how the parts depend on each other. Coach follows committed TypeScript files, so it cannot follow a .vue file or a file left out of git, and a correct import of one needs no change. Repair an import that is broken and run coach codesignal --init again", count, specifier, path))
 }
 
 // unresolvedInUnits counts the unresolved imports of the files that belong to a unit, and gives the first by path.

@@ -283,7 +283,7 @@ One policy reads one language. `--project-language` names it; without the flag i
 
 A TypeScript proposal needs a Coach version after v0.19.0. It also needs a committed `tsconfig.json`, Node 24 or 26 on `PATH`, and a [supported TypeScript](#typescript-project-readiness) that your project or mise installed, which names the version. Coach runs [its own copy](#the-copy-of-typescript-that-coach-runs) of that version: the first time, it downloads it with npm 8.14.0 or later from `PATH`, which needs a network or registry that serves it, and keeps it in your user cache. Where one of these is missing, the status is `needs_prerequisite`, nothing is written, and the report names one next step: the first of `tsconfig.json`, Node, TypeScript and the download that fails. `next_action.command` is `null` there, and the step is the `turn_on` of the `architecture.layer_violation` entry in `rules`.
 
-No rule is proposed where two parts of the code use each other, or where neither depends on the other. Where a TypeScript proposal has no rule and an import in those parts resolves to no file, Coach does not say the parts are unrelated: it names the import, and the next action is `fix_and_rerun`. Imports of stylesheets, images and other data are not counted. Where part of the code cannot be read, no rule is offered and the report names what was not read. Where Coach cannot read it yet, such as a `tsconfig.json` that extends an npm package, the next action is a scan and not a rerun. `required_layer` is never proposed.
+No rule is proposed where two parts of the code use each other, or where neither depends on the other. Where a TypeScript proposal has no rule and an import in those parts resolves to no file, Coach does not say the parts are unrelated: it names the import, and the next action is a scan. A correct import of a `.vue` file or of a file left out of git needs no change. Imports of stylesheets, images and other data are not counted. Where part of the code cannot be read, no rule is offered and the report names what was not read. Where Coach cannot read it yet, such as a `tsconfig.json` that extends an npm package, the next action is a scan and not a rerun. `required_layer` is never proposed.
 
 `--init` takes only `--format`, `--no-interactive`, `--project-language` and `--output`. Any other flag exits `2`.
 
@@ -1166,11 +1166,12 @@ the route search read each one as an import of the file it names.
 
 Coach does this by giving its compiler a rewritten copy, held in memory, of each
 `tsconfig.json` that declares or inherits `baseUrl`, as TypeScript's own
-migration advises. Your files are not changed. The order is TypeScript 5's: the
-targets of the matching `paths` pattern, then `baseUrl`, then a package. Both
-options are inherited through `extends`, and `baseUrl` is relative to the config
-that declares it. A `"*"` entry already in `paths` keeps its targets, and
-`baseUrl` follows them. A specifier that resolves to no file and that a
+migration advises. Your files are not changed. The order is TypeScript 5's.
+A specifier that a `paths` pattern matches is looked up in that pattern's targets
+and then as a package, and never under `baseUrl`, including when the pattern is
+`"*"`. Any other specifier is looked up under `baseUrl` and then as a package.
+Both options are inherited through `extends`, and `baseUrl` is relative to the
+config that declares it. A specifier that resolves to no file and that a
 `package.json` declares, as itself or through `@types/`, is a package.
 
 Coverage is incomplete, with `ts_base_url_unresolved_import`, in two cases:
@@ -1178,8 +1179,9 @@ Coverage is incomplete, with `ts_base_url_unresolved_import`, in two cases:
 - `baseUrl` names a directory outside the repository.
 - A `paths` alias, or a specifier whose first segment names a file or directory
   under `baseUrl`, resolves to no source file Coach read. The cause names the
-  first such import and its line. Point the import at a file in the repository,
-  or write its alias under `paths` with a target that exists.
+  first such import and its line. Coach does not read a `.vue` file or a file
+  left out of git, so a correct import of one needs no change. Repair an import
+  that is broken. `--init` offers a scan here, not a rerun.
 
 An import is left out of the second case when its name ends in `.css`, `.scss`,
 `.sass`, `.less`, `.styl`, `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`,
