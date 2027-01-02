@@ -662,7 +662,7 @@
     },
     {
       "block_id": "go-08",
-      "status": "unfinished",
+      "status": "failed",
       "attempts": [
         {
           "started_at": "2027-01-01T23:49:24.328337Z",
@@ -703,6 +703,14 @@
           "step": "",
           "trials": 2,
           "tokens": 134356
+        },
+        {
+          "started_at": "2027-01-02T00:01:20.971047Z",
+          "ended_at": "2027-01-02T00:02:32.424538Z",
+          "outcome": "harness_error",
+          "step": "",
+          "trials": 2,
+          "tokens": 131719
         }
       ]
     },
