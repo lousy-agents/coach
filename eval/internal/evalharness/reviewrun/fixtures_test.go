@@ -62,7 +62,12 @@ func newBlock(work agent) *block {
 
 func (b *block) run() *block {
 	GinkgoHelper()
-	task, err := reviewtasks.Load(filepath.Join("..", "reviewtasks", "testdata", "go-sample"))
+	return b.runTask(filepath.Join("..", "reviewtasks", "testdata", "go-sample"))
+}
+
+func (b *block) runTask(dir string) *block {
+	GinkgoHelper()
+	task, err := reviewtasks.Load(dir)
 	Expect(err).NotTo(HaveOccurred())
 	b.err = reviewrun.Run(context.Background(), b.settings, b.sandbox, reviewrun.Block{Task: task, Attempt: 1},
 		func(limits reviewrun.Limits) { b.limits = append(b.limits, limits) },
