@@ -1,5 +1,7 @@
 package policyproposal
 
+import "slices"
+
 // goFileRules are the rules a scan applies to Go files with no policy.
 var goFileRules = []string{
 	"complexity.branch_density",
@@ -10,6 +12,19 @@ var goFileRules = []string{
 	"state.hidden_input_mutation",
 	"structure.constructor_density",
 	"structure.pointer_return_density",
+}
+
+// typeScriptFileRules are the rules a scan applies to TypeScript files with no policy.
+var typeScriptFileRules = slices.Sorted(slices.Values(append([]string{
+	"coupling.deep_relative_import",
+	"structure.react_component_orchestration_density",
+}, goFileRules...)))
+
+func fileRulesFor(language string) []string {
+	if language == languageTypeScript {
+		return typeScriptFileRules
+	}
+	return goFileRules
 }
 
 // Verification is what a scan of the proposal would find.

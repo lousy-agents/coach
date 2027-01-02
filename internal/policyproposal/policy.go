@@ -9,6 +9,7 @@ import (
 // which layer every handler must pass through.
 type Policy struct {
 	SchemaVersion    string            `json:"schema_version"`
+	Language         string            `json:"language,omitempty"`
 	Roots            []string          `json:"roots"`
 	Layers           []Layer           `json:"layers,omitempty"`
 	ForbiddenImports []ForbiddenImport `json:"forbidden_imports,omitempty"`

@@ -12,6 +12,7 @@ func (e *UsageError) Error() string { return e.Message }
 
 // Request is what the command was asked for.
 type Request struct {
+	// Language is "" where the command line did not say, and the repository then decides.
 	Language string
 	// Output is the file to create, "" to write nothing.
 	Output string
@@ -22,6 +23,7 @@ const (
 	StatusProposed          = "proposed"
 	StatusNoRules           = "no_rules"
 	StatusAlreadyConfigured = "already_configured"
+	StatusNeedsPrerequisite = "needs_prerequisite"
 )
 
 // Kinds of NextAction.
@@ -31,6 +33,10 @@ const (
 	ActionScan           = "scan"
 	ActionRestorePolicy  = "restore_policy"
 	ActionFixAndRerun    = "fix_and_rerun"
+	ActionInstallNode    = "install_node"
+	ActionAddCompiler    = "add_compiler"
+	ActionAddTSConfig    = "add_tsconfig"
+	ActionFetchCompiler  = "fetch_compiler"
 )
 
 // NextAction is the one thing to do after the command.
@@ -60,16 +66,27 @@ type Outcome struct {
 	Unrelated Pairs
 	// Verification is nil where nothing was proposed, so nothing was checked.
 	Verification *Verification
-	NextAction   NextAction
+	// OtherLanguages are the languages this proposal does not read.
+	OtherLanguages []OtherLanguage
+	// Missing is nil unless the status is needs_prerequisite.
+	Missing *Prerequisite
+	// InitWords is the command that reruns this proposal.
+	InitWords  []string
+	NextAction NextAction
 }
 
-// Init proposes a Go policy for repository, and writes it only where request names an output path.
+// Init proposes a policy for repository, and writes it only where request names an output path.
 func Init(repository Repository, request Request) (Outcome, error) {
-	if request.Language == languageTypeScript {
-		return typeScript(repository, repository.Revision())
+	counts, err := repository.SourceCounts()
+	if err != nil {
+		return Outcome{}, err
 	}
-	outcome := Outcome{Revision: repository.Revision(), Language: languageGo, FileRules: goFileRules}
-	path, existing, err := policyPathFor(repository, languageGo)
+	language := request.Language
+	if language == "" {
+		language = counts.primary()
+	}
+	outcome := newOutcome(repository, request, language, counts)
+	path, existing, err := policyPathFor(repository, language)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -77,5 +94,22 @@ func Init(repository Repository, request Request) (Outcome, error) {
 	if existing.Found {
 		return alreadyConfigured(outcome, existing), nil
 	}
-	return propose(repository, request.Output, outcome)
+	if language == languageTypeScript {
+		return proposeTypeScript(repository, request, outcome)
+	}
+	return proposeGo(repository, request, counts, outcome)
+}
+
+func newOutcome(repository Repository, request Request, language string, counts SourceCounts) Outcome {
+	outcome := Outcome{
+		Revision:       repository.Revision(),
+		Language:       language,
+		FileRules:      fileRulesFor(language),
+		OtherLanguages: counts.besides(language),
+		InitWords:      []string{"coach", "codesignal", "--init"},
+	}
+	if request.Language != "" {
+		outcome.InitWords = append(outcome.InitWords, "--project-language", request.Language)
+	}
+	return outcome
 }

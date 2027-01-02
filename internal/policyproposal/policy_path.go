@@ -3,6 +3,7 @@ package policyproposal
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 const (
@@ -57,8 +58,8 @@ func ScanWords(policyPath string) []string {
 
 // refuseShadowing refuses an output that a scan would load by itself while a policy is already there for another
 // language: the new file would take its place, or never be read.
-func refuseShadowing(repository Repository, output, policyPath string) error {
-	if !LoadedByDefaultScan(output) || output == policyPath {
+func refuseShadowing(repository Repository, output string, outcome Outcome) error {
+	if !LoadedByDefaultScan(output) || output == outcome.PolicyPath {
 		return nil
 	}
 	for _, found := range []string{canonicalPolicyPath, legacyPolicyPath} {
@@ -66,10 +67,10 @@ func refuseShadowing(repository Repository, output, policyPath string) error {
 		if err != nil {
 			return err
 		}
-		if existing.Found && existing.Language != languageGo {
+		if existing.Found && existing.Language != outcome.Language {
 			return &UsageError{Message: fmt.Sprintf(
-				"--output %s: a Coach policy is already at %s, so nothing was written. Run coach codesignal --init --output %s",
-				output, found, policyPath)}
+				"--output %s: a Coach policy is already at %s, so nothing was written. Run %s --output %s",
+				output, found, strings.Join(outcome.InitWords, " "), outcome.PolicyPath)}
 		}
 	}
 	return nil

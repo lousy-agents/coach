@@ -19,7 +19,7 @@ func runInit(dir string, f codesignalFlags, stdout, stderr *os.File) int {
 	if err != nil {
 		return reportInitFailure(stderr, err)
 	}
-	outcome, err := policyproposal.Init(repository, policyproposal.Request{Language: f.projectLanguage, Output: f.output})
+	outcome, err := policyproposal.Init(repository, policyproposal.Request{Language: f.languageFlag().named(), Output: f.output})
 	if err != nil {
 		return reportInitFailure(stderr, err)
 	}

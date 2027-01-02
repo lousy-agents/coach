@@ -19,7 +19,7 @@ type initJSON struct {
 	Status         string                 `json:"status"`
 	Revision       string                 `json:"revision"`
 	Language       string                 `json:"language"`
-	OtherLanguages []struct{}             `json:"other_languages"`
+	OtherLanguages []initOtherLanguage    `json:"other_languages"`
 	PolicyPath     string                 `json:"policy_path"`
 	Written        *string                `json:"written"`
 	Policy         *policyproposal.Policy `json:"policy"`
@@ -79,7 +79,7 @@ func InitJSON(w io.Writer, outcome policyproposal.Outcome) error {
 		Status:         outcome.Status,
 		Revision:       outcome.Revision,
 		Language:       outcome.Language,
-		OtherLanguages: []struct{}{},
+		OtherLanguages: initOtherLanguages(outcome),
 		PolicyPath:     outcome.PolicyPath,
 		Written:        optional(outcome.Written),
 		Policy:         outcome.Policy,
@@ -109,6 +109,10 @@ func initRules(outcome policyproposal.Outcome) []initRule {
 	switch outcome.Status {
 	case policyproposal.StatusProposed:
 		rules = append(rules, initRule{ID: layerBypassRule, State: "off", Reason: requiredLayerReason, TurnOn: requiredLayerTurnOn(outcome)})
+	case policyproposal.StatusNeedsPrerequisite:
+		rules = append(rules,
+			initRule{ID: layerViolationRule, State: "off", Reason: outcome.Reason, TurnOn: prerequisiteStep(outcome)},
+			initRule{ID: layerBypassRule, State: "off", Reason: "it needs the names of the layers first", TurnOn: "write layers and required_layer in " + outcome.PolicyPath})
 	case policyproposal.StatusNoRules:
 		rules = append(rules,
 			initRule{ID: layerViolationRule, State: "off", Reason: outcome.Reason, TurnOn: "write layers and forbidden_imports in " + outcome.PolicyPath},

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/lousy-agents/coach/internal/codesignalcli"
-	"github.com/lousy-agents/coach/internal/codesignalcli/gitrepo"
 	"github.com/lousy-agents/coach/internal/codesignalcli/revisionfs"
 	"github.com/lousy-agents/coach/internal/codesignalcli/sourcescope"
 	"github.com/lousy-agents/coach/internal/policyproposal"
@@ -16,10 +15,6 @@ import (
 
 // GoSources reads the Go project at HEAD through the same model a scan builds, with no go command.
 func (r *Repository) GoSources() (policyproposal.Sources, error) {
-	typeScript, err := r.hasTypeScript()
-	if err != nil {
-		return policyproposal.Sources{}, err
-	}
 	snapshot, err := revisionfs.New(r.root, r.revision)
 	if err != nil {
 		return policyproposal.Sources{}, fmt.Errorf("reading the HEAD snapshot: %w", err)
@@ -32,7 +27,7 @@ func (r *Repository) GoSources() (policyproposal.Sources, error) {
 		return policyproposal.Sources{}, fmt.Errorf("finding Go modules: %w", err)
 	}
 	if len(discovered.Roots) == 0 {
-		return policyproposal.Sources{HasTypeScript: typeScript, Unread: unread(discovered.Coverage)}, nil
+		return policyproposal.Sources{Unread: unread(discovered.Coverage)}, nil
 	}
 	model, err := projectmodel.BuildGoModel(snapshot, projectmodel.SnapshotMeta{Revision: r.revision}, projectmodel.GoBuildOptions{
 		Roots:    discovered.Roots,
@@ -43,7 +38,7 @@ func (r *Repository) GoSources() (policyproposal.Sources, error) {
 		return policyproposal.Sources{}, fmt.Errorf("reading Go imports: %w", err)
 	}
 	files := withCompilerFacts(snapshot, ownSources(model))
-	return policyproposal.Sources{Files: files, Roots: discovered.Roots, HasTypeScript: typeScript, Unread: unread(model.Coverage)}, nil
+	return policyproposal.Sources{Files: files, Roots: discovered.Roots, Unread: unread(model.Coverage)}, nil
 }
 
 // ownSources is the model's files that are the project's own production code, each with one entry per statement that
@@ -71,14 +66,4 @@ func notBuilt(file string) bool {
 	return slices.ContainsFunc(strings.Split(path.Dir(file), "/"), func(segment string) bool {
 		return segment == "node_modules" || strings.HasPrefix(segment, "_")
 	})
-}
-
-func (r *Repository) hasTypeScript() (bool, error) {
-	files, _, err := gitrepo.DiscoverTrackedFiles(r.root, r.revision)
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(files, func(file gitrepo.SelectedFile) bool {
-		return projectmodel.TypeScriptFirstPartySource(".", file.Path)
-	}), nil
 }

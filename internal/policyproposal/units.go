@@ -12,7 +12,8 @@ var (
 	containerDirectories = []string{".", "internal", "src", "pkg", "web", "frontend", "web/src", "frontend/src"}
 )
 
-func leftOutOfDerivation(dir string) bool {
+// LeftOutOfDerivation is whether a directory holds tests, mocks or generated code, which no rule is derived from.
+func LeftOutOfDerivation(dir string) bool {
 	segments := strings.Split(dir, "/")
 	return slices.Contains(generatedTopLevel, segments[0]) ||
 		slices.ContainsFunc(segments, func(s string) bool { return slices.Contains(testSupportDirectories, s) })
