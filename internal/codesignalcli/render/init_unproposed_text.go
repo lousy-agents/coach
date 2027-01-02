@@ -10,6 +10,10 @@ import (
 
 func writeUnproposedText(out *strings.Builder, outcome policyproposal.Outcome) {
 	writePairsText(out, outcome.Unrelated, "with no direct dependency found between them")
+	writePairsText(out, outcome.NotFollowed, "where an import between them was, or may have been, not followed")
+	if len(outcome.UntracedImports) > 0 {
+		fmt.Fprintf(out, "Not traced to a file or a dependency: %s.\n", named(outcome.UntracedImports))
+	}
 	writePairsText(out, outcome.Cycles, "that import each other in a cycle")
 }
 
@@ -26,4 +30,19 @@ func writePairsText(out *strings.Builder, pairs policyproposal.Pairs, kind strin
 		more = fmt.Sprintf(", and %d more", rest)
 	}
 	fmt.Fprintf(out, "No rule for %d %s %s: %s%s.\n", pairs.Count, plural(pairs.Count, "pair", "pairs"), kind, strings.Join(named, ", "), more)
+}
+
+const namedImports = 5
+
+// named is the first few of the specifiers, and how many more there are.
+func named(specifiers []string) string {
+	shown := specifiers[:min(len(specifiers), namedImports)]
+	safe := make([]string, len(shown))
+	for i, specifier := range shown {
+		safe[i] = shellword.Display(specifier)
+	}
+	if rest := len(specifiers) - len(shown); rest > 0 {
+		return fmt.Sprintf("%s, and %d more", strings.Join(safe, ", "), rest)
+	}
+	return strings.Join(safe, ", ")
 }

@@ -19,12 +19,13 @@ func LeftOutOfDerivation(dir string) bool {
 		slices.ContainsFunc(segments, func(s string) bool { return slices.Contains(testSupportDirectories, s) })
 }
 
-// unitsOf is the units the directories belong to, sorted. Of two nested units only the outer one stays, so layer
-// prefixes never overlap.
-func unitsOf(dirs []string) []string {
+// unitsOf is the units the files belong to, sorted. Of two nested units only the outer one stays, so layer prefixes
+// never overlap.
+func unitsOf(files []File) []string {
+	divided := layoutOf(files)
 	var candidates []string
-	for _, dir := range dirs {
-		if unit, ok := unitOf(dir); ok {
+	for _, file := range files {
+		if unit, ok := divided.unitFor(file); ok {
 			candidates = append(candidates, unit)
 		}
 	}

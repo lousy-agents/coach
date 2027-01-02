@@ -36,7 +36,11 @@ func (r *Repository) TypeScriptSources() (policyproposal.Sources, error) {
 		return policyproposal.Sources{Missing: &missing}, nil
 	}
 	gaps, unsupported := unreadTypeScript(model.Coverage)
-	return policyproposal.Sources{Files: typeScriptOwnSources(model), Roots: roots, Unread: gaps, Unsupported: unsupported}, nil
+	files, unfollowed, err := r.withPackages(model, typeScriptOwnSources(model))
+	if err != nil {
+		return policyproposal.Sources{}, err
+	}
+	return policyproposal.Sources{Files: files, Roots: roots, Unread: gaps, Unsupported: unsupported, Unfollowed: unfollowed}, nil
 }
 
 // typeScriptRoots is the directories with a tsconfig.json, but for those under test and generated code.

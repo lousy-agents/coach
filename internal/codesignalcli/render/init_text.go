@@ -55,7 +55,7 @@ func writeProposalText(out *strings.Builder, outcome policyproposal.Outcome) {
 	fmt.Fprintf(out, "\nOff: required layer (a layer that every route handler must pass through to reach the database).\n  Why: %s.\n"+
 		"  Until it is set, a handler that calls the database directly is not reported.\n  Turn on: %s\n\n", requiredLayerReason, requiredLayerTurnOn(outcome))
 	writeOtherLanguagesBlock(out, outcome.OtherLanguages)
-	writeRuleBreaksText(out, outcome.Verification, brokenRuleState(outcome.Written))
+	writeRuleBreaksText(out, outcome, brokenRuleState(outcome.Written))
 	out.WriteString("Next: a person decides whether to adopt these rules. If you are an agent, show this list and stop.\n")
 	writeAdoptionSteps(out, outcome)
 }
@@ -79,21 +79,6 @@ func brokenRuleState(written string) string {
 		return "The rule it breaks is in effect now."
 	default:
 		return "A scan applies the rule it breaks only when told to read the file."
-	}
-}
-
-func writeRuleBreaksText(out *strings.Builder, verification *policyproposal.Verification, ruleState string) {
-	switch {
-	case len(verification.Findings) > 0:
-		fmt.Fprintf(out, "Rule breaks at this commit: %d.\n", len(verification.Findings))
-		for _, finding := range verification.Findings {
-			fmt.Fprintf(out, "  %s:%d breaks \"%s must not import %s\". %s\n",
-				shellword.Display(finding.Path), finding.Line, shellword.Display(finding.From), shellword.Display(finding.To), ruleState)
-		}
-		out.WriteString("\n")
-	case verification.Complete:
-		out.WriteString("Rule breaks at this commit: 0. That is expected, because the rules copy today's imports.\n" +
-			"They can forbid an import you want, or miss one you do not want.\n\n")
 	}
 }
 

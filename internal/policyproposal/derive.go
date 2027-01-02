@@ -10,6 +10,7 @@ import (
 func Derive(files []File) Proposal {
 	units := buildUnitGraph(files)
 	d := newDerivation(units, buildCodeGraph(files, units), buildPackageGraph(files))
+	d.hidden = hiddenImportsOf(files, units)
 	for i, a := range d.graph.units {
 		for _, b := range d.graph.units[i+1:] {
 			d.judge(a, b)
@@ -26,6 +27,7 @@ type derivation struct {
 	names    map[string]string
 	named    map[string]bool
 	proposal Proposal
+	hidden   hiddenImports
 }
 
 func newDerivation(graph unitGraph, code codeGraph, packages packageGraph) *derivation {
@@ -46,6 +48,8 @@ func (d *derivation) judge(a, b string) {
 		d.forbid(a, b)
 	case aReachesB:
 		d.forbid(b, a)
+	case d.hidden.between(a, b):
+		d.proposal.NotFollowed.add(a, b)
 	default:
 		d.proposal.Unrelated.add(a, b)
 	}
@@ -53,6 +57,10 @@ func (d *derivation) judge(a, b string) {
 
 // forbid proposes that from must not import to, which reaches it.
 func (d *derivation) forbid(from, to string) {
+	if d.hidden.mayBreak(from, to) {
+		d.proposal.NotFollowed.add(min(from, to), max(from, to))
+		return
+	}
 	chain := d.chains[to][from]
 	d.proposal.Rules = append(d.proposal.Rules, Rule{From: d.names[from], To: d.names[to], Chain: chain, Weak: d.graph.restsOnOneStatement(chain), CompilerEnforced: d.packages.rejectedByCompiler(from, to)})
 	d.named[from], d.named[to] = true, true

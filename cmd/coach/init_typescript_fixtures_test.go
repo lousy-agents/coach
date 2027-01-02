@@ -31,7 +31,12 @@ type initLanguagesReport struct {
 		TurnOn           string `json:"turn_on"`
 		CompilerEnforced *bool  `json:"compiler_enforced"`
 	} `json:"rules"`
-	Written    *string `json:"written"`
+	Written            *string  `json:"written"`
+	UnfollowedPackages []string `json:"unfollowed_packages"`
+	Unproposed         struct {
+		Unrelated   initReportPairs `json:"unrelated"`
+		NotFollowed initReportPairs `json:"not_followed"`
+	} `json:"unproposed"`
 	NextAction struct {
 		Kind           string  `json:"kind"`
 		RequiresPerson bool    `json:"requires_person"`
@@ -80,4 +85,9 @@ func pathOfOnly(stubs map[string]string) string {
 		Expect(os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755)).To(Succeed())
 	}
 	return dir
+}
+
+type initReportPairs struct {
+	Count  int         `json:"count"`
+	Sample [][2]string `json:"sample"`
 }

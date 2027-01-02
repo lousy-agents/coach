@@ -68,6 +68,12 @@ type Outcome struct {
 	Verification *Verification
 	// OtherLanguages are the languages this proposal does not read.
 	OtherLanguages []OtherLanguage
+	// UnfollowedPackages are the packages that imports by name were not followed to, so no rule forbids importing them.
+	UnfollowedPackages []string
+	// NotFollowed are the pairs of packages with an import between them that was not followed, or may be one.
+	NotFollowed Pairs
+	// UntracedImports are specifiers that reach no file and that no manifest accounts for.
+	UntracedImports []string
 	// Missing is nil unless the status is needs_prerequisite.
 	Missing *Prerequisite
 	// InitWords is the command that reruns this proposal.

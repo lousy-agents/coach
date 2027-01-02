@@ -16,11 +16,7 @@ type unitGraph struct {
 // around it, and no proposed rule is one the kept files already break.
 func buildUnitGraph(files []File) unitGraph {
 	kept := slices.DeleteFunc(slices.Clone(files), func(f File) bool { return LeftOutOfDerivation(path.Dir(f.Path)) })
-	dirs := make([]string, len(kept))
-	for i, file := range kept {
-		dirs[i] = path.Dir(file.Path)
-	}
-	graph := unitGraph{units: unitsOf(dirs), statements: map[string]map[string]int{}}
+	graph := unitGraph{units: unitsOf(kept), statements: map[string]map[string]int{}}
 	for _, file := range kept {
 		graph.addImportsOf(file)
 	}
