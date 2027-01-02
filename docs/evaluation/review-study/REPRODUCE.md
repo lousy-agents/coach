@@ -93,7 +93,7 @@ Grading the records again runs the hidden tests in Docker, in images that each t
 The runner was written for our own computer, and it starts only with a committed permission of the repository's owner. `mise run eval-review-host-check` shows what your computer lacks, and runs one full task with a stand-in for the model. To run it yourself, make a fork and write your own `eval/protocol/decisions/15.15.json` there. [host-and-release.md](host-and-release.md) says what the runner does.
 
 - **Start from commit `5d16b6cc`.** In your fork, get it with `git fetch https://github.com/lousy-agents/coach refs/pull/1603/head` and then `git checkout 5d16b6cc`. It has the tasks, prompts and hook script of our runs, and repairs for the two faults of our runner that they showed. Our runs started from `974e4a31`, before those repairs. `main` has a newer hook script, and the runner refuses a hook that differs from the plan's.
-- **Write your own plan.** That commit holds our frozen plan, `eval/protocol/coach-vs-blind-review.json`, and your own has to replace it. Our last permitted start, 2 January 2027 at 18:00 UTC, has passed, so your plan needs its own `clock`.
+- **Write your own plan.** That commit holds our frozen plan, `eval/protocol/coach-vs-blind-review.json`, and your own has to replace it. Our last permitted start, 2 January 2027 at 18:00 UTC, has passed, so your plan needs its own `clock`, in [`protocol.draft.json`](protocol.draft.json) too, because the runner compares the two.
 
 The repository and branch names in `eval/internal/evalharness/reviewhost/git.go` have to be yours.
 
@@ -104,6 +104,8 @@ One new run often differs from ours, and that alone does not make either wrong. 
 ## The check of the findings
 
 After the results were known, AI agents checked all 97 findings of the reviews against the code, without being told where each came from. [`eval/review-study/exploratory`](../../../eval/review-study/exploratory/README.md) has the instructions and every verdict. This was not in the plan. Judging needs a reader, so you can repeat it but not recompute it.
+
+`node eval/review-study/exploratory/tokens-per-line.mjs` prints the tokens per changed line in [`tokens-per-line.md`](../../../eval/review-study/exploratory/tokens-per-line.md).
 
 ## Use your own tasks
 
