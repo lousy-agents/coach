@@ -32,7 +32,7 @@ func layoutOf(files []File) layout {
 
 func (l layout) crossesPackages(file File, packageOfDir map[string]string) bool {
 	dir := path.Dir(file.Path)
-	return !l.leftOut(file, dir) && slices.ContainsFunc(file.Imports, func(imported string) bool {
+	return !l.leftOut(file, dir) && slices.ContainsFunc(slices.Concat(file.Imports, file.Unseen), func(imported string) bool {
 		to, known := packageOfDir[imported]
 		if !known {
 			_, side := sideFolderHolding(imported)

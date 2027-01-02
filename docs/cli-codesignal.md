@@ -287,6 +287,8 @@ No rule is proposed where two parts of the code use each other, or where neither
 
 A part is a directory of the repository, named by its path. In TypeScript, an npm package below the repository root is a directory with a `package.json` that has a `name` and is not a workspace root (no `workspaces` field and no `pnpm-workspace.yaml` beside it). Where an import crosses from one such package to another, or between a package and code outside every package, each package is one part. Where none does, the parts are the directories inside each package. A TypeScript directory named `scripts`, `example`, `examples`, `bench`, `benchmark`, `benchmarks`, `build` or `dist` is left out of the parts unless an import in code outside every such directory names something in it; test and generated code do not count. Go proposals are not affected.
 
+A scan follows an import of one of these packages by name only where it leads to committed source. Where `exports` or `main` points at build output, it does not, and reads the import as external. `--init` then proposes no rule that forbids importing that package and no rule that such an import already breaks, and names the package: in `unfollowed_packages`, and in the text report in place of a count of zero rule breaks. A package is treated as followed where some import of it by name already leads to a file, or where every entry point its manifest names under the standard conditions is committed TypeScript.
+
 `--init` takes only `--format`, `--no-interactive`, `--project-language` and `--output`. Any other flag exits `2`.
 
 A run that reports a status exits `0`, and rule breaks or an incomplete check of the proposal do not change that.
@@ -321,6 +323,7 @@ When a policy is already there, `--init` reports `already_configured` and writes
 | `policy` | The proposed [policy file](#write-the-policy-file), `null` unless `proposed`. |
 | `file_rules` | The rule IDs that need no policy. |
 | `rules` | One entry for each rule, with `id` and `state` (`proposed` or `off`). A proposed entry has `from`, `to`, `chain` (the shortest import chain behind it), `weak` (a step of the chain is a single import) and `compiler_enforced`. `compiler_enforced` is `false` for TypeScript. An `off` entry has `reason` and `turn_on`. `rules` is empty for `already_configured`. |
+| `unfollowed_packages` | The names of the repository's packages whose imports by name `--init` could not follow, so that no rule forbids importing them. Else empty. |
 | `unproposed` | `cycle` and `unrelated`, the pairs with no rule, each with `count` and a `sample` of up to five pairs. |
 | `findings` | One entry for each proposed rule the code already breaks: `rule_id`, `path`, `line`, `from`, `to`. `findings` is empty unless `status` is `proposed`, so an empty list says nothing about an existing policy. |
 | `verification` | `complete` and `causes` for the check of the proposal, `null` unless `proposed`. |

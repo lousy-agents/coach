@@ -36,3 +36,9 @@ func (l layout) leftOut(file File, dir string) bool {
 	folder, side := sideFolderHolding(dir)
 	return side && path.Ext(file.Path) != ".go" && !l.productSideFolders[folder]
 }
+
+// InSideFolder is whether a directory lies in a folder named for scripts, examples, benchmarks or build output.
+func InSideFolder(dir string) bool {
+	_, side := sideFolderHolding(dir)
+	return side
+}

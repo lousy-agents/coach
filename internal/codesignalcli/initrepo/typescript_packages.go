@@ -8,28 +8,40 @@ import (
 
 	"github.com/lousy-agents/coach/internal/codesignalcli/revisionfs"
 	"github.com/lousy-agents/coach/internal/policyproposal"
+	"github.com/lousy-agents/coach/pkg/projectmodel"
 )
 
-// withPackages sets on each file the npm package below the repository root that holds it, as committed at HEAD.
-func (r *Repository) withPackages(files []policyproposal.File) ([]policyproposal.File, error) {
+// withPackages sets on each file the npm package below the repository root that holds it, and what it imports by name
+// that the model does not follow, both as committed at HEAD.
+func (r *Repository) withPackages(model projectmodel.Model, files []policyproposal.File) ([]policyproposal.File, []policyproposal.UnfollowedPackage, error) {
 	snapshot, err := revisionfs.New(r.root, r.revision)
 	if err != nil {
-		return nil, fmt.Errorf("reading the HEAD snapshot: %w", err)
+		return nil, nil, fmt.Errorf("reading the HEAD snapshot: %w", err)
 	}
 	defer revisionfs.Release(snapshot)
 
-	packages := packageFinder{snapshot: snapshot, found: map[string]string{}}
+	packages := packageFinder{snapshot: snapshot, found: map[string]string{}, manifests: map[string]manifest{}}
 	placed := make([]policyproposal.File, len(files))
 	for i, file := range files {
 		file.Package = packages.holding(path.Dir(file.Path))
 		placed[i] = file
 	}
-	return placed, nil
+	marked, unfollowed := unfollowedImports(snapshot, model, placed, packages.manifests)
+	return marked, unfollowed, nil
 }
 
 type packageFinder struct {
-	snapshot fs.FS
-	found    map[string]string
+	snapshot  fs.FS
+	found     map[string]string
+	manifests map[string]manifest
+}
+
+// manifest is what of a package.json says how the package is named and entered.
+type manifest struct {
+	Name       string          `json:"name"`
+	Workspaces json.RawMessage `json:"workspaces"`
+	Main       string          `json:"main"`
+	Exports    json.RawMessage `json:"exports"`
 }
 
 // holding is the nearest package directory at or above dir, "" if none is below the root.
@@ -55,13 +67,13 @@ func (p packageFinder) isPackage(dir string) bool {
 	if err != nil {
 		return false
 	}
-	var manifest struct {
-		Name       string          `json:"name"`
-		Workspaces json.RawMessage `json:"workspaces"`
-	}
-	if json.Unmarshal(content, &manifest) != nil || manifest.Name == "" || manifest.Workspaces != nil {
+	var declared manifest
+	if json.Unmarshal(content, &declared) != nil || declared.Name == "" || declared.Workspaces != nil {
 		return false
 	}
-	_, err = fs.Stat(p.snapshot, path.Join(dir, "pnpm-workspace.yaml"))
-	return err != nil
+	if _, err = fs.Stat(p.snapshot, path.Join(dir, "pnpm-workspace.yaml")); err == nil {
+		return false
+	}
+	p.manifests[dir] = declared
+	return true
 }

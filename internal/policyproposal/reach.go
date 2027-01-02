@@ -1,6 +1,9 @@
 package policyproposal
 
-import "path"
+import (
+	"path"
+	"slices"
+)
 
 // codeGraph is the imports of all the repository's code, directories in no unit included. It only withholds rules: a
 // unit that already depends on another by any path makes "must not import" wrong. A node is a unit, or a directory
@@ -13,7 +16,7 @@ func buildCodeGraph(files []File, units unitGraph) codeGraph {
 	graph := codeGraph{imports: map[string][]string{}}
 	for _, file := range files {
 		from := units.nodeOf(path.Dir(file.Path))
-		for _, imported := range file.Imports {
+		for _, imported := range slices.Concat(file.Imports, file.Unseen) {
 			graph.imports[from] = append(graph.imports[from], units.nodesNamedBy(imported)...)
 		}
 	}

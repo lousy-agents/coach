@@ -40,6 +40,8 @@ type Sources struct {
 	Unread []string
 	// Unsupported is whether some of Unread is there because Coach cannot read it yet, so no edit and rerun supplies it.
 	Unsupported bool
+	// Unfollowed is the packages that a scan does not see imported by name.
+	Unfollowed []UnfollowedPackage
 	// Missing is what has to be in place before a TypeScript project can be read, nil when it was read.
 	Missing *Prerequisite
 }

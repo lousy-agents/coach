@@ -28,7 +28,9 @@ type initJSON struct {
 	Unproposed     initUnproposed         `json:"unproposed"`
 	Findings       []initFinding          `json:"findings"`
 	Verification   *initVerification      `json:"verification"`
-	NextAction     initNextAction         `json:"next_action"`
+	// UnfollowedPackages are the packages whose imports by name were not followed.
+	UnfollowedPackages []string       `json:"unfollowed_packages"`
+	NextAction         initNextAction `json:"next_action"`
 }
 
 type initRule struct {
@@ -88,6 +90,8 @@ func InitJSON(w io.Writer, outcome policyproposal.Outcome) error {
 		Unproposed:     initUnproposed{Cycle: initPairsOf(outcome.Cycles), Unrelated: initPairsOf(outcome.Unrelated)},
 		Findings:       initFindings(outcome.Verification),
 		Verification:   initVerificationOf(outcome.Verification),
+
+		UnfollowedPackages: append([]string{}, outcome.UnfollowedPackages...),
 		NextAction: initNextAction{
 			Kind:           outcome.NextAction.Kind,
 			RequiresPerson: outcome.NextAction.RequiresPerson,
