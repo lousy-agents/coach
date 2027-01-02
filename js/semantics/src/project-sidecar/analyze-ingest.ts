@@ -1,5 +1,7 @@
 import type { Project } from "typescript/unstable/sync";
 
+import { judgeBaseUrlEdges } from "./base-url-edges.js";
+import type { BaseUrl } from "./base-url.js";
 import type { CompilerBundle } from "./analyze-types.js";
 import { extractEdgesForProject } from "./edges.js";
 import type { CallGraphEdgeFact, Diagnostic, ImportEdgeFact, ReachabilityFactWire } from "./protocol.js";
@@ -23,6 +25,7 @@ export class ProjectScan {
     readonly reachabilityFacts: ReachabilityFactWire[],
     readonly diagnostics: Diagnostic[],
     readonly seenConfigDiagnostics: Set<string>,
+    private readonly baseUrl: { baseUrls: ReadonlyMap<string, BaseUrl>; repositoryPaths: readonly string[] },
   ) {}
 
   /** The standard-library cause is one cause for the run, whichever project raised it first. */
@@ -53,7 +56,11 @@ export class ProjectScan {
     if (!ingested.configComplete) this.complete = false;
     this.diagnostics.push(...ingested.diagnostics.filter((d) => !this.hasRunLevelCause(d)));
     for (const path of ingested.newlyVisited) this.visited.add(path);
-    this.edges.push(...ingested.edges);
+    const declared = this.baseUrl.baseUrls.get(project.configFileName);
+    const judged = declared ? judgeBaseUrlEdges(ingested.edges, declared, snapshot, this.baseUrl.repositoryPaths) : undefined;
+    if (judged && judged.diagnostics.length > 0) this.complete = false;
+    this.diagnostics.push(...(judged?.diagnostics ?? []));
+    this.edges.push(...(judged?.edges ?? ingested.edges));
     for (const path of ingested.reachNewlyVisited) this.reachVisited.add(path);
     for (const sourceId of ingested.reachSources) this.reachSourcesVisited.add(sourceId);
     for (const sourceId of ingested.reachUncleanSources) this.reachUncleanSources.add(sourceId);

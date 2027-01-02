@@ -79,6 +79,7 @@ var projectCauses = map[string]projectCause{
 	"ts_no_project_config":                               {ProjectCauseModel, false},
 	"ts_config_diagnostic":                               {ProjectCauseModel, false},
 	domain.DiagTSConfigSymlinkNotFollowed:                {ProjectCauseModel, false},
+	"ts_base_url_unresolved_import":                      {ProjectCauseModel, false},
 	"ts_extends_cycle":                                   {ProjectCauseModel, false},
 	"ts_reference_cycle":                                 {ProjectCauseModel, false},
 	"ts_reference_outside_repository":                    {ProjectCauseModel, false},

@@ -1,3 +1,4 @@
+import { migrateBaseUrl, type BaseUrlMigration } from "./base-url.js";
 import { busyWaitMs, ProjectScan } from "./analyze-ingest.js";
 import { compilerLibDirectories, standardLibraryReader } from "./standard-library-reader.js";
 import { computeRootScopes, countFilesListedByMultipleProjects } from "./analyze-roots.js";
@@ -32,7 +33,7 @@ export { SidecarBackendError };
 
 export function analyzeProject(opts: AnalyzeOptions): AnalyzeResult {
   const deadline = opts.timeoutMs && opts.timeoutMs > 0 ? Date.now() + opts.timeoutMs : undefined;
-  const snapshot = buildProjectSnapshot(opts.files, opts.compiler.confineFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));
+  const snapshot = snapshotOf(opts, opts.files);
   const discovery = discoverProjectConfigs(opts.files, opts.roots);
   const tsconfigPaths = discovery.paths;
   const counts: Record<string, number> = { files_seen: opts.files.length, tsconfig_count: tsconfigPaths.length };
@@ -46,12 +47,41 @@ export function analyzeProject(opts: AnalyzeOptions): AnalyzeResult {
     return timeoutBeforeStart(counts, opts.timeoutMs ?? 0, opts.roots, snapshot, opts.files);
   }
 
-  const session = startAnalysisSession(snapshot, opts.compiler.startSession, opts.tsserverPath);
+  const opening = openAnalysisProjects(snapshot, discovery, opts);
   try {
-    return runProjects(session, snapshot, discovery, opts, deadline, counts);
+    return runProjects(opening, discovery, opts, deadline, counts);
   } finally {
-    session.close();
+    opening.session.close();
   }
+}
+
+interface Opening {
+  session: CompilerSession;
+  snapshot: ProjectSnapshot;
+  projects: readonly Project[];
+  baseUrls: BaseUrlMigration["declared"];
+}
+
+/** Opens the discovered configs, and opens them again over migrated copies where any of them declares `baseUrl`. */
+function openAnalysisProjects(snapshot: ProjectSnapshot, discovery: ConfigDiscovery, opts: AnalyzeOptions): Opening {
+  const open = (view: ProjectSnapshot): Opening => {
+    const session = startAnalysisSession(view, opts.compiler.startSession, opts.tsserverPath);
+    try {
+      return { session, snapshot: view, projects: session.openProjects(discovery.paths.map(toVirtualPath)), baseUrls: new Map() };
+    } catch (err) {
+      session.close();
+      throw err;
+    }
+  };
+  const first = open(snapshot);
+  const migration = migrateBaseUrl(first.projects, opts.files, snapshot);
+  if (migration.files === undefined) return { ...first, baseUrls: migration.declared };
+  first.session.close();
+  return { ...open(snapshotOf(opts, migration.files)), baseUrls: migration.declared };
+}
+
+function snapshotOf(opts: AnalyzeOptions, files: readonly ProjectFile[]): ProjectSnapshot {
+  return buildProjectSnapshot(files, opts.compiler.confineFileSystem, opts.listingPaths, standardLibraryReader(compilerLibDirectories(opts.tsserverPath)));
 }
 
 function emptyComplete(
@@ -141,15 +171,14 @@ function startAnalysisSession(snapshot: ProjectSnapshot, startSession: CompilerB
 }
 
 function runProjects(
-  session: CompilerSession,
-  snapshot: ProjectSnapshot,
+  { snapshot, projects: opened, baseUrls }: Opening,
   discovery: ConfigDiscovery,
   opts: AnalyzeOptions,
   deadline: number | undefined,
   counts: Record<string, number>,
 ): AnalyzeResult {
   // Sorted by config path, so a file that several projects list is read once, by the first of them.
-  const projects = [...session.openProjects(discovery.paths.map(toVirtualPath))].sort((a, b) => (a.configFileName < b.configFileName ? -1 : a.configFileName > b.configFileName ? 1 : 0));
+  const projects = [...opened].sort((a, b) => (a.configFileName < b.configFileName ? -1 : a.configFileName > b.configFileName ? 1 : 0));
   const visited = new Set<string>();
   const reachVisited = new Set<string>();
   const reachSourcesVisited = new Set<string>();
@@ -159,7 +188,8 @@ function runProjects(
   const reachabilityFacts: ReachabilityFactWire[] = [];
   const diagnostics: Diagnostic[] = [...discovery.diagnostics];
   const seenConfigDiagnostics = new Set<string>();
-  const scan = new ProjectScan(visited, reachVisited, reachSourcesVisited, reachUncleanSources, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics);
+  const repositoryPaths = [...opts.files.map((f) => f.path), ...(opts.listingPaths ?? [])];
+  const scan = new ProjectScan(visited, reachVisited, reachSourcesVisited, reachUncleanSources, edges, callGraph, reachabilityFacts, diagnostics, seenConfigDiagnostics, { baseUrls, repositoryPaths });
 
   for (const project of projects) {
     if (opts.testDelayMsPerProject) busyWaitMs(opts.testDelayMsPerProject);
