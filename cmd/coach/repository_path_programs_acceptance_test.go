@@ -328,7 +328,7 @@ var _ = Describe("the programs coach starts when PATH reaches into the scanned r
 		Expect(ran).NotTo(BeAnExistingFile(), "stderr: %s", stderr)
 	})
 
-	It("finds npm in the person's own directory when their home is the scanned repository", func() {
+	It("finds npm in the person's own directory when their home is the scanned repository", Label("ts-project-backend"), func() {
 		skipWithoutRealTypeScriptCompiler()
 		project := repositoryWithPolicyRoots(".")
 		installRealTypescriptCompiler(project, true)
