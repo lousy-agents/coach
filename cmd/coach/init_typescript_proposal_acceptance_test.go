@@ -18,6 +18,7 @@ var _ = Describe("coach codesignal --init on a TypeScript repository", Label("ts
 
 	It("AC-1.1: proposes the directions its imports follow, fetching coach's TypeScript first and writing nothing", func() {
 		repo := newTypeScriptShopRepo()
+		before := gitStatusOf(repo)
 
 		report, stderr := runCoachInitLanguages(repo, emptyCache)
 
@@ -32,7 +33,7 @@ var _ = Describe("coach codesignal --init on a TypeScript repository", Label("ts
 		Expect(report.FileRules).To(ContainElement("coupling.deep_relative_import"))
 		Expect(report.OtherLanguages).To(BeEmpty())
 		Expect(report.NextAction.Kind).To(Equal("review_and_adopt"))
-		Expect(gitStatusOf(repo)).To(Equal("!! node_modules/\n"))
+		Expect(gitStatusOf(repo)).To(Equal(before))
 	})
 
 	It("AC-2.2: writes a policy that a plain scan then reads as a TypeScript policy", func() {
@@ -43,7 +44,7 @@ var _ = Describe("coach codesignal --init on a TypeScript repository", Label("ts
 
 		Expect(report.Written).To(HaveValue(Equal(initPolicyPath)))
 		Expect(exitCode).To(Equal(0), "stderr: %s", stderr)
-		Expect(string(stdout)).To(ContainSubstring(`"language": "typescript"`))
+		Expect(string(stdout)).To(ContainSubstring(`"project_language":{"language":"typescript","source":"policy"}`))
 	})
 
 	It("proposes nothing while a source file cannot be parsed, and says which", func() {
@@ -108,14 +109,21 @@ var _ = Describe("coach codesignal --init where a TypeScript proposal lacks a pr
 		expectOneNextStep(repo, cacheAndPath(path), "install_node", "found v22.1.0", "install Node 24 or 26")
 	})
 
-	It("AC-3.1: asks for TypeScript when the project installed none", func() {
-		skipWithoutRealTypeScriptCompiler()
-		repo := newTempGitRepo()
-		commitTypeScriptShop(repo)
+	DescribeTable("AC-3.1: asks for TypeScript when the project installed none",
+		func(declares bool, next string) {
+			skipWithoutRealTypeScriptCompiler()
+			repo := newTempGitRepo()
+			commitTypeScriptShop(repo)
+			if declares {
+				commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
+			}
 
-		expectOneNextStep(repo, append(cacheAndPath(os.Getenv("PATH")), "HOME="+GinkgoT().TempDir()), "add_compiler",
-			"typescript_compiler_missing", "npm install -D typescript@")
-	})
+			expectOneNextStep(repo, append(cacheAndPath(os.Getenv("PATH")), "HOME="+GinkgoT().TempDir()), "add_compiler",
+				"typescript_compiler_missing", next)
+		},
+		Entry("and declares none", false, "npm install -D typescript@"),
+		Entry("and declares one it has not installed", true, "install this project's dependencies"),
+	)
 
 	It("AC-3.1: says which npm it needs when it cannot fetch TypeScript for want of one", func() {
 		repo := newTypeScriptShopRepo()

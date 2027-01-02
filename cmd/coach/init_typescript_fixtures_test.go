@@ -57,6 +57,7 @@ func newTypeScriptShopRepo() string {
 	skipWithoutRealTypeScriptCompiler()
 	repo := newTempGitRepo()
 	commitTypeScriptShop(repo)
+	commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
 	installRealTypescriptCompiler(repo, true)
 	return repo
 }

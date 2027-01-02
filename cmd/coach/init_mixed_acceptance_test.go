@@ -50,6 +50,7 @@ var _ = Describe("coach codesignal --init on a repository with Go and TypeScript
 		skipWithoutRealTypeScriptCompiler()
 		repo := newShopRepo()
 		commitTypeScriptShop(repo)
+		commitFile(repo, "package.json", tsRealCompilerPackageJSON(realTypescriptVersion()))
 		installRealTypescriptCompiler(repo, true)
 		commitFile(repo, initPolicyPath, initExistingGoPolicy)
 
