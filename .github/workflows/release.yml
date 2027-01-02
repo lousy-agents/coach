@@ -408,6 +408,7 @@ jobs:
           RELEASED_SHA: ${{ needs.verify-release-commit.outputs.sha }}
 
       - name: Check that a maintainer must approve, and that the Mac and Windows installs passed
+        id: gate
         run: .github/scripts/verify-noshow-release.sh "$RELEASED_SHA"
         env:
           RELEASED_SHA: ${{ needs.verify-release-commit.outputs.sha }}
@@ -426,6 +427,19 @@ jobs:
 
       - name: Build and pack
         run: mise exec -- node js/noshow-scan/scripts/pack.mjs --tag "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/packages"
+
+      - name: Get the packages that the Mac and Windows installs tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noshow-test-packages
+          path: ${{ runner.temp }}/tested
+          run-id: ${{ steps.gate.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Check that the release holds what was tested
+        run: mise exec -- node js/noshow-scan/scripts/check-tested.mjs --tested "$RUNNER_TEMP/tested" --packages "$RUNNER_TEMP/packages" --tag "$GITHUB_REF_NAME" --commit "$RELEASED_SHA"
+        env:
+          RELEASED_SHA: ${{ needs.verify-release-commit.outputs.sha }}
 
       - name: Hand over the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

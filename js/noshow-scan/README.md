@@ -18,7 +18,9 @@ CI installs them on Linux only. Start the workflow `noshow-install-desktop.yml` 
 repository variable `NOSHOW_NPM_RELEASE` is `true`, and coach's own jobs never wait for them. A release publishes only if:
 
 - the environment `noshow-release` has a required reviewer and allows only `v*` tags, and
-- `noshow-install-desktop.yml`, started by hand, passed on the released commit.
+- `noshow-install-desktop.yml`, started by hand, passed on the released commit, and
+- the packages built for the release hold the same files and bytes as the ones that run tested, but for the version. The
+  run keeps them for 30 days, so start it again if the release is later than that.
 
 The reviewer approves twice: once to publish under the tag `next`, and once to move `latest`, after the published
 version installed and scanned on Linux x64 and arm64.

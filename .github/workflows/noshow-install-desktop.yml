@@ -37,7 +37,8 @@ jobs:
           name: noshow-test-packages
           path: dist/noshow-npm/*.tgz
           if-no-files-found: error
-          retention-days: 3
+          # A release compares its packages with these, so they must still be there when it runs.
+          retention-days: 30
           compression-level: 0
 
   install:
