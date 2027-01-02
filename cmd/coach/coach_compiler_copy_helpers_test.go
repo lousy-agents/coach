@@ -42,6 +42,27 @@ func giveFetchedCompiler(home string) {
 	}
 }
 
+// primeUserCacheWithCompiler leaves the user's own cache as after a first scan. A spec that keeps this home can then get past
+// compiler setup on a PATH with no npm, and reads no download notice whichever spec ran before it. With no network it does
+// nothing, and the specs that need the compiler fail on their own.
+func primeUserCacheWithCompiler() {
+	if ensureRealTypeScriptCompilerAvailable() != "" {
+		return
+	}
+	caches := []string{filepath.Join(os.Getenv("HOME"), ".cache")}
+	if userCache, err := os.UserCacheDir(); err == nil && userCache != caches[0] {
+		caches = append(caches, userCache)
+	}
+	for _, cache := range caches {
+		for _, version := range tstoolchain.SupportedTypescriptVersions {
+			if _, err := verifiedcompiler.Ensure(context.Background(), version, "", filepath.Join(cache, "coach")); err != nil {
+				GinkgoWriter.Printf("coach's compiler cache was not primed: %v\n", err)
+				return
+			}
+		}
+	}
+}
+
 // ownCoachCompiler puts coach's copy of the compiler in a cache of this spec's own, which the scans it runs
 // then use, for a spec that needs that copy broken. record makes coach accept the copy as it then is.
 func ownCoachCompiler() (compiler verifiedcompiler.Materialized, record func()) {
